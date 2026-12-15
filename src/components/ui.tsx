@@ -360,7 +360,7 @@ export function StatCard({
       {icon && <span className={`flex size-10 items-center justify-center rounded-md ${iconTone}`}>{icon}</span>}
       <div className="min-w-0">
         <dt className="text-xs font-semibold tracking-[0.1em] text-muted uppercase">{label}</dt>
-        <dd className="mt-2 text-xl font-bold tracking-tight tabular-nums text-ink">
+        <dd className="mt-2 text-lg font-bold tracking-tight break-words tabular-nums text-ink 2xl:text-xl">
           {value}
           {hint && <span className="block text-xs font-normal text-muted">{hint}</span>}
         </dd>

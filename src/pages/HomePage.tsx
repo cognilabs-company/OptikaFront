@@ -573,8 +573,15 @@ function SellersCard({ branchId, today, all }: { branchId: string; today: string
 function TreasuryCard({ branchId }: { branchId: string }) {
   const q = useBranchAccounts(branchId, true)
   const rows = q.data ?? []
-  const show = (balance: string | null | undefined, currency: string | null | undefined) =>
-    balance == null ? '—' : !currency || currency === 'UZS' ? formatMoney(balance) : `${formatQty(balance)} ${currency}`
+  // balance = in so'm; balance_currency = the amount in the account's own currency (not a currency code)
+  const show = (a: { balance?: string | null; balance_currency?: string | null; currency: string }) =>
+    a.currency === 'UZS'
+      ? a.balance == null
+        ? '—'
+        : formatMoney(a.balance)
+      : a.balance_currency == null
+        ? '—'
+        : `${formatQty(a.balance_currency)} ${a.currency}`
   return (
     <Card aria-labelledby="treasury-title">
       <CardHeader
@@ -595,7 +602,7 @@ function TreasuryCard({ branchId }: { branchId: string }) {
             {rows.slice(0, 6).map((a) => (
               <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">{a.name}</span>
-                <span className="text-sm font-medium text-ink tabular-nums">{show(a.balance, a.balance_currency ?? a.currency)}</span>
+                <span className="text-sm font-medium text-ink tabular-nums">{show(a)}</span>
               </li>
             ))}
           </ul>
