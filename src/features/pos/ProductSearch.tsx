@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { errorMessage } from '@/api/errors'
 import { useAvailability, useVariantSearch, variantByBarcode } from '@/api/pos'
 import type { Register, Variant } from '@/api/types'
-import { Alert, Spinner } from '@/components/ui'
+import { IconSearch } from '@/components/icons'
+import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 
 import { useDebounce } from '@/lib/useDebounce'
@@ -118,11 +119,12 @@ export function ProductSearch({ register, active }: { register: Register; active
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <Card className="flex flex-col gap-2 p-4">
       <label htmlFor={id} className="text-sm font-medium text-ink">
         Mahsulot: shtrix-kod (Enter) yoki nom
       </label>
       <div className="relative">
+        <IconSearch size={20} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
         <input
           id={id}
           ref={inputRef}
@@ -141,11 +143,51 @@ export function ProductSearch({ register, active }: { register: Register; active
           aria-autocomplete="list"
           aria-activedescendant={highlighted ? optionId(highlighted.id) : undefined}
           aria-describedby={`${id}-status`}
-          className="w-full rounded-md border border-field px-3 py-2.5 text-base focus:border-coat focus-visible:outline-offset-0"
+          className={`${FIELD} h-12 pr-10 pl-11 text-base`}
           placeholder="Skanerlang yoki yozing…"
         />
         {(scanning || search.isFetching) && (
           <Spinner className="absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted" />
+        )}
+        {results.length > 0 && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Topilgan mahsulotlar"
+            className="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-auto rounded-lg border border-line bg-surface py-1 shadow-pop"
+          >
+            {results.map((v) => {
+              const onHand = stock.data?.[v.id]
+              const isActive = v.id === highlighted?.id
+              return (
+                <li
+                  key={v.id}
+                  id={optionId(v.id)}
+                  role="option"
+                  aria-selected={isActive}
+                  // mousedown would blur the input: keep focus there for the next scan.
+                  // mousemove, not mouseenter: a list appearing under a resting pointer must not pre-select an item
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(v)}
+                  onMouseMove={() => setActiveId(v.id)}
+                  className={`mx-1 flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 ${isActive ? 'bg-coat-soft outline-2 -outline-offset-2 outline-coat' : ''}`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink">{v.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {[v.combination, v.barcode].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  {register.show_stock_qty && v.type !== 'service' && (
+                    <span className="text-xs text-muted">qoldiq: {onHand ? formatQty(onHand) : '0'}</span>
+                  )}
+                  <span className="text-sm font-semibold whitespace-nowrap text-ink tabular-nums">
+                    {formatMoney(v.price)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
         )}
       </div>
       <p id={`${id}-status`} aria-live="polite" className="min-h-5 text-sm">
@@ -157,47 +199,9 @@ export function ProductSearch({ register, active }: { register: Register; active
       </p>
       {notice?.error && <Alert>{notice.text}</Alert>}
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
-      {results.length > 0 && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="Topilgan mahsulotlar"
-          className="max-h-80 overflow-auto rounded-md border border-line bg-surface shadow-pop"
-        >
-          {results.map((v) => {
-            const onHand = stock.data?.[v.id]
-            const isActive = v.id === highlighted?.id
-            return (
-              <li
-                key={v.id}
-                id={optionId(v.id)}
-                role="option"
-                aria-selected={isActive}
-                // mousedown would blur the input: keep focus there for the next scan.
-                // mousemove, not mouseenter: a list appearing under a resting pointer must not pre-select an item
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(v)}
-                onMouseMove={() => setActiveId(v.id)}
-                className={`flex cursor-pointer items-center gap-3 px-3 py-2 ${isActive ? 'bg-coat-soft outline-2 -outline-offset-2 outline-coat' : ''}`}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{v.name}</span>
-                  <span className="block truncate text-xs text-muted">
-                    {[v.combination, v.barcode].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-                {register.show_stock_qty && v.type !== 'service' && (
-                  <span className="text-xs text-muted">qoldiq: {onHand ? formatQty(onHand) : '0'}</span>
-                )}
-                <span className="text-sm font-medium whitespace-nowrap">{formatMoney(v.price)}</span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
       {q.length >= 2 && q === text.trim() && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Hech narsa topilmadi</p>
       )}
-    </div>
+    </Card>
   )
 }

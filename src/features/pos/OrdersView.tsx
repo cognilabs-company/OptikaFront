@@ -6,8 +6,10 @@ import { ORDERS_PAGE, checkoutKey, useOrders } from '@/api/pos'
 import type { OrderFilter } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
 import { Pager } from '@/components/Pager'
-import { Alert, PageSpinner } from '@/components/ui'
+import { IconReceipt, IconSearch } from '@/components/icons'
+import { Alert, Badge, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { OrderDetail } from '@/features/pos/OrderDetail'
+import { Segmented } from '@/features/pos/Segmented'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
@@ -30,79 +32,86 @@ export function OrdersView({ register, session }: { register: Register; session:
   const list = useOrders({ branchId: register.branch_id, q, view, offset })
 
   return (
-    <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <section aria-labelledby={`${id}-h`} className="flex min-w-0 flex-col gap-3">
         <h2 id={`${id}-h`} className="sr-only">
           Buyurtmalar ro'yxati
         </h2>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-56 flex-1 flex-col gap-1">
-            <label htmlFor={`${id}-q`} className="text-sm font-medium text-ink">
+          <div className="flex min-w-56 flex-1 flex-col gap-1.5">
+            <label htmlFor={`${id}-q`} className={LABEL}>
               Qidirish: raqam, mijoz yoki telefon
             </label>
-            <input
-              id={`${id}-q`}
-              type="search"
-              name="order-q"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value)
-                setOffset(0)
-              }}
-              autoComplete="off"
-              spellCheck={false}
-              className="rounded-md border border-field px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <IconSearch
+                size={16}
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+              />
+              <input
+                id={`${id}-q`}
+                type="search"
+                name="order-q"
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value)
+                  setOffset(0)
+                }}
+                autoComplete="off"
+                spellCheck={false}
+                className={`${FIELD} pl-9`}
+              />
+            </div>
           </div>
-          <fieldset className="flex gap-3 text-sm">
-            <legend className="sr-only">Turi</legend>
-            {VIEWS.map((v) => (
-              <label key={v.id} className="flex items-center gap-1.5">
-                <input
-                  type="radio"
-                  name={`${id}-view`}
-                  checked={view === v.id}
-                  onChange={() => {
-                    setView(v.id)
-                    setOffset(0)
-                  }}
-                />
-                {v.label}
-              </label>
-            ))}
-          </fieldset>
+          <Segmented
+            legend="Turi"
+            name={`${id}-view`}
+            options={VIEWS}
+            value={view}
+            onChange={(v) => {
+              setView(v)
+              setOffset(0)
+            }}
+          />
         </div>
-        {list.isError && <Alert>{errorMessage(list.error)}</Alert>}
+        {list.isError && list.data && <Alert>{errorMessage(list.error)}</Alert>}
         {list.isPending ? (
-          <PageSpinner compact />
-        ) : list.data && list.data.items.length === 0 ? (
-          <p className="rounded-md border border-line bg-surface p-4 text-sm text-muted">
-            {q ? `"${q}" bo'yicha buyurtma topilmadi` : "Hali buyurtma yo'q"}
-          </p>
+          <SkeletonRows rows={6} />
+        ) : list.data === undefined ? (
+          <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
+        ) : list.data.items.length === 0 ? (
+          <EmptyState
+            icon={<IconReceipt size={22} />}
+            title={q ? `"${q}" bo'yicha buyurtma topilmadi` : "Hali buyurtma yo'q"}
+            hint={
+              q
+                ? "Raqam, mijoz ismi yoki telefonni tekshirib ko'ring"
+                : "Birinchi sotuvdan keyin buyurtmalar shu yerda ko'rinadi"
+            }
+          />
         ) : (
           <ul
             aria-label="Buyurtmalar"
             aria-busy={list.isFetching || undefined}
-            className="divide-y divide-line-soft rounded-lg border border-line bg-surface"
+            className="divide-y divide-line-soft overflow-hidden rounded-lg border border-line bg-surface"
           >
-            {list.data?.items.map((o) => (
+            {list.data.items.map((o) => (
               <li key={o.id}>
                 <button
                   type="button"
                   aria-current={selected === o.id || undefined}
                   onClick={() => setSelected(o.id)}
                   disabled={busy}
-                  className="flex w-full flex-col gap-1 px-3 py-2.5 text-left text-sm hover:bg-paper aria-[current]:bg-coat-soft"
+                  className="flex w-full flex-col gap-1.5 border-l-2 border-transparent px-3 py-3 text-left text-sm hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat disabled:opacity-60 aria-[current]:border-coat aria-[current]:bg-coat-soft"
                 >
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="font-medium text-ink">{o.number}</span>
-                    <span className="tabular-nums text-ink">{formatMoney(o.amount_total)}</span>
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="font-semibold text-ink">{o.number}</span>
+                    <span className="font-semibold text-ink tabular-nums">{formatMoney(o.amount_total)}</span>
                   </span>
-                  <span className="flex flex-wrap items-center justify-between gap-2 text-muted">
-                    <span className="min-w-0 truncate">
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="min-w-0 truncate text-muted">
                       {o.customer_name ?? 'Mijozsiz'} · {formatDateTime(o.created_at)}
                     </span>
-                    <span className={`rounded px-1.5 py-0.5 text-xs ${orderStateTone(o)}`}>{orderStateLabel(o)}</span>
+                    <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
                   </span>
                 </button>
               </li>
@@ -115,9 +124,11 @@ export function OrdersView({ register, session }: { register: Register; session:
         {selected ? (
           <OrderDetail key={selected} orderId={selected} register={register} session={session} onOpen={setSelected} />
         ) : (
-          <p className="rounded-lg border border-dashed border-line p-6 text-sm text-muted">
-            Ro'yxatdan buyurtmani tanlang: qolgan summani to'lash, topshirish, qaytarish yoki bekor qilish shu yerda.
-          </p>
+          <EmptyState
+            icon={<IconReceipt size={22} />}
+            title="Buyurtma tanlanmagan"
+            hint="Ro'yxatdan buyurtmani tanlang: qolgan summani to'lash, topshirish, qaytarish yoki bekor qilish shu yerda."
+          />
         )}
       </section>
     </div>

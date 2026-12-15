@@ -4,12 +4,15 @@ import { useShallow } from 'zustand/react/shallow'
 import { errorMessage, httpStatus } from '@/api/errors'
 import { draftState, receiptUrl, useCancelDraft, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
-import { Alert, Button } from '@/components/ui'
+import { IconCheck, IconPrinter, IconWallet } from '@/components/icons'
+import { Alert, Button, Card, FIELD } from '@/components/ui'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
 import { DepositForm } from '@/features/pos/DepositForm'
+import { Segmented } from '@/features/pos/Segmented'
 import { cartSignature, useCart } from '@/features/pos/cartStore'
-import { fromTiyin, isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
-import { formatMoney } from '@/lib/format'
+import { confirmAction } from '@/lib/confirm'
+import { fromTiyin, isDecimal, lineTotal, normalizeAmount, sumQtys, toTiyin } from '@/lib/money'
+import { formatMoney, formatQty } from '@/lib/format'
 
 /**
  * Two steps: "To'lovga o'tish" saves the cart as a server draft (server prices and totals are authoritative),
@@ -53,8 +56,14 @@ export function Checkout({ register, session }: { register: Register; session: S
   }
 
   /** The customer walked away: empty the cart and cancel the server draft (else it blocks closing the shift). */
-  const abandon = () => {
-    if (!window.confirm("Sotuv bekor qilinsinmi? Savat tozalanadi.")) return
+  const abandon = async () => {
+    const ok = await confirmAction({
+      title: 'Sotuv bekor qilinsinmi?',
+      message: 'Savat tozalanadi.',
+      confirmLabel: 'Ha, bekor qilish',
+      tone: 'danger',
+    })
+    if (!ok) return
     if (draft) cancel.mutate(draft.id, { onSuccess: next, onError: (err) => void reconcile(err) })
     else next()
   }
@@ -94,25 +103,64 @@ export function Checkout({ register, session }: { register: Register; session: S
     )
   }
 
+  // what the cashier sees before paying: the server's draft is authoritative, this is the estimate from the cart
+  const validLines = lines.filter((l) => lineIsValid(l, maxDiscount))
+  const total = validLines.reduce((sum, l) => sum + lineTotal(l.variant.price, l.qty, l.discountPct), 0n)
+  const gross = validLines.reduce((sum, l) => sum + lineTotal(l.variant.price, l.qty, '0'), 0n)
+  const discount = gross - total
+  const units = formatQty(sumQtys(validLines.map((l) => l.qty)))
+  const reason =
+    lines.length === 0 ? "Avval mahsulot qo'shing" : !cartOk ? "Savatda noto'g'ri soni yoki chegirma bor" : null
+
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+    <Card className="flex flex-col gap-4 p-4">
       {canPreorder && (
-        <fieldset className="flex gap-4 text-sm" disabled={pay.isPending || deposit.isPending}>
-          <legend className="sr-only">Sotuv turi</legend>
-          <label className="flex items-center gap-1.5">
-            <input type="radio" name="sale-mode" checked={!preorder} onChange={() => setMode('pay')} /> To'liq to'lov
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input type="radio" name="sale-mode" checked={preorder} onChange={() => setMode('preorder')} /> Oldindan
-            buyurtma (depozit)
-          </label>
-        </fieldset>
+        <Segmented
+          legend="Sotuv turi"
+          name="sale-mode"
+          value={preorder ? 'preorder' : 'pay'}
+          onChange={setMode}
+          disabled={pay.isPending || deposit.isPending}
+          options={[
+            { id: 'pay', label: "To'liq to'lov" },
+            { id: 'preorder', label: 'Oldindan buyurtma (depozit)' },
+          ]}
+        />
       )}
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       {!fresh ? (
-        <Button onClick={toPayment} disabled={!cartOk} loading={save.isPending} className="py-3 text-base">
-          To'lovga o'tish
-        </Button>
+        <>
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-muted">Jami (taxminiy)</span>
+            <output
+              className={`text-2xl font-bold sm:text-display tracking-tight tabular-nums ${lines.length === 0 ? 'text-field' : 'text-ink'}`}
+              aria-live="polite"
+            >
+              {formatMoney(total)}
+            </output>
+            {lines.length > 0 && (
+              <p className="text-sm text-muted tabular-nums">
+                {units} dona
+                {discount > 0n && <span> · chegirma {formatMoney(discount)}</span>}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button
+              size="lg"
+              onClick={toPayment}
+              disabled={!cartOk}
+              loading={save.isPending}
+              icon={<IconWallet size={20} />}
+              className="w-full text-lg"
+            >
+              To'lovga o'tish
+            </Button>
+            {reason && (
+              <p className={`text-center text-sm ${lines.length > 0 ? 'text-danger' : 'text-muted'}`}>{reason}</p>
+            )}
+          </div>
+        </>
       ) : preorder ? (
         <DepositForm
           key={`${draft.id}:${draft.amount_total}`}
@@ -122,9 +170,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           pending={deposit.isPending}
           error={deposit.error ? errorMessage(deposit.error) : null}
           submitLabel="Depozitni olish"
-          onSubmit={(v) =>
-            deposit.mutate({ order: draft, action: { kind: 'deposit', ...v } }, { onSuccess: finish })
-          }
+          onSubmit={(v) => deposit.mutate({ order: draft, action: { kind: 'deposit', ...v } }, { onSuccess: finish })}
         />
       ) : (
         <PaymentForm
@@ -137,21 +183,22 @@ export function Checkout({ register, session }: { register: Register; session: S
           onPay={(payments) => pay.mutate({ orderId: draft.id, payments }, { onSuccess: finish })}
         />
       )}
-      {!cartOk && lines.length > 0 && (
+      {fresh && !cartOk && lines.length > 0 && (
         <p className="text-xs text-danger">Savatda noto'g'ri soni yoki chegirma bor</p>
       )}
       {cancel.error && <Alert>{errorMessage(cancel.error)}</Alert>}
       {(lines.length > 0 || draft) && (
         <Button
-          variant="ghost"
-          onClick={abandon}
+          variant="danger"
+          size="sm"
+          onClick={() => void abandon()}
           loading={cancel.isPending}
           disabled={pay.isPending || save.isPending || deposit.isPending}
         >
           Sotuvni bekor qilish
         </Button>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -208,51 +255,78 @@ export function PaymentForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {/* the one big number on the screen: what the customer pays now */}
       <div className="flex flex-col gap-1">
         <span className="text-sm text-muted">To'lanadi ({order.number})</span>
-        <output className="text-display font-bold tracking-tight text-ink tabular-nums" aria-live="polite">
+        <output className="text-2xl font-bold sm:text-display tracking-tight text-ink tabular-nums" aria-live="polite">
           {formatMoney(due)}
         </output>
+        {toTiyin(order.discount_total) > 0n && (
+          <div className="text-sm text-muted tabular-nums">Chegirma: {formatMoney(order.discount_total)}</div>
+        )}
       </div>
-      {toTiyin(order.discount_total) > 0n && (
-        <div className="text-xs text-muted">Chegirma: {formatMoney(order.discount_total)}</div>
-      )}
-      {parsed.map(({ m, ok }) => (
-        <div key={m.id} className="flex items-end gap-2">
-          <label className="flex flex-1 flex-col gap-1 text-sm">
-            <span className="text-ink">{m.name}</span>
-            <input
-              value={amounts[m.id] ?? ''}
-              onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
-              inputMode="decimal"
-              autoComplete="off"
-              aria-invalid={!ok || undefined}
-              className="rounded-md border border-field px-3 py-2 aria-invalid:border-danger"
-            />
-          </label>
-          <Button variant="secondary" onClick={() => fillRest(m.id)} aria-label={`${m.name}: qolgan summa`}>
-            Qolgani
-          </Button>
-        </div>
-      ))}
+      <div className="flex flex-col gap-2">
+        {parsed.map(({ m, ok }) => {
+          const inputId = `${problemId}-${m.id}`
+          return (
+            <div
+              key={m.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border border-line-soft bg-paper px-3 py-2"
+            >
+              <label htmlFor={inputId} className="min-w-24 flex-1 text-sm font-medium text-ink">
+                {m.name}
+              </label>
+              <input
+                id={inputId}
+                value={amounts[m.id] ?? ''}
+                onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
+                inputMode="decimal"
+                autoComplete="off"
+                aria-invalid={!ok || undefined}
+                className={`${FIELD} w-40 text-right text-base tabular-nums`}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => fillRest(m.id)}
+                aria-label={`${m.name}: qolgan summa`}
+              >
+                Qolgani
+              </Button>
+            </div>
+          )
+        })}
+      </div>
       {change > 0n && cashPaid >= change && (
-        <div className="flex justify-between rounded bg-ok-soft px-3 py-2 text-sm font-semibold text-ok tabular-nums" aria-live="polite">
-          <span>Qaytim</span>
-          <span>{formatMoney(change)}</span>
+        <div
+          className="flex items-baseline justify-between gap-3 rounded-md border border-ok/30 bg-ok-soft px-3 py-2 font-semibold text-ok tabular-nums"
+          aria-live="polite"
+        >
+          <span className="text-base">Qaytim</span>
+          <span className="text-2xl">{formatMoney(change)}</span>
         </div>
       )}
-      <p id={problemId} className="text-sm text-muted" aria-live="polite">
+      {remaining > 0n && paid > 0n && (
+        <div
+          className="flex items-baseline justify-between gap-3 rounded-md border border-danger-line bg-danger-soft px-3 py-2 font-semibold text-danger tabular-nums"
+          aria-hidden="true"
+        >
+          <span className="text-base">Yetishmayapti</span>
+          <span className="text-2xl">{formatMoney(remaining)}</span>
+        </div>
+      )}
+      <p id={problemId} className="min-h-5 text-sm text-muted" aria-live="polite">
         {problem}
       </p>
       {error && <Alert>{error}</Alert>}
       <Button
         type="submit"
+        size="lg"
         disabled={problem !== null}
         loading={pending}
         aria-describedby={problem ? problemId : undefined}
-        className="py-3 text-base"
+        className="w-full text-lg"
       >
         To'lash
       </Button>
@@ -260,50 +334,53 @@ export function PaymentForm({
   )
 }
 
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 text-sm ${strong ? 'font-semibold' : ''}`}>
+      <span>{label}</span>
+      <span className="tabular-nums">{value}</span>
+    </div>
+  )
+}
+
 function Done({ order, onNext }: { order: Order; onNext: () => void }) {
   const pre = order.status === 'preorder_open' || order.status === 'preorder_ready'
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-ok bg-ok-soft p-4 tabular-nums" role="status">
-      <div className="text-lg font-semibold text-ok">
+      <div className="flex items-center gap-2 text-lg font-semibold text-ok">
+        <IconCheck size={22} />
         {pre ? `Oldindan buyurtma qabul qilindi: ${order.number}` : `To'landi: ${order.number}`}
       </div>
-      <div className="flex justify-between text-sm">
-        <span>Jami</span>
-        <span>{formatMoney(order.amount_total)}</span>
+      <div className="flex flex-col gap-1.5 text-ink">
+        <Row label="Jami" value={formatMoney(order.amount_total)} strong />
+        {pre && (
+          <>
+            <Row label="Depozit" value={formatMoney(order.deposit_total)} />
+            <Row
+              label="Olib ketishda to'lanadi"
+              value={formatMoney(toTiyin(order.amount_total) - toTiyin(order.deposit_total))}
+              strong
+            />
+          </>
+        )}
+        {toTiyin(order.due_amount) > 0n && <Row label="Nasiya" value={formatMoney(order.due_amount)} />}
       </div>
-      {pre && (
-        <>
-          <div className="flex justify-between text-sm">
-            <span>Depozit</span>
-            <span>{formatMoney(order.deposit_total)}</span>
-          </div>
-          <div className="flex justify-between text-sm font-semibold">
-            <span>Olib ketishda to'lanadi</span>
-            <span>{formatMoney(toTiyin(order.amount_total) - toTiyin(order.deposit_total))}</span>
-          </div>
-        </>
-      )}
-      {toTiyin(order.due_amount) > 0n && (
-        <div className="flex justify-between text-sm">
-          <span>Nasiya</span>
-          <span>{formatMoney(order.due_amount)}</span>
-        </div>
-      )}
       {order.change && toTiyin(order.change) > 0n && (
-        <div className="flex justify-between text-base font-semibold">
-          <span>Qaytim</span>
-          <span>{formatMoney(order.change)}</span>
+        <div className="flex items-baseline justify-between gap-3 rounded-md bg-surface px-3 py-2 font-semibold text-ok">
+          <span className="text-base">Qaytim</span>
+          <span className="text-2xl">{formatMoney(order.change)}</span>
         </div>
       )}
       <a
         href={receiptUrl(order.id)}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-md border border-coat px-4 py-2 text-center text-sm font-medium text-coat-strong hover:bg-surface"
+        className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
       >
+        <IconPrinter size={16} />
         Chekni chop etish
       </a>
-      <Button onClick={onNext} autoFocus>
+      <Button size="lg" onClick={onNext} autoFocus>
         Yangi sotuv
       </Button>
     </div>

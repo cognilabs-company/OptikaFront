@@ -5,7 +5,10 @@ import { useMe } from '@/api/auth'
 import { UncertainResult, errorMessage } from '@/api/errors'
 import { checkoutKey, receiptUrl, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
-import { Alert, Button, PageSpinner } from '@/components/ui'
+import { IconPrinter, IconUser } from '@/components/icons'
+import { Select } from '@/components/Select'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Alert, Badge, Button, Card, ErrorState, PageSpinner } from '@/components/ui'
 import { PaymentForm } from '@/features/pos/Checkout'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { DepositForm } from '@/features/pos/DepositForm'
@@ -42,7 +45,7 @@ export function OrderDetail({
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
 
   if (q.isPending) return <PageSpinner compact />
-  if (q.isError) return <Alert>{errorMessage(q.error)}</Alert>
+  if (q.isError) return <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} />
   const o = q.data
   const methods = register.methods.filter((m) => m.is_active)
   const pre = o.status === 'preorder_open' || o.status === 'preorder_ready'
@@ -84,47 +87,54 @@ export function OrderDetail({
     )
 
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4" aria-labelledby={`${id}-h`}>
+    <Card as="article" className="flex flex-col gap-4 p-4" aria-labelledby={`${id}-h`}>
       <header className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 id={`${id}-h`} ref={heading} tabIndex={-1} className="text-lg font-semibold text-ink outline-none">
-            {o.number}
-          </h3>
-          <p className="text-sm text-muted">
-            {formatDateTime(o.created_at)}
-            {o.customer_name && ` · ${o.customer_name}`}
-            {o.customer_phone && ` · ${o.customer_phone}`}
-          </p>
-          {o.expected_date && (
-            <p className="text-sm text-muted">Tayyor bo'lish sanasi: {formatDate(o.expected_date)}</p>
-          )}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 id={`${id}-h`} ref={heading} tabIndex={-1} className="text-xl font-semibold text-ink outline-none">
+              {o.number}
+            </h3>
+            <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted tabular-nums">{formatDateTime(o.created_at)}</p>
         </div>
-        <span className={`rounded px-2 py-1 text-xs font-medium ${orderStateTone(o)}`}>{orderStateLabel(o)}</span>
       </header>
 
-      {(o.doctor_name || o.exams.length > 0) && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          {o.doctor_name && (
-            <>
-              <dt className="text-muted">Shifokor</dt>
-              <dd>
-                {o.doctor_name}
-                {o.diagnosis_type && <span className="text-muted"> · {DIAGNOSIS[o.diagnosis_type]}</span>}
-              </dd>
-            </>
-          )}
-          {o.exams.length > 0 && (
-            <>
-              <dt className="text-muted">Retsept</dt>
-              <dd className="flex flex-wrap gap-x-3">
-                {o.exams.map((e) => (
-                  <ExamPrintLink key={e.id} exam={e} />
-                ))}
-              </dd>
-            </>
-          )}
-        </dl>
-      )}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dt className="text-muted">Mijoz</dt>
+        <dd className="flex items-center gap-1.5 text-ink">
+          <IconUser size={14} className="text-muted" />
+          <span>
+            {o.customer_name ?? 'Mijozsiz'}
+            {o.customer_phone && <span className="text-muted tabular-nums"> · {o.customer_phone}</span>}
+          </span>
+        </dd>
+        {o.expected_date && (
+          <>
+            <dt className="text-muted">Tayyor bo'lish sanasi</dt>
+            <dd className="tabular-nums">{formatDate(o.expected_date)}</dd>
+          </>
+        )}
+        {o.doctor_name && (
+          <>
+            <dt className="text-muted">Shifokor</dt>
+            <dd>
+              {o.doctor_name}
+              {o.diagnosis_type && <span className="text-muted"> · {DIAGNOSIS[o.diagnosis_type]}</span>}
+            </dd>
+          </>
+        )}
+        {o.exams.length > 0 && (
+          <>
+            <dt className="text-muted">Retsept</dt>
+            <dd className="flex flex-wrap gap-x-3">
+              {o.exams.map((e) => (
+                <ExamPrintLink key={e.id} exam={e} />
+              ))}
+            </dd>
+          </>
+        )}
+      </dl>
 
       {o.return_of_id && (
         <Button variant="secondary" className="self-start" onClick={() => onOpen(o.return_of_id ?? '')}>
@@ -135,14 +145,14 @@ export function OrderDetail({
       {/* always mounted: text put into an existing live region is announced */}
       <div role="status" ref={noticeRef} tabIndex={-1} className="outline-none">
         {notice && (
-          <div className="flex flex-wrap items-center gap-3 rounded-md bg-ok-soft px-3 py-2 text-sm text-ok">
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-ok/30 bg-ok-soft px-3 py-2 text-sm text-ok">
             <span className="font-medium">{notice.text}</span>
             {notice.receipt && (
               <a
                 href={receiptUrl(notice.receipt.id)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-coat-strong underline"
+                className="font-medium text-coat hover:underline"
               >
                 {notice.receipt.label}
               </a>
@@ -151,40 +161,42 @@ export function OrderDetail({
         )}
       </div>
 
-      <table className="w-full text-sm">
-        <caption className="sr-only">Tovarlar</caption>
-        <thead>
-          <tr className="text-left text-muted">
-            <th className="py-1 font-normal">Tovar</th>
-            <th className="py-1 text-right font-normal">Soni</th>
-            <th className="py-1 text-right font-normal">Summa</th>
-          </tr>
-        </thead>
-        <tbody>
-          {o.lines.map((l) => (
-            <tr key={l.id} className="border-t border-line-soft align-top">
-              <td className="py-1.5">
-                {l.variant_name}
-                {toTiyin(l.discount_pct) > 0n && (
-                  <span className="text-muted"> · chegirma {formatQty(l.discount_pct)}%</span>
-                )}
-                {toMilli(l.qty_returned) > 0n && (
-                  <span className="block text-xs text-warn">Qaytarilgan: {formatQty(l.qty_returned)}</span>
-                )}
-                {o.order_type === 'sale' && o.status === 'paid' && toMilli(l.qty_delivered) < toMilli(l.qty) && (
-                  <span className="block text-xs text-warn">Topshirilgan: {formatQty(l.qty_delivered)}</span>
-                )}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">{formatQty(l.qty)}</td>
-              <td className="py-1.5 text-right tabular-nums">{formatMoney(l.subtotal)}</td>
+      <div className={`${WRAP} relative`}>
+        <table className={`${TABLE} min-w-[22rem]!`}>
+          <caption className="sr-only">Tovarlar</caption>
+          <thead>
+            <tr>
+              <th className={TH}>Tovar</th>
+              <th className={`${TH} text-right`}>Soni</th>
+              <th className={`${TH} text-right`}>Summa</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {o.lines.map((l) => (
+              <tr key={l.id} className="align-top">
+                <td className={TD}>
+                  <span className="font-medium text-ink">{l.variant_name}</span>
+                  {toTiyin(l.discount_pct) > 0n && (
+                    <span className="text-muted"> · chegirma {formatQty(l.discount_pct)}%</span>
+                  )}
+                  {toMilli(l.qty_returned) > 0n && (
+                    <span className="block text-xs text-warn">Qaytarilgan: {formatQty(l.qty_returned)}</span>
+                  )}
+                  {o.order_type === 'sale' && o.status === 'paid' && toMilli(l.qty_delivered) < toMilli(l.qty) && (
+                    <span className="block text-xs text-warn">Topshirilgan: {formatQty(l.qty_delivered)}</span>
+                  )}
+                </td>
+                <td className={`${TD} ${NUM}`}>{formatQty(l.qty)}</td>
+                <td className={`${TD} ${NUM} whitespace-nowrap`}>{formatMoney(l.subtotal)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-        <dt className="text-muted">Jami</dt>
-        <dd className="text-right font-semibold">{formatMoney(o.amount_total)}</dd>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 rounded-md bg-paper px-3 py-3 text-sm tabular-nums">
+        <dt className="self-center text-muted">Jami</dt>
+        <dd className="text-right text-xl font-semibold text-ink">{formatMoney(o.amount_total)}</dd>
         {toTiyin(o.deposit_total) > 0n && (
           <>
             <dt className="text-muted">Depozit</dt>
@@ -206,15 +218,17 @@ export function OrderDetail({
       </dl>
 
       {o.payments.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted">To'lovlar ({o.payments.length})</summary>
-          <ul className="mt-1 flex flex-col gap-0.5">
+        <details className="group rounded-md border border-line text-sm">
+          <summary className="cursor-pointer px-3 py-2 font-medium text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat">
+            To'lovlar ({o.payments.length})
+          </summary>
+          <ul className="flex flex-col divide-y divide-line-soft border-t border-line-soft">
             {o.payments.map((p) => (
-              <li key={p.id} className="flex justify-between gap-2 tabular-nums">
-                <span>
+              <li key={p.id} className="flex justify-between gap-3 px-3 py-2 tabular-nums">
+                <span className="text-muted">
                   {PAYMENT_KIND[p.kind]}, {methodName(p.method_id)} · {formatDateTime(p.paid_at)}
                 </span>
-                <span>{formatMoney(p.amount)}</span>
+                <span className="font-medium whitespace-nowrap text-ink">{formatMoney(p.amount)}</span>
               </li>
             ))}
           </ul>
@@ -225,13 +239,13 @@ export function OrderDetail({
       {pay.error instanceof UncertainResult && panel === null && <Alert>{errorMessage(pay.error)}</Alert>}
 
       {o.status === 'draft' && (
-        <p className="rounded-md bg-paper px-3 py-2 text-sm text-muted">
+        <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">
           Qoralama: sotuv hali yakunlanmagan. Uni “Sotuv” bo'limida to'lang yoki “Smena” bo'limida bekor qiling.
         </p>
       )}
 
       {panel === null && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
           {pre && (
             <Button onClick={() => open('pay')} disabled={busy}>
               Qolganini to'lash va berish
@@ -264,12 +278,12 @@ export function OrderDetail({
             </Button>
           )}
           {canRefund && (
-            <Button variant="secondary" onClick={() => open('refund')} disabled={busy}>
+            <Button variant="danger" onClick={() => open('refund')} disabled={busy}>
               Qaytarish
             </Button>
           )}
           {pre && (
-            <Button variant="ghost" onClick={() => open('cancel')} disabled={busy}>
+            <Button variant="danger" onClick={() => open('cancel')} disabled={busy}>
               Bekor qilish
             </Button>
           )}
@@ -278,8 +292,9 @@ export function OrderDetail({
               href={receiptUrl(o.id)}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-md border border-field px-4 py-2 text-sm font-medium text-ink hover:bg-paper"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
             >
+              <IconPrinter size={16} />
               Chek
             </a>
           )}
@@ -349,7 +364,7 @@ export function OrderDetail({
           />
         </PanelBox>
       )}
-    </article>
+    </Card>
   )
 }
 
@@ -366,12 +381,12 @@ function PanelBox({
 }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 border-t border-line pt-3">
-      <div className="flex items-center justify-between">
+    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-md border border-line bg-paper p-3">
+      <div className="flex items-center justify-between gap-2">
         <h4 id={id} className="font-semibold text-ink">
           {title}
         </h4>
-        <Button variant="ghost" className="px-2 py-1" onClick={onClose} disabled={disabled}>
+        <Button variant="ghost" size="sm" onClick={onClose} disabled={disabled}>
           Yopish
         </Button>
       </div>
@@ -393,7 +408,6 @@ function CancelForm({
   error: string | null
   onSubmit: (methodId: string | undefined) => void
 }) {
-  const id = useId()
   const refund = toTiyin(order.deposit_total) > 0n
   const [methodId, setMethodId] = useState(methods[0]?.id ?? '')
   const submit = (e: React.FormEvent) => {
@@ -407,27 +421,24 @@ function CancelForm({
           <p>
             Mijozga depozit qaytariladi: <strong className="tabular-nums">{formatMoney(order.deposit_total)}</strong>
           </p>
-          <label htmlFor={`${id}-m`} className="font-medium text-ink">
-            Qaytarish usuli
-          </label>
-          <select
-            id={`${id}-m`}
+          <Select
+            label="Qaytarish usuli"
             value={methodId}
-            onChange={(e) => setMethodId(e.target.value)}
-            className="rounded-md border border-field bg-surface px-3 py-2 text-ink"
-          >
-            {methods.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+            onChange={setMethodId}
+            options={methods.map((m) => ({ value: m.id, label: m.name }))}
+          />
         </>
       ) : (
         <p>Buyurtma bekor qilinadi. Bu amalni qaytarib bo'lmaydi.</p>
       )}
       {error && <Alert>{error}</Alert>}
-      <Button type="submit" loading={pending} disabled={refund && !methodId} className="self-start">
+      <Button
+        type="submit"
+        variant="destructive"
+        loading={pending}
+        disabled={refund && !methodId}
+        className="self-start"
+      >
         {refund ? 'Bekor qilish va depozitni qaytarish' : 'Bekor qilish'}
       </Button>
     </form>

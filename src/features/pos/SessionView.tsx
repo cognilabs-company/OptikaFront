@@ -6,10 +6,13 @@ import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useCancelDraft, useCashMove, useCloseSession, useSessionDrafts, useSessionSummary } from '@/api/pos'
 import type { Register, Session, SessionSummary } from '@/api/types'
-import { Alert, Button, PageSpinner, TextField } from '@/components/ui'
+import { IconClock, IconCoins, IconReceipt, IconRefresh, IconWallet } from '@/components/icons'
+import { Alert, Button, Card, CardHeader, ErrorState, SkeletonRows, StatCard, TextField } from '@/components/ui'
+import { NUM, TD, WRAP } from '@/components/table'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { usePosUi } from '@/features/pos/posUi'
 import { useCart } from '@/features/pos/cartStore'
+import { confirmAction } from '@/lib/confirm'
 import { isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { formatDateTime, formatMoney } from '@/lib/format'
@@ -26,24 +29,57 @@ export function SessionView({ register, session }: { register: Register; session
   const canCash = hasPerm(me, 'treasury.cashier') || canManage
 
   return (
-    <div className="grid gap-4 p-4 lg:grid-cols-2">
-      <section className="rounded-lg border border-line bg-surface p-4" aria-labelledby="x-title">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="x-title" className="font-semibold text-ink">
-            X-hisobot · {session.number}
-          </h2>
-          <Button variant="ghost" onClick={() => void summary.refetch()} loading={summary.isFetching}>
-            Yangilash
-          </Button>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Card aria-labelledby="x-title">
+        <CardHeader
+          id="x-title"
+          title={`X-hisobot · ${session.number}`}
+          icon={<IconClock size={16} />}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<IconRefresh size={14} />}
+              onClick={() => void summary.refetch()}
+              loading={summary.isFetching}
+            >
+              Yangilash
+            </Button>
+          }
+        />
+        <div className="flex flex-col gap-4 p-4">
+          {summary.isPending ? (
+            <SkeletonRows rows={6} />
+          ) : summary.isError ? (
+            <ErrorState message={errorMessage(summary.error)} onRetry={() => void summary.refetch()} />
+          ) : (
+            <>
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
+                <StatCard
+                  label="Sotuv"
+                  value={formatMoney(summary.data.sales_total)}
+                  hint={`${summary.data.orders} ta chek`}
+                  icon={<IconReceipt size={18} />}
+                />
+                <StatCard
+                  label="Qaytarishlar"
+                  value={formatMoney(summary.data.returns_total)}
+                  hint={`${summary.data.returns} ta`}
+                  icon={<IconRefresh size={18} />}
+                  tone="warn"
+                />
+                <StatCard
+                  label="Kutilgan naqd"
+                  value={formatMoney(summary.data.expected_cash)}
+                  icon={<IconCoins size={18} />}
+                  tone="ok"
+                />
+              </dl>
+              <SummaryTable s={summary.data} />
+            </>
+          )}
         </div>
-        {summary.isPending ? (
-          <PageSpinner compact />
-        ) : summary.isError ? (
-          <Alert>{errorMessage(summary.error)}</Alert>
-        ) : (
-          <SummaryTable s={summary.data} />
-        )}
-      </section>
+      </Card>
       <div className="flex flex-col gap-4">
         <DraftList sessionId={session.id} />
         {canCash && <CashMoveForm sessionId={session.id} />}
@@ -70,18 +106,20 @@ export function SummaryTable({ s }: { s: SessionSummary }) {
   if (s.session.counted_cash !== null) rows.push(['Sanalgan naqd', formatMoney(s.session.counted_cash)])
   if (s.session.difference !== null) rows.push(['Farq', formatMoney(s.session.difference)])
   return (
-    <table className="w-full text-sm tabular-nums">
-      <tbody>
-        {rows.map(([k, v]) => (
-          <tr key={k} className="border-t border-line-soft">
-            <th scope="row" className="py-1.5 text-left font-normal whitespace-pre text-muted">
-              {k}
-            </th>
-            <td className="py-1.5 text-right font-medium text-ink">{v}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className={`${WRAP} relative`}>
+      <table className="w-full min-w-64 text-sm tabular-nums">
+        <tbody className="[&>tr:last-child>*]:border-b-0">
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <th scope="row" className={`${TD} text-left font-normal whitespace-pre text-muted`}>
+                {k}
+              </th>
+              <td className={`${TD} ${NUM} font-medium text-ink`}>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -104,31 +142,32 @@ function CashMoveForm({ sessionId }: { sessionId: string }) {
     if (move.isSuccess) resetMove() // "Saqlandi" belongs to the previous entry
   }
 
+  const seg =
+    'flex h-8 cursor-pointer items-center rounded px-3 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat'
   return (
-    <form
-      onSubmit={onSubmit}
-      onChange={onChange}
-      noValidate
-      className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
-    >
-      <h2 className="font-semibold text-ink">Kassaga pul kiritish / olish</h2>
-      {move.error && <Alert>{errorMessage(move.error)}</Alert>}
-      {move.isSuccess && <p className="text-sm text-ok" role="status">Saqlandi</p>}
-      <fieldset className="flex gap-4 text-sm">
-        <legend className="sr-only">Yo'nalish</legend>
-        <label className="flex items-center gap-1.5">
-          <input type="radio" value="out" {...register('direction')} /> Olish (seyfga)
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input type="radio" value="in" {...register('direction')} /> Kiritish
-        </label>
-      </fieldset>
-      <MoneyField label="Summa (so'm)" error={formState.errors.amount?.message} {...register('amount')} />
-      <TextField label="Sabab" error={formState.errors.reason?.message} {...register('reason')} />
-      <Button type="submit" variant="secondary" loading={move.isPending}>
-        Saqlash
-      </Button>
-    </form>
+    <Card>
+      <CardHeader title="Kassaga pul kiritish / olish" icon={<IconWallet size={16} />} />
+      <form onSubmit={onSubmit} onChange={onChange} noValidate className="flex flex-col gap-3 p-4">
+        {move.error && <Alert>{errorMessage(move.error)}</Alert>}
+        {move.isSuccess && <Alert tone="ok">Saqlandi</Alert>}
+        <fieldset>
+          <legend className="sr-only">Yo'nalish</legend>
+          <div className="inline-flex gap-1 rounded-md border border-line bg-paper p-1">
+            <label className={seg}>
+              <input type="radio" value="out" className="sr-only" {...register('direction')} /> Olish (seyfga)
+            </label>
+            <label className={seg}>
+              <input type="radio" value="in" className="sr-only" {...register('direction')} /> Kiritish
+            </label>
+          </div>
+        </fieldset>
+        <MoneyField label="Summa (so'm)" error={formState.errors.amount?.message} {...register('amount')} />
+        <TextField label="Sabab" error={formState.errors.reason?.message} {...register('reason')} />
+        <Button type="submit" variant="secondary" loading={move.isPending} className="self-start">
+          Saqlash
+        </Button>
+      </form>
+    </Card>
   )
 }
 
@@ -149,27 +188,37 @@ function CloseForm({ register: reg, session }: { register: Register; session: Se
     z.output<typeof closeSchema>
   >({ resolver: zodResolver(closeSchema), defaultValues: { counted_cash: '', note: '' } })
 
-  const onSubmit = handleSubmit((v) => {
-    const unsaved = useCart.getState().lines.length > 0 ? "\nSavatda to'lanmagan mahsulotlar bor, ular o'chadi." : ''
-    if (!window.confirm(`${session.number} smenasini yopasizmi? Yopilgach, bu smenada sotuv qilib bo'lmaydi.${unsaved}`))
-      return
+  const onSubmit = handleSubmit(async (v) => {
+    const unsaved = useCart.getState().lines.length > 0 ? " Savatda to'lanmagan mahsulotlar bor, ular o'chadi." : ''
+    const ok = await confirmAction({
+      title: `${session.number} smenasini yopasizmi?`,
+      message: `Yopilgach, bu smenada sotuv qilib bo'lmaydi.${unsaved}`,
+      confirmLabel: 'Ha, yopish',
+      tone: 'danger',
+    })
+    if (!ok) return
     close.mutate({ counted_cash: v.counted_cash, note: v.note || undefined })
   })
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold text-ink">Smenani yopish (Z)</h2>
-      {close.error && <Alert>{errorMessage(close.error)}</Alert>}
-      <MoneyField
-        label="Kassada sanalgan naqd (so'm)"
-        error={formState.errors.counted_cash?.message}
-        {...register('counted_cash')}
-      />
-      <TextField label="Izoh (ixtiyoriy)" {...register('note')} />
-      <Button type="submit" loading={close.isPending}>
-        Smenani yopish
-      </Button>
-    </form>
+    <Card className="border-danger-line">
+      <CardHeader title="Smenani yopish (Z)" />
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 p-4">
+        <p className="text-sm text-muted">
+          Kassadagi naqd pulni sanab, summani kiriting. Yopilgan smenani qayta ochib bo'lmaydi.
+        </p>
+        {close.error && <Alert>{errorMessage(close.error)}</Alert>}
+        <MoneyField
+          label="Kassada sanalgan naqd (so'm)"
+          error={formState.errors.counted_cash?.message}
+          {...register('counted_cash')}
+        />
+        <TextField label="Izoh (ixtiyoriy)" {...register('note')} />
+        <Button type="submit" variant="destructive" loading={close.isPending} className="self-start">
+          Smenani yopish
+        </Button>
+      </form>
+    </Card>
   )
 }
 
@@ -183,8 +232,14 @@ function DraftList({ sessionId }: { sessionId: string }) {
   if (drafts.isError) return <Alert>{errorMessage(drafts.error)}</Alert>
   if (items.length === 0) return null
 
-  const onCancel = (id: string, number: string) => {
-    if (!window.confirm(`${number} qoralamasi bekor qilinsinmi?`)) return
+  const onCancel = async (id: string, number: string) => {
+    const ok = await confirmAction({
+      title: 'Qoralama bekor qilinsinmi?',
+      message: `${number} qoralamasi bekor qilinadi.`,
+      confirmLabel: 'Ha, bekor qilish',
+      tone: 'danger',
+    })
+    if (!ok) return
     cancel.mutate(id, { onSuccess: () => id === cartDraftId && dropDraft() })
   }
 
@@ -202,7 +257,13 @@ function DraftList({ sessionId }: { sessionId: string }) {
               {o.number} · {formatMoney(o.amount_total)}
               {o.id === cartDraftId && ' (joriy savat)'}
             </span>
-            <Button variant="secondary" onClick={() => onCancel(o.id, o.number)} loading={cancel.isPending && cancel.variables === o.id} aria-label={`${o.number}: bekor qilish`}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void onCancel(o.id, o.number)}
+              loading={cancel.isPending && cancel.variables === o.id}
+              aria-label={`${o.number}: bekor qilish`}
+            >
               Bekor qilish
             </Button>
           </li>
