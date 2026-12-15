@@ -20,18 +20,28 @@ import { confirmAction } from '@/lib/confirm'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
+import { ContactLensSection, ExamExtrasView, KeratometrySection } from './ExamExtras'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from './labels'
 import {
   EYES,
   EYE_FIELDS,
   FIELD_LABEL,
+  type ClField,
+  type ClText,
   type EyeField,
   type EyeName,
   type EyeText,
+  type KeraField,
+  type KeraText,
+  clBody,
+  clErrors,
+  clIsEmpty,
+  clText,
   eyeErrors,
-  eyeIsEmpty,
   eyesBody,
   eyesText,
+  keraErrors,
+  keraText,
   normalizeRx,
 } from './rx'
 
@@ -88,6 +98,8 @@ interface FormState {
   doctorId: string
   diagnosis: DiagnosisType
   eyes: Record<EyeName, EyeText>
+  kera: Record<EyeName, KeraText>
+  lens: Record<EyeName, ClText>
   segment: string
   vertex: string
   recommendation: string
@@ -100,6 +112,8 @@ function initial(e: Exam | undefined): FormState {
     doctorId: e?.doctor_id ?? '',
     diagnosis: e?.diagnosis_type ?? 'retsept',
     eyes: eyesText(e),
+    kera: keraText(e),
+    lens: clText(e),
     segment: num(e?.segment_height),
     vertex: num(e?.vertex_distance),
     recommendation: e?.recommendation ?? '',
@@ -132,15 +146,37 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
   const segErr = rangeError(form.segment, 40)
   const vertErr = rangeError(form.vertex, 25)
   const noCustomer = !exam && !form.customer
-  const noEyes = EYES.every((n) => eyeIsEmpty(form.eyes[n]))
+  // what the server will store: an eye row exists with measurements or keratometry, a lens row with fitting values
+  const noEyes = bodyOf(form, exam).eyes.length === 0 && EYES.every((n) => clIsEmpty(form.lens[n]))
   const invalid =
-    noCustomer || segErr !== null || vertErr !== null || EYES.some((n) => Object.keys(errors[n]).length > 0)
+    noCustomer ||
+    segErr !== null ||
+    vertErr !== null ||
+    EYES.some(
+      (n) =>
+        Object.keys(errors[n]).length > 0 ||
+        Object.keys(keraErrors(form.kera[n])).length > 0 ||
+        Object.keys(clErrors(form.lens[n])).length > 0,
+    )
   const canConfirm = hasPerm(me, 'exam.confirm')
 
   const setEye = (eye: EyeName, f: EyeField, v: string) =>
     setForm((s) => ({ ...s, eyes: { ...s.eyes, [eye]: { ...s.eyes[eye], [f]: v } } }))
 
   const body = () => bodyOf(form, exam)
+  const setKera = (eye: EyeName, f: KeraField, v: string) =>
+    setForm((s) => ({ ...s, kera: { ...s.kera, [eye]: { ...s.kera[eye], [f]: v } } }))
+  // one dominant eye at most: ticking one clears the other
+  const setDominant = (eye: EyeName, on: boolean) =>
+    setForm((s) => ({
+      ...s,
+      kera: {
+        OD: { ...s.kera.OD, dominant: eye === 'OD' ? on : on ? false : s.kera.OD.dominant },
+        OS: { ...s.kera.OS, dominant: eye === 'OS' ? on : on ? false : s.kera.OS.dominant },
+      },
+    }))
+  const setLens = (eye: EyeName, f: ClField, v: string) =>
+    setForm((s) => ({ ...s, lens: { ...s.lens, [eye]: { ...s.lens[eye], [f]: v } } }))
 
   const submit = (andConfirm: boolean) => {
     save.reset()
@@ -166,7 +202,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
       save.mutate(
         {
           id: null,
-          body: { ...body(), customer_id: form.customer?.id ?? '', branch_id: branchId, contact_lenses: [] },
+          body: { ...body(), customer_id: form.customer?.id ?? '', branch_id: branchId },
         },
         { onSuccess: done },
       )
@@ -298,6 +334,18 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
             </table>
           </div>
 
+          <ContactLensSection
+            value={form.lens}
+            onChange={setLens}
+            defaultOpen={EYES.some((n) => !clIsEmpty(form.lens[n]))}
+          />
+          <KeratometrySection
+            value={form.kera}
+            onChange={setKera}
+            onDominant={setDominant}
+            defaultOpen={EYES.some((n) => keraHasData(form.kera[n]))}
+          />
+
           <Card as="div" className="grid gap-4 p-4 sm:grid-cols-2">
             <SmallNumber
               label="Segment balandligi (mm)"
@@ -374,7 +422,9 @@ function bodyOf(form: FormState, exam: Exam | undefined) {
     segment_height: normalizeRx(form.segment) || null,
     vertex_distance: normalizeRx(form.vertex) || null,
     recommendation: form.recommendation.trim() || null,
-    eyes: eyesBody(form.eyes, exam),
+    // the server replaces all eye and lens rows on save: always send everything the form holds
+    eyes: eyesBody(form.eyes, exam, form.kera),
+    contact_lenses: clBody(form.lens),
   }
 }
 
@@ -382,6 +432,8 @@ function bodyOf(form: FormState, exam: Exam | undefined) {
 function canon(body: ReturnType<typeof bodyOf>): string {
   return JSON.stringify(body, (_k, v: unknown) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v))
 }
+
+const keraHasData = (k: KeraText) => k.k1 !== '' || k.k2 !== '' || k.corneal_diameter !== '' || k.dominant
 
 const EYE_SIDE: Record<EyeName, string> = { OD: "o'ng", OS: 'chap' }
 
@@ -489,6 +541,7 @@ function ExamView({ exam }: { exam: Exam }) {
           </tbody>
         </table>
       </div>
+      <ExamExtrasView exam={exam} />
       {(exam.segment_height || exam.vertex_distance) && (
         <p className="text-sm text-muted">
           {exam.segment_height && <>Segment: {formatQty(exam.segment_height)} mm. </>}
@@ -524,7 +577,7 @@ function ExamActions({ exam, disabled = false }: { exam: Exam; disabled?: boolea
       {act.error && <Alert>{errorMessage(act.error)}</Alert>}
       <div className="flex flex-wrap gap-2">
         {/* a draft open for editing is confirmed with "Saqlash va tasdiqlash", which saves what is on screen */}
-        {exam.status === 'draft' && !editing && hasPerm(me, 'exam.confirm') && exam.eyes.length > 0 && (
+        {exam.status === 'draft' && !editing && hasPerm(me, 'exam.confirm') && (exam.eyes.length > 0 || exam.contact_lenses.length > 0) && (
           <Button variant="secondary" loading={pending('confirm')} disabled={off} onClick={() => void run('confirm')}>
             Tasdiqlash
           </Button>

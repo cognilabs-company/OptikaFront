@@ -7,9 +7,11 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { api } from '@/api/client'
-import type { Order, Page, SalesRow, Session } from '@/api/types'
+import { kpiBranchRow, kpiSellerRow } from '@/api/kpi'
+import type { Order, Page, SalesRow, Schemas, Session } from '@/api/types'
 
 const FRESH = 30_000 // the home page is glanced at, not watched: half a minute is fresh enough
+const POLL = 60_000 // spec §1: every block refreshes by itself once a minute
 
 /** Today's (or a period's) sales of one branch, grouped by branch: at most one row. */
 export function useBranchSales(branchId: string | undefined, from: string, to: string, enabled: boolean) {
@@ -24,6 +26,7 @@ export function useBranchSales(branchId: string | undefined, from: string, to: s
       ).data,
     enabled: enabled && Boolean(branchId),
     staleTime: FRESH,
+    refetchInterval: POLL,
   })
 }
 
@@ -35,6 +38,7 @@ export function useOpenSessions(enabled: boolean) {
       (await api.get<Page<Session>>('/pos/sessions', { signal, params: { status: 'open', limit: 100 } })).data,
     enabled,
     staleTime: FRESH,
+    refetchInterval: POLL,
   })
 }
 
@@ -46,6 +50,7 @@ export function usePreorders(branchId: string | undefined, status: 'preorder_ope
       (await api.get<Page<Order>>('/pos/orders', { signal, params: { branch_id: branchId, status, limit: 5 } })).data,
     enabled: enabled && Boolean(branchId),
     staleTime: FRESH,
+    refetchInterval: POLL,
   })
 }
 
@@ -71,6 +76,7 @@ export function useJobCounts(branchId: string | undefined, enabled: boolean) {
         ).total,
       enabled: enabled && Boolean(branchId),
       staleTime: FRESH,
+      refetchInterval: POLL,
     })),
   })
 }
@@ -92,6 +98,68 @@ export function useLensCounts(branchId: string | undefined, enabled: boolean) {
         ).total,
       enabled: enabled && Boolean(branchId),
       staleTime: FRESH,
+      refetchInterval: POLL,
     })),
+  })
+}
+
+/** kpi.read_all: today's revenue per branch with the payment split (api/kpi.ts row shape, polled here). */
+export function useBranchRevenueToday(day: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'kpi-branches', day],
+    queryFn: async ({ signal }) =>
+      z.array(kpiBranchRow).parse((await api.get('/kpi/branches', { signal, params: { date_from: day, date_to: day } })).data),
+    enabled,
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}
+
+/** Seller rows for a period (kpi.read_all: everyone in the user's branches; kpi.read_own: the backend returns only the user's row). */
+export function useSellerRanking(from: string, to: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'kpi-sellers', from, to],
+    queryFn: async ({ signal }) =>
+      z.array(kpiSellerRow).parse((await api.get('/kpi/sellers', { signal, params: { date_from: from, date_to: to } })).data),
+    enabled,
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}
+
+type Job = Schemas['JobOut']
+/** Unfinished jobs of a branch, earliest due first; the caller picks the overdue ones (due_date < today, not ready). */
+export function useActiveJobs(branchId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'jobs-active', branchId],
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<Job>>('/workshop/jobs', { signal, params: { branch_id: branchId, active: true, limit: 200 } })).data,
+    enabled: enabled && Boolean(branchId),
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}
+
+/** Cash / bank accounts of a branch with their balances. */
+export function useBranchAccounts(branchId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'accounts', branchId],
+    queryFn: async ({ signal }) =>
+      (await api.get<Schemas['FinAccountOut'][]>('/treasury/accounts', { signal, params: { branch_id: branchId } })).data,
+    enabled: enabled && Boolean(branchId),
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}
+
+/** How many messages the worker could not send (count only). */
+export function useFailedNotifications(enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'notifications-failed'],
+    queryFn: async ({ signal }) =>
+      countOnly.parse((await api.get('/crm/notifications', { signal, params: { status: 'failed', limit: 1 } })).data).total,
+    enabled,
+    staleTime: FRESH,
+    refetchInterval: POLL,
   })
 }

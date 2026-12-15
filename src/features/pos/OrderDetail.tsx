@@ -5,7 +5,7 @@ import { useMe } from '@/api/auth'
 import { UncertainResult, errorMessage } from '@/api/errors'
 import { checkoutKey, receiptUrl, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
-import { IconPrinter, IconUser } from '@/components/icons'
+import { IconEdit, IconPrinter, IconUser } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, ErrorState, PageSpinner } from '@/components/ui'
@@ -14,6 +14,7 @@ import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { ExamPrintLink } from '@/features/pos/ExamCard'
 import { PAYMENT_KIND, cashFirst, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { toMilli, toTiyin } from '@/lib/money'
@@ -38,6 +39,7 @@ export function OrderDetail({
   const action = useOrderAction(session.id)
   const pay = usePayOrder(session.id)
   const [panel, setPanel] = useState<Panel>(null)
+  const [editingMeta, setEditingMeta] = useState(false)
   const [notice, setNotice] = useState<{ text: string; receipt?: { id: string; label: string } } | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -98,7 +100,13 @@ export function OrderDetail({
           </div>
           <p className="mt-1 text-sm text-muted tabular-nums">{formatDateTime(o.created_at)}</p>
         </div>
+        {o.status === 'paid' && hasPerm(me, 'pos.order.read_all') && (
+          <Button variant="secondary" size="sm" icon={<IconEdit size={14} />} onClick={() => setEditingMeta(true)}>
+            Ma'lumotni o'zgartirish
+          </Button>
+        )}
       </header>
+      {editingMeta && <OrderMetaForm order={o} onClose={() => setEditingMeta(false)} />}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-muted">Mijoz</dt>

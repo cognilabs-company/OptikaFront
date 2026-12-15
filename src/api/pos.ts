@@ -17,6 +17,7 @@ import type {
   Register,
   Session,
   SessionSummary,
+  Schemas,
   Variant,
 } from '@/api/types'
 import { toMilli, toTiyin } from '@/lib/money'
@@ -458,4 +459,18 @@ export function useCustomerExams(customerId: string | null) {
 
 export function examPrintUrl(examId: string): string {
   return `/api/v1/exams/${examId}/print`
+}
+
+// ---- admin: change doctor / seller / diagnosis type of a finished order (commission is recalculated by the backend)
+
+export type OrderMetaIn = Schemas['OrderMetaIn']
+
+export function useUpdateOrderMeta(orderId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: OrderMetaIn) => (await api.patch<Order>(`/pos/orders/${orderId}/meta`, body)).data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: posKeys.orders })
+    },
+  })
 }

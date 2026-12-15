@@ -1,18 +1,25 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import {
   JOB_STAGES,
   LENS_BUCKETS,
+  useActiveJobs,
+  useBranchAccounts,
+  useBranchRevenueToday,
   useBranchSales,
+  useFailedNotifications,
   useJobCounts,
   useLensCounts,
   useOpenSessions,
   usePreorders,
+  useSellerRanking,
 } from '@/api/dashboard'
 import { errorMessage } from '@/api/errors'
 import { useRegisters } from '@/api/pos'
 import {
+  IconBank,
   IconChevronRight,
   IconClipboard,
   IconClock,
@@ -20,16 +27,18 @@ import {
   IconGlasses,
   IconInbox,
   IconLens,
+  IconPercent,
   IconReceipt,
   IconRegister,
   IconWallet,
 } from '@/components/icons'
-import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, StatCard } from '@/components/ui'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Alert, Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, StatCard } from '@/components/ui'
 import { sumMoney } from '@/features/reports/totals'
 import { NAV } from '@/layout/nav'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { monthStart, todayIso } from '@/lib/dates'
-import { formatDate, formatDateTime, formatMoney, formatPercent } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { hasAnyPerm, hasPerm } from '@/lib/permissions'
 
 /**
@@ -44,7 +53,28 @@ export function HomePage() {
   const canPos = hasPerm(me, 'pos.sell')
   const canWorkshop = hasPerm(me, 'workshop.read')
   const canLenses = hasPerm(me, 'crm.reminder.read')
+  const canTreasury = hasPerm(me, 'treasury.read')
+  const kpiAll = hasPerm(me, 'kpi.read_all')
+  const canKpi = kpiAll || hasPerm(me, 'kpi.read_own')
   const shortcuts = NAV.filter((n) => n.to !== '/' && hasAnyPerm(me, n.perms))
+
+  // Calm by design: at most six blocks, ordered by what the role cares about first (a manager: money and people;
+  // a cashier or master: the till, ready orders, the workshop)
+  const blocks: { key: string; node: ReactNode; wide?: boolean }[] = []
+  if (branch) {
+    const add = (ok: boolean, key: string, node: ReactNode, wide = false) => ok && blocks.push({ key, node, wide })
+    if (kpiAll) {
+      add(true, 'revenue', <BranchRevenueCard today={today} />, true)
+      add(true, 'sellers', <SellersCard branchId={branch.id} today={today} all />, true)
+    }
+    add(canPos && !kpiAll, 'till', <TillCard branchId={branch.id} />)
+    add(canPos, 'ready', <ReadyOrdersCard branchId={branch.id} />)
+    add(canWorkshop, 'workshop', <WorkshopCard branchId={branch.id} today={today} />)
+    add(canTreasury, 'treasury', <TreasuryCard branchId={branch.id} />)
+    add(canLenses, 'crm', <CallCenterCard branchId={branch.id} />)
+    add(canKpi && !kpiAll, 'sellers', <SellersCard branchId={branch.id} today={today} all={false} />, true)
+    add(canPos && kpiAll, 'till', <TillCard branchId={branch.id} />)
+  }
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
@@ -55,12 +85,13 @@ export function HomePage() {
 
       {canReports && branch && <SalesStats branchId={branch.id} today={today} showMargin={hasPerm(me, 'cost.view')} />}
 
-      {(canPos || canWorkshop || canLenses) && branch && (
+      {blocks.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
-          {canPos && <TillCard branchId={branch.id} />}
-          {canPos && <ReadyOrdersCard branchId={branch.id} />}
-          {canWorkshop && <WorkshopCard branchId={branch.id} />}
-          {canLenses && <LensCard branchId={branch.id} />}
+          {blocks.slice(0, 6).map((b) => (
+            <div key={b.key} className={`min-w-0 ${b.wide ? 'lg:col-span-2' : ''} [&>*]:h-full`}>
+              {b.node}
+            </div>
+          ))}
         </div>
       )}
 
@@ -269,13 +300,30 @@ function CountGrid({
   )
 }
 
-function WorkshopCard({ branchId }: { branchId: string }) {
+function SectionLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="text-xs font-medium text-coat hover:underline">
+      {children}
+    </Link>
+  )
+}
+
+function WorkshopCard({ branchId, today }: { branchId: string; today: string }) {
   const counts = useJobCounts(branchId, true)
+  const active = useActiveJobs(branchId, true)
   const failed = counts.find((c) => c.isError)
+  // overdue: due before today and not yet ready (the list is already without delivered/cancelled, earliest due first)
+  const overdue = (active.data?.items ?? []).filter((j) => j.due_date != null && j.due_date < today && j.status !== 'ready')
+  const capped = active.data != null && active.data.total > active.data.items.length
   return (
     <Card aria-labelledby="workshop-title">
-      <CardHeader id="workshop-title" icon={<IconClipboard size={18} />} title="Ustaxona" />
-      <div className="p-4">
+      <CardHeader
+        id="workshop-title"
+        icon={<IconClipboard size={18} />}
+        title="Ustaxona"
+        actions={<SectionLink to="/workshop">Ustaxonaga o'tish</SectionLink>}
+      />
+      <div className="flex flex-col gap-4 p-4">
         {failed ? (
           <ErrorState message={errorMessage(failed.error)} onRetry={() => counts.forEach((c) => void c.refetch())} />
         ) : (
@@ -288,18 +336,53 @@ function WorkshopCard({ branchId }: { branchId: string }) {
             }))}
           />
         )}
+        <div className="border-t border-line-soft pt-3">
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+            Kechikmoqda
+            {!active.isPending && !active.isError && overdue.length > 0 && (
+              <Badge tone="danger">
+                {overdue.length}
+                {capped && '+'}
+              </Badge>
+            )}
+          </h3>
+          {active.isError ? (
+            <ErrorState message={errorMessage(active.error)} onRetry={() => void active.refetch()} />
+          ) : active.isPending ? (
+            <Rows />
+          ) : overdue.length === 0 ? (
+            <p className="text-sm text-muted">Muddati o'tgan ish yo'q</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line-soft">
+              {overdue.slice(0, 4).map((j) => (
+                <li key={j.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+                  <span className="text-sm font-medium text-ink tabular-nums">{j.number}</span>
+                  <span className="ml-auto text-xs text-danger tabular-nums">
+                    muddat {j.due_date ? formatDate(j.due_date) : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </Card>
   )
 }
 
-function LensCard({ branchId }: { branchId: string }) {
+function CallCenterCard({ branchId }: { branchId: string }) {
   const counts = useLensCounts(branchId, true)
+  const failedMessages = useFailedNotifications(true)
   const failed = counts.find((c) => c.isError)
   return (
     <Card aria-labelledby="lens-title">
-      <CardHeader id="lens-title" icon={<IconLens size={18} />} title="Kontakt linza eslatmalari" />
-      <div className="p-4">
+      <CardHeader
+        id="lens-title"
+        icon={<IconLens size={18} />}
+        title="Kontakt linza eslatmalari"
+        actions={<SectionLink to="/crm">Call-centerga o'tish</SectionLink>}
+      />
+      <div className="flex flex-col gap-3 p-4">
         {failed ? (
           <ErrorState message={errorMessage(failed.error)} onRetry={() => counts.forEach((c) => void c.refetch())} />
         ) : (
@@ -310,6 +393,205 @@ function LensCard({ branchId }: { branchId: string }) {
               tone: b.bucket === 'overdue' ? 'danger' : undefined,
             }))}
           />
+        )}
+        {failedMessages.isError ? (
+          <Alert>{errorMessage(failedMessages.error)}</Alert>
+        ) : (
+          failedMessages.data != null && (
+            <p className="flex items-center gap-2 border-t border-line-soft pt-3 text-sm">
+              {failedMessages.data > 0 ? <Badge tone="danger">{failedMessages.data}</Badge> : <Badge tone="ok">0</Badge>}
+              <span className="text-muted">yuborilmagan xabar</span>
+              {failedMessages.data > 0 && (
+                <span className="ml-auto">
+                  <SectionLink to="/crm">Ko'rish</SectionLink>
+                </span>
+              )}
+            </p>
+          )
+        )}
+      </div>
+    </Card>
+  )
+}
+
+const PAY_COLUMNS = [
+  { key: 'cash', label: 'Naqd' },
+  { key: 'card', label: 'Karta' },
+  { key: 'credit', label: 'Nasiya' },
+  { key: 'other', label: 'Boshqa' },
+] as const
+
+function BranchRevenueCard({ today }: { today: string }) {
+  const q = useBranchRevenueToday(today, true)
+  const rows = q.data ?? []
+  return (
+    <Card aria-labelledby="revenue-title">
+      <CardHeader
+        id="revenue-title"
+        icon={<IconWallet size={18} />}
+        title="Bugungi tushum (filiallar)"
+        actions={<SectionLink to="/commission">KPI</SectionLink>}
+      />
+      <div className="p-4">
+        {q.isError ? (
+          <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} />
+        ) : q.isPending ? (
+          <Rows />
+        ) : rows.length === 0 ? (
+          <EmptyState compact icon={<IconWallet size={20} />} title="Bugun savdo yo'q" hint="Birinchi sotuvdan keyin filiallar bo'yicha tushum shu yerda chiqadi" />
+        ) : (
+          <div className={WRAP}>
+            <table className={`${TABLE} min-w-[32rem]`}>
+              <thead>
+                <tr>
+                  <th className={TH}>Filial</th>
+                  <th className={`${TH} ${NUM}`}>Sof savdo</th>
+                  {PAY_COLUMNS.map((c) => (
+                    <th key={c.key} className={`${TH} ${NUM}`}>
+                      {c.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.branch_id}>
+                    <td className={`${TD} font-medium`}>{r.branch}</td>
+                    <td className={`${TD} ${NUM} font-medium`}>{formatMoney(r.net_sales)}</td>
+                    {PAY_COLUMNS.map((c) => (
+                      <td key={c.key} className={`${TD} ${NUM}`}>
+                        {formatMoney(r.payments[c.key] ?? '0')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+              {rows.length > 1 && (
+                <tfoot>
+                  <tr>
+                    <td className={`${TD} font-semibold`}>Jami</td>
+                    <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(sumMoney(rows, (r) => r.net_sales))}</td>
+                    {PAY_COLUMNS.map((c) => (
+                      <td key={c.key} className={`${TD} ${NUM} font-semibold`}>
+                        {formatMoney(sumMoney(rows, (r) => r.payments[c.key]))}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function SellersCard({ branchId, today, all }: { branchId: string; today: string; all: boolean }) {
+  const day = useSellerRanking(today, today, true)
+  const month = useSellerRanking(monthStart(today), today, true)
+  const err = day.error ?? month.error
+  // with kpi.read_all the board is the chosen branch; kpi.read_own already returns only the user's own row
+  const inBranch = (r: { branch_id: string | null }) => !all || r.branch_id === branchId
+  const todayById = new Map((day.data ?? []).map((r) => [r.employee_id, r]))
+  const rows = (month.data ?? [])
+    .filter(inBranch)
+    .sort((a, b) => Number(b.net_sales) - Number(a.net_sales))
+    .slice(0, 5)
+  return (
+    <Card aria-labelledby="sellers-title">
+      <CardHeader
+        id="sellers-title"
+        icon={<IconPercent size={18} />}
+        title={all ? 'Sotuvchilar reytingi' : 'Mening natijam'}
+        actions={<SectionLink to="/commission">KPI</SectionLink>}
+      />
+      <div className="p-4">
+        {err ? (
+          <ErrorState
+            message={errorMessage(err)}
+            onRetry={() => {
+              void day.refetch()
+              void month.refetch()
+            }}
+          />
+        ) : month.isPending || day.isPending ? (
+          <Rows />
+        ) : rows.length === 0 ? (
+          <EmptyState compact icon={<IconPercent size={20} />} title="Natija yo'q" hint="Shu oy sotuvchilar savdosi bo'yicha reyting shu yerda chiqadi" />
+        ) : (
+          <div className={WRAP}>
+            <table className={`${TABLE} min-w-[28rem]`}>
+              <thead>
+                <tr>
+                  <th className={TH}>Sotuvchi</th>
+                  <th className={`${TH} ${NUM}`}>Bugun</th>
+                  <th className={`${TH} ${NUM}`}>Shu oy</th>
+                  <th className={`${TH} ${NUM}`}>Reja</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const hasTarget = Number(r.target) > 0 && r.target_pct != null
+                  const pct = hasTarget ? Math.min(100, Math.max(0, Number(r.target_pct))) : 0
+                  return (
+                    <tr key={r.employee_id}>
+                      <td className={`${TD} font-medium`}>{r.name}</td>
+                      <td className={`${TD} ${NUM}`}>{formatMoney(todayById.get(r.employee_id)?.net_sales ?? '0')}</td>
+                      <td className={`${TD} ${NUM}`}>{formatMoney(r.net_sales)}</td>
+                      <td className={`${TD} ${NUM}`}>
+                        {hasTarget ? (
+                          <span className="inline-flex items-center justify-end gap-2">
+                            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line-soft" aria-hidden="true">
+                              <span className={`block h-full ${pct >= 100 ? 'bg-ok' : 'bg-coat'}`} style={{ width: `${pct}%` }} />
+                            </span>
+                            {formatPercent(r.target_pct ?? '0')}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function TreasuryCard({ branchId }: { branchId: string }) {
+  const q = useBranchAccounts(branchId, true)
+  const rows = q.data ?? []
+  const show = (balance: string | null | undefined, currency: string | null | undefined) =>
+    balance == null ? '—' : !currency || currency === 'UZS' ? formatMoney(balance) : `${formatQty(balance)} ${currency}`
+  return (
+    <Card aria-labelledby="treasury-title">
+      <CardHeader
+        id="treasury-title"
+        icon={<IconBank size={18} />}
+        title="Kassa va bank qoldiqlari"
+        actions={<SectionLink to="/treasury">G'aznachilik</SectionLink>}
+      />
+      <div className="p-4">
+        {q.isError ? (
+          <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} />
+        ) : q.isPending ? (
+          <Rows />
+        ) : rows.length === 0 ? (
+          <EmptyState compact icon={<IconBank size={20} />} title="Hisob yo'q" hint="Filialning kassa va bank hisoblari shu yerda chiqadi" />
+        ) : (
+          <ul className="flex flex-col divide-y divide-line-soft">
+            {rows.slice(0, 6).map((a) => (
+              <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                <span className="min-w-0 flex-1 truncate text-sm text-ink">{a.name}</span>
+                <span className="text-sm font-medium text-ink tabular-nums">{show(a.balance, a.balance_currency ?? a.currency)}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </Card>

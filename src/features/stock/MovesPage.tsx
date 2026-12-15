@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
@@ -11,6 +11,7 @@ import { Select } from '@/components/Select'
 import { Badge, Button, Card, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 
+import type { Me } from '@/api/types'
 import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSetParams } from '@/lib/urlParams'
 
@@ -26,6 +27,35 @@ function nextDay(d: string): string {
   const t = new Date(`${d}T00:00:00Z`)
   t.setUTCDate(t.getUTCDate() + 1)
   return t.toISOString().slice(0, 10)
+}
+
+/**
+ * The document a move came from (MoveOut.source_type + source_id): a link where the app has a page for it and the
+ * user may open it. Sales have no page of their own (an order opens inside the till), so they are plain text.
+ */
+function moveDocument(
+  me: Me | null | undefined,
+  type: string | null,
+  id: string | null,
+): { label: string; to?: string } | null {
+  if (!type) return null
+  const link = (label: string, path: string, perm: string) => ({ label, to: id && hasPerm(me, perm) ? `${path}/${id}` : undefined })
+  switch (type) {
+    case 'transfer':
+      return link("O'tkazma", '/stock/transfers', 'stock.read')
+    case 'inventory_count':
+      return link('Inventarizatsiya', '/stock/counts', 'stock.count')
+    case 'purchase':
+      return link('Xarid buyurtmasi', '/purchase', 'purchase.read')
+    case 'pos_order':
+      return { label: 'Kassa buyurtmasi' }
+    case 'stock_adjust':
+      return { label: 'Qoldiq tuzatish' }
+    case 'stock_scrap':
+      return { label: 'Spisanie' }
+    default:
+      return { label: type }
+  }
 }
 
 export function MovesPage() {
@@ -118,6 +148,7 @@ export function MovesPage() {
                 <th className={TH}>Qayerdan → qayerga</th>
                 <th className={`${TH} ${NUM}`}>Soni</th>
                 {showValue && <th className={`${TH} ${NUM}`}>Qiymati</th>}
+                <th className={TH}>Hujjat</th>
                 <th className={TH}>Izoh</th>
               </tr>
             </thead>
@@ -136,6 +167,9 @@ export function MovesPage() {
                   </td>
                   <td className={`${TD} ${NUM} font-medium`}>{formatQty(m.qty)}</td>
                   {showValue && <td className={`${TD} ${NUM}`}>{m.value != null ? formatMoney(m.value) : '—'}</td>}
+                  <td className={TD}>
+                    <MoveDocLink doc={moveDocument(me, m.source_type, m.source_id)} />
+                  </td>
                   <td className={`${TD} text-muted`}>{m.note ?? ''}</td>
                 </tr>
               ))}
@@ -145,5 +179,15 @@ export function MovesPage() {
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </section>
+  )
+}
+
+function MoveDocLink({ doc }: { doc: { label: string; to?: string } | null }) {
+  if (!doc) return <span className="text-muted">—</span>
+  if (!doc.to) return <span className="text-muted">{doc.label}</span>
+  return (
+    <Link to={doc.to} className="font-medium text-coat hover:underline">
+      {doc.label}
+    </Link>
   )
 }
