@@ -137,7 +137,7 @@ export function DateField({
       e.stopPropagation()
       close()
     } else if (e.key === 'Tab') {
-      setOpen(false)
+      close() // continue the tab order from the field, not from the portal at the end of <body>
     }
   }
 

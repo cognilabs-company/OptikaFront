@@ -51,7 +51,7 @@ export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggi
       e.preventDefault()
       const n = items.length
       items[(i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n]?.focus()
-    } else if (e.key === 'Tab') setOpen(false)
+    } else if (e.key === 'Tab') close()
   }
 
   return (
@@ -97,7 +97,7 @@ export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggi
             role="menuitem"
             type="button"
             onClick={() => {
-              setOpen(false)
+              close() // the confirm modal then returns focus to the trigger, not to an unmounted item
               onLogout()
             }}
             disabled={loggingOut}

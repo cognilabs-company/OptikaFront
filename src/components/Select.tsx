@@ -154,7 +154,7 @@ export function Select({
         close()
         break
       case 'Tab':
-        close(false)
+        close() // focus back on the trigger first: Tab then moves on from the field, not from the portal
         break
       default:
         if (e.key.length === 1 && /\S/.test(e.key)) move(typeahead(e.key, active))

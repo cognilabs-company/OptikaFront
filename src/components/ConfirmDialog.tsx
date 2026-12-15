@@ -30,6 +30,7 @@ export function ConfirmHost() {
       role="alertdialog"
       aria-labelledby="confirm-title"
       aria-describedby={current?.message ? 'confirm-message' : undefined}
+      onClose={() => settle(false)} // a native close (repeated Escape) must not strand the pending promise
       onCancel={(e) => {
         e.preventDefault() // Escape: answer "no" through the same path as the button
         settle(false)
