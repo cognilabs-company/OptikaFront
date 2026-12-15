@@ -1,9 +1,17 @@
 import type { RouteObject } from 'react-router-dom'
 
 import { guard } from '@/app/guard'
-import { PageHeader } from '@/components/ui'
 
-// STUB from the lead: the helper owning this area replaces this whole file (keep the export name).
+import { CrmLayout, FaqPage, LensesPage, NotificationsPage } from './lazy'
+
 export const crmRoutes: RouteObject[] = [
-  { path: 'crm', element: guard(['crm.reminder.read'], <div className="p-4 sm:p-6"><PageHeader title="Call-center" /></div>) },
+  {
+    path: 'crm',
+    element: guard(['crm.reminder.read', 'crm.faq.manage'], <CrmLayout />),
+    children: [
+      { index: true, element: guard(['crm.reminder.read'], <LensesPage />) },
+      { path: 'notifications', element: guard(['crm.reminder.read'], <NotificationsPage />) },
+      { path: 'faq', element: guard(['crm.faq.manage'], <FaqPage />) },
+    ],
+  },
 ]
