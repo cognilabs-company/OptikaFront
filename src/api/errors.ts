@@ -27,6 +27,10 @@ export function errorMessage(err: unknown): string {
     return err.code === 'ECONNABORTED' ? "Server javob bermadi (vaqt tugadi)" : "Server bilan aloqa yo'q"
   }
   const body = err.response.data
+  // the proxy in front of the API (Vercel, nginx) could not reach it: its own English text helps nobody
+  if (err.response.status === 502 || err.response.status === 504 || err.response.headers['x-vercel-error']) {
+    return "Server bilan aloqa yo'q: API serveri javob bermayapti. Keyinroq urinib ko'ring"
+  }
   if (body?.error?.message) return body.error.message
   if (Array.isArray(body?.detail)) {
     const first = body.detail[0]
