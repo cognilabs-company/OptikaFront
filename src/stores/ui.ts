@@ -9,8 +9,12 @@ interface UiState {
   sidebarOpen: boolean
   navCollapsed: boolean // desktop: icon rail instead of the full menu (a preference, kept across sessions)
   toggleNav: () => void
-  navOpen: Record<string, boolean> // sidebar sections the user opened or closed (absent = open only when current)
-  setNavOpen: (section: string, open: boolean) => void
+  navOpen: Record<string, boolean> // sidebar sections the user opened or closed (absent = open only when current);
+  // opening one closes the others (accordion: the menu stays short)
+  /** open: this section only (the current one, `active`, closes too); close: just this one */
+  setNavOpen: (section: string, open: boolean, active?: string) => void
+  /** entering another section: forget manual choices, so the new current section opens by itself */
+  resetNavOpen: () => void
   setBranchId: (id: string) => void
   toggleSidebar: () => void
   closeSidebar: () => void
@@ -25,7 +29,13 @@ export const useUi = create<UiState>()(
       navCollapsed: false,
       toggleNav: () => set((s) => ({ navCollapsed: !s.navCollapsed })),
       navOpen: {},
-      setNavOpen: (section, open) => set((s) => ({ navOpen: { ...s.navOpen, [section]: open } })),
+      setNavOpen: (section, open, active) =>
+        set((s) => ({
+          navOpen: open
+            ? { [section]: true, ...(active && active !== section ? { [active]: false } : {}) }
+            : { ...s.navOpen, [section]: false },
+        })),
+      resetNavOpen: () => set({ navOpen: {} }),
       setBranchId: (branchId) => set({ branchId }),
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       closeSidebar: () => set({ sidebarOpen: false }),

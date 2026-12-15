@@ -55,8 +55,25 @@ export function SidebarNav({
   const collapsed = useUi((s) => s.navCollapsed)
   const rail = useRail(collapsed)
   const first = groups[0]?.items[0]
+  const ref = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  const me = useMe().data
+  const all = [...groups.flatMap((g) => g.items), ...footer]
+  const activeKey = all.find((n) => sectionActive(pathname, n, (n.children ?? []).filter((c) => navChildVisible(me, c))))?.to
+  const resetNavOpen = useUi((s) => s.resetNavOpen)
+  const lastKey = useRef(activeKey)
+  // moving into another section: it opens by itself and the others fold (manual choices are kept on reload)
+  useEffect(() => {
+    if (lastKey.current !== activeKey) resetNavOpen()
+    lastKey.current = activeKey
+  }, [activeKey, resetNavOpen])
+  // the current page stays in sight in a long menu (after the unfold animation)
+  useEffect(() => {
+    const t = window.setTimeout(() => ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }), 320)
+    return () => window.clearTimeout(t)
+  }, [pathname])
   return (
-    <nav aria-label="Asosiy menyu" className="flex min-h-full flex-col px-3 py-3">
+    <nav ref={ref} aria-label="Asosiy menyu" className="flex min-h-full flex-col px-3 py-3">
       {groups.map((g, gi) => (
         <div key={g.title ?? 'top'} className={gi > 0 ? 'mt-3' : ''}>
           {g.title &&
@@ -68,7 +85,7 @@ export function SidebarNav({
           <ul className="flex flex-col gap-0.5">
             {g.items.map((n) => (
               <li key={n.to}>
-                <Section item={n} rail={rail} onNavigate={onNavigate} linkRef={n === first ? firstLinkRef : undefined} />
+                <Section item={n} rail={rail} activeKey={activeKey} onNavigate={onNavigate} linkRef={n === first ? firstLinkRef : undefined} />
               </li>
             ))}
           </ul>
@@ -78,7 +95,7 @@ export function SidebarNav({
         <ul className="mt-auto flex flex-col gap-0.5 border-t border-line-soft pt-3">
           {footer.map((n) => (
             <li key={n.to}>
-              <Section item={n} rail={rail} onNavigate={onNavigate} />
+              <Section item={n} rail={rail} activeKey={activeKey} onNavigate={onNavigate} />
             </li>
           ))}
         </ul>
@@ -93,11 +110,13 @@ const ROW =
 function Section({
   item: n,
   rail,
+  activeKey,
   onNavigate,
   linkRef,
 }: {
   item: NavItem
   rail: boolean
+  activeKey: string | undefined
   onNavigate: () => void
   linkRef?: React.Ref<HTMLAnchorElement>
 }) {
@@ -146,9 +165,9 @@ function Section({
             // section on its first page and unfolds it
             if (active) {
               e.preventDefault()
-              setOpen(n.to, !open)
+              setOpen(n.to, !open, activeKey)
             } else {
-              setOpen(n.to, true)
+              setOpen(n.to, true, activeKey)
               onNavigate()
             }
           }}
@@ -163,7 +182,7 @@ function Section({
           aria-expanded={open}
           aria-controls={listId}
           aria-label={`${n.label}: bo'limlar`}
-          onClick={() => setOpen(n.to, !open)}
+          onClick={() => setOpen(n.to, !open, activeKey)}
           className="absolute right-1 flex size-7 items-center justify-center rounded-md text-muted hover:bg-line-soft hover:text-ink"
         >
           <IconChevronDown size={16} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
