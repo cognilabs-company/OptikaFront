@@ -73,7 +73,7 @@ export function Modal({
               <IconClose size={18} />
             </button>
           </header>
-          <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="px-5 py-4">
+          <ScrollArea className="flex min-h-0 flex-1 flex-col overflow-y-auto" viewportClassName="min-h-0 flex-1 px-5 py-4">
             {children}
           </ScrollArea>
           {footer && (
