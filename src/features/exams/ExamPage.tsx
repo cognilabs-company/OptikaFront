@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
@@ -8,11 +8,15 @@ import { useExam, useExamAction, useSaveExam } from '@/api/exams'
 import type { ExamAction } from '@/api/exams'
 import { examPrintUrl, useDoctors } from '@/api/pos'
 import type { Customer, DiagnosisType, Exam } from '@/api/types'
-import { Alert, Button, PageSpinner } from '@/components/ui'
+import { Select } from '@/components/Select'
+import { IconPrinter, IconUser } from '@/components/icons'
+import { NUM, TD, TH, WRAP } from '@/components/table'
+import { Alert, Badge, Button, Card, ErrorState, FIELD, LABEL, PageHeader, PageSpinner } from '@/components/ui'
 import { CustomerChoice } from '@/features/exams/CustomerChoice'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
+import { confirmAction } from '@/lib/confirm'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
@@ -40,26 +44,32 @@ export function ExamPage() {
   const notice = (useLocation().state as { notice?: string } | null)?.notice
   if (!branch) return null
   if (id && exam.isPending) return <PageSpinner />
-  if (id && exam.isError) return <Alert>{errorMessage(exam.error)}</Alert>
+  if (id && exam.isError) {
+    return (
+      <div className="p-4 sm:p-6">
+        <ErrorState message={errorMessage(exam.error)} onRetry={() => void exam.refetch()} />
+      </div>
+    )
+  }
   const e = exam.data
   const editable = hasPerm(me, 'exam.manage') && (!e || e.status === 'draft')
 
   return (
-    <div className="flex max-w-5xl flex-col gap-4 p-4 sm:p-6">
-      <nav aria-label="Yo'l">
-        <Link to="/exams" className="text-sm text-coat-strong underline hover:text-coat">
-          Ko'riklar
-        </Link>
-      </nav>
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-ink">{e ? e.number : "Yangi ko'rik"}</h1>
-        {e && (
-          <span className={`rounded px-2 py-0.5 text-xs font-medium ${EXAM_STATUS_TONE[e.status]}`}>
-            {EXAM_STATUS[e.status]}
-          </span>
-        )}
-        {e && <span className="text-sm text-muted">{formatDateTime(e.exam_at)}</span>}
-      </header>
+    <div className="flex max-w-5xl flex-col gap-5 p-4 sm:p-6">
+      <PageHeader
+        crumbs={[{ label: "Ko'riklar", to: '/exams' }, { label: e ? e.number : "Yangi ko'rik" }]}
+        title={e ? e.number : "Yangi ko'rik"}
+        subtitle={
+          e ? (
+            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Badge tone={EXAM_STATUS_TONE[e.status]}>{EXAM_STATUS[e.status]}</Badge>
+              <span>{formatDateTime(e.exam_at)}</span>
+            </span>
+          ) : (
+            `Filial: ${branch.name}`
+          )
+        }
+      />
       {notice && e?.status === 'draft' && <Alert>Ko'rik saqlandi, lekin tasdiqlanmadi: {notice}</Alert>}
       {editable ? (
         <ExamEditor key={e?.id ?? 'new'} exam={e} branchId={e?.branch_id ?? branch.id} />
@@ -174,7 +184,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
   const error = save.error ?? confirm.error
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {!exam && (
         <section aria-label="Mijoz" className="max-w-xl">
           <CustomerChoice value={form.customer} onChange={(c) => setForm((s) => ({ ...s, customer: c }))} />
@@ -182,11 +192,18 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
         </section>
       )}
       {exam && (
-        <p className="text-sm">
-          <span className="text-muted">Mijoz: </span>
-          <span className="font-medium text-ink">{exam.customer_name}</span>
-          {exam.customer_phone && <span className="text-muted"> · {exam.customer_phone}</span>}
-        </p>
+        <Card as="div" className="flex items-center gap-3 p-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-coat-soft text-coat">
+            <IconUser size={20} />
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs text-muted">Mijoz</div>
+            <div className="truncate font-medium text-ink">
+              {exam.customer_name}
+              {exam.customer_phone && <span className="font-normal text-muted"> · {exam.customer_phone}</span>}
+            </div>
+          </div>
+        </Card>
       )}
       <form
         noValidate
@@ -195,67 +212,49 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
           e.preventDefault()
           submit(false)
         }}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-5"
       >
-        <fieldset disabled={busy} className="flex flex-col gap-4">
+        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
           <legend className="sr-only">Ko'rik natijalari</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-doc`} className="text-sm font-medium text-ink">
-                Yo'llagan shifokor
-              </label>
-              <select
-                id={`${id}-doc`}
-                name="doctor"
-                value={form.doctorId}
-                onChange={(e) => setForm((s) => ({ ...s, doctorId: e.target.value }))}
-                className="rounded-md border border-field bg-surface px-3 py-2 text-sm text-ink"
-              >
-                <option value="">Shifokorsiz</option>
-                {(doctors.data ?? []).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.full_name}
-                    {d.clinic ? `, ${d.clinic}` : ''}
-                  </option>
-                ))}
-                {/* an exam's doctor who is no longer on the branch list stays visible */}
-                {exam?.doctor_id && !doctors.data?.some((d) => d.id === exam.doctor_id) && (
-                  <option value={exam.doctor_id}>{exam.doctor_name ?? 'Shifokor'}</option>
-                )}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-dx`} className="text-sm font-medium text-ink">
-                Yo'llanma turi
-              </label>
-              <select
-                id={`${id}-dx`}
-                name="diagnosis"
-                value={form.diagnosis}
-                onChange={(e) => setForm((s) => ({ ...s, diagnosis: e.target.value as DiagnosisType }))}
-                className="rounded-md border border-field bg-surface px-3 py-2 text-sm text-ink"
-              >
-                {Object.entries(DIAGNOSIS).map(([v, label]) => (
-                  <option key={v} value={v}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <Card as="div" className="grid gap-4 p-4 sm:grid-cols-2">
+            <Select
+              id={`${id}-doc`}
+              label="Yo'llagan shifokor"
+              value={form.doctorId}
+              onChange={(v) => setForm((s) => ({ ...s, doctorId: v }))}
+              options={[
+                { value: '', label: 'Shifokorsiz' },
+                ...(doctors.data ?? []).map((d) => ({
+                  value: d.id,
+                  label: `${d.full_name}${d.clinic ? `, ${d.clinic}` : ''}`,
+                })),
+                // an exam's doctor who is no longer on the branch list stays visible
+                ...(exam?.doctor_id && !doctors.data?.some((d) => d.id === exam.doctor_id)
+                  ? [{ value: exam.doctor_id, label: exam.doctor_name ?? 'Shifokor' }]
+                  : []),
+              ]}
+            />
+            <Select
+              id={`${id}-dx`}
+              label="Yo'llanma turi"
+              value={form.diagnosis}
+              onChange={(v) => setForm((s) => ({ ...s, diagnosis: v as DiagnosisType }))}
+              options={Object.entries(DIAGNOSIS).map(([value, label]) => ({ value, label }))}
+            />
+          </Card>
 
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full min-w-[46rem] text-sm">
-              <caption className="px-3 pt-2 text-left text-sm font-medium text-ink">
+          <div className={WRAP}>
+            <table className="w-full min-w-[52rem] text-left text-sm tabular-nums">
+              <caption className="border-b border-line-soft px-4 py-3 text-left text-sm font-semibold text-ink">
                 Natijalar: OD o'ng ko'z, OS chap ko'z (bo'sh qator saqlanmaydi)
               </caption>
               <thead>
-                <tr className="text-muted">
-                  <th scope="col" className="px-2 py-2 text-left font-medium">
+                <tr>
+                  <th scope="col" className={TH}>
                     Ko'z
                   </th>
                   {EYE_FIELDS.map((f) => (
-                    <th key={f} scope="col" className="px-2 py-2 text-left font-medium" translate="no">
+                    <th key={f} scope="col" className={TH} translate="no">
                       {FIELD_LABEL[f]}
                     </th>
                   ))}
@@ -263,15 +262,16 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
               </thead>
               <tbody>
                 {EYES.map((n) => (
-                  <tr key={n} className="border-t border-line-soft align-top">
-                    <th scope="row" className="px-2 py-2 text-left font-semibold text-ink" translate="no">
-                      {n}
+                  <tr key={n} className="align-top">
+                    <th scope="row" className={`${TD} text-left font-semibold text-ink`}>
+                      <span translate="no">{n}</span>
+                      <span className="block text-xs font-normal text-muted">{EYE_SIDE[n]}</span>
                     </th>
                     {EYE_FIELDS.map((f) => {
                       const err = errors[n][f]
                       const errId = `${id}-${n}-${f}-err`
                       return (
-                        <td key={f} className="px-2 py-2">
+                        <td key={f} className={`${TD} align-top`}>
                           <input
                             aria-label={`${n} ${FIELD_LABEL[f]}`}
                             aria-invalid={err ? true : undefined}
@@ -282,10 +282,10 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
                             spellCheck={false}
                             value={form.eyes[n][f]}
                             onChange={(e) => setEye(n, f, e.target.value)}
-                            className="w-20 rounded-md border border-field px-2 py-1 tabular-nums aria-invalid:border-danger"
+                            className="h-9 w-[4.5rem] rounded-md border border-field bg-surface px-2 text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger"
                           />
                           {err && (
-                            <span id={errId} className="mt-0.5 block text-xs text-danger">
+                            <span id={errId} className="mt-1 block max-w-[6rem] text-xs text-danger">
                               {err}
                             </span>
                           )}
@@ -298,7 +298,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
             </table>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <Card as="div" className="grid gap-4 p-4 sm:grid-cols-2">
             <SmallNumber
               label="Segment balandligi (mm)"
               name="segment"
@@ -313,21 +313,21 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
               error={vertErr}
               onChange={(v) => setForm((s) => ({ ...s, vertex: v }))}
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-rec`} className="text-sm font-medium text-ink">
-              Tavsiya
-            </label>
-            <textarea
-              id={`${id}-rec`}
-              name="recommendation"
-              rows={3}
-              maxLength={2000}
-              value={form.recommendation}
-              onChange={(e) => setForm((s) => ({ ...s, recommendation: e.target.value }))}
-              className="rounded-md border border-field px-3 py-2 text-sm"
-            />
-          </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label htmlFor={`${id}-rec`} className={LABEL}>
+                Tavsiya
+              </label>
+              <textarea
+                id={`${id}-rec`}
+                name="recommendation"
+                rows={3}
+                maxLength={2000}
+                value={form.recommendation}
+                onChange={(e) => setForm((s) => ({ ...s, recommendation: e.target.value }))}
+                className={`${FIELD} h-auto py-2`}
+              />
+            </div>
+          </Card>
         </fieldset>
 
         {tried && invalid && (
@@ -351,7 +351,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
               Saqlash va tasdiqlash
             </Button>
           )}
-          <span className="text-sm text-muted" aria-live="polite">
+          <span className="text-sm text-warn" aria-live="polite">
             {dirty ? "Saqlanmagan o'zgarishlar bor" : ''}
           </span>
         </div>
@@ -383,6 +383,8 @@ function canon(body: ReturnType<typeof bodyOf>): string {
   return JSON.stringify(body, (_k, v: unknown) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v))
 }
 
+const EYE_SIDE: Record<EyeName, string> = { OD: "o'ng", OS: 'chap' }
+
 function SmallNumber({
   label,
   name,
@@ -398,8 +400,8 @@ function SmallNumber({
 }) {
   const id = useId()
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
         {label}
       </label>
       <input
@@ -411,7 +413,7 @@ function SmallNumber({
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-err` : undefined}
-        className="w-32 rounded-md border border-field px-3 py-2 text-sm aria-invalid:border-danger"
+        className={`${FIELD} w-32 tabular-nums`}
       />
       {error && (
         <span id={`${id}-err`} className="text-xs text-danger">
@@ -432,37 +434,39 @@ function ExamView({ exam }: { exam: Exam }) {
     return String(v)
   }
   return (
-    <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted">Mijoz</dt>
-        <dd>
-          {exam.customer_name}
-          {exam.customer_phone && <span className="text-muted"> · {exam.customer_phone}</span>}
-        </dd>
-        <dt className="text-muted">Shifokor</dt>
-        <dd>
-          {exam.doctor_name ?? '—'}
-          {exam.doctor_name && <span className="text-muted"> · {DIAGNOSIS[exam.diagnosis_type]}</span>}
-        </dd>
-        <dt className="text-muted">Optometrist</dt>
-        <dd>{exam.optometrist_name ?? '—'}</dd>
-        {exam.order_id && (
-          <>
-            <dt className="text-muted">Buyurtma</dt>
-            <dd>bog'langan (retsept bo'yicha sotilgan)</dd>
-          </>
-        )}
-      </dl>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full min-w-[40rem] text-sm tabular-nums">
+    <div className="flex flex-col gap-5">
+      <Card as="div">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-4 text-sm">
+          <dt className="text-muted">Mijoz</dt>
+          <dd className="font-medium text-ink">
+            {exam.customer_name}
+            {exam.customer_phone && <span className="font-normal text-muted"> · {exam.customer_phone}</span>}
+          </dd>
+          <dt className="text-muted">Shifokor</dt>
+          <dd>
+            {exam.doctor_name ?? '—'}
+            {exam.doctor_name && <span className="text-muted"> · {DIAGNOSIS[exam.diagnosis_type]}</span>}
+          </dd>
+          <dt className="text-muted">Optometrist</dt>
+          <dd>{exam.optometrist_name ?? '—'}</dd>
+          {exam.order_id && (
+            <>
+              <dt className="text-muted">Buyurtma</dt>
+              <dd>bog'langan (retsept bo'yicha sotilgan)</dd>
+            </>
+          )}
+        </dl>
+      </Card>
+      <div className={WRAP}>
+        <table className="w-full min-w-[40rem] text-left text-sm tabular-nums">
           <caption className="sr-only">Natijalar</caption>
           <thead>
-            <tr className="text-muted">
-              <th scope="col" className="px-3 py-2 text-left font-medium">
+            <tr>
+              <th scope="col" className={TH}>
                 Ko'z
               </th>
               {EYE_FIELDS.map((f) => (
-                <th key={f} scope="col" className="px-3 py-2 text-right font-medium" translate="no">
+                <th key={f} scope="col" className={`${TH} text-right`} translate="no">
                   {FIELD_LABEL[f]}
                 </th>
               ))}
@@ -470,12 +474,13 @@ function ExamView({ exam }: { exam: Exam }) {
           </thead>
           <tbody>
             {exam.eyes.map((e) => (
-              <tr key={e.eye} className="border-t border-line-soft">
-                <th scope="row" className="px-3 py-2 text-left font-semibold" translate="no">
-                  {e.eye}
+              <tr key={e.eye}>
+                <th scope="row" className={`${TD} text-left font-semibold`}>
+                  <span translate="no">{e.eye}</span>
+                  <span className="block text-xs font-normal text-muted">{EYE_SIDE[e.eye]}</span>
                 </th>
                 {EYE_FIELDS.map((f) => (
-                  <td key={f} className="px-3 py-2 text-right">
+                  <td key={f} className={`${TD} ${NUM}`}>
                     {shown(f, e[f])}
                   </td>
                 ))}
@@ -491,10 +496,12 @@ function ExamView({ exam }: { exam: Exam }) {
         </p>
       )}
       {exam.recommendation && (
-        <p className="text-sm break-words whitespace-pre-line">
-          <span className="text-muted">Tavsiya: </span>
-          {exam.recommendation}
-        </p>
+        <Card as="div" className="p-4">
+          <p className="text-sm break-words whitespace-pre-line">
+            <span className="text-muted">Tavsiya: </span>
+            {exam.recommendation}
+          </p>
+        </Card>
       )}
     </div>
   )
@@ -507,32 +514,38 @@ function ExamActions({ exam, disabled = false }: { exam: Exam; disabled?: boolea
   const linked = exam.order_id !== null
   const editing = hasPerm(me, 'exam.manage') && exam.status === 'draft'
   const off = act.isPending || disabled
-  const run = (a: ExamAction, question?: string) => {
-    if (question && !window.confirm(question)) return
+  const run = async (a: ExamAction, ask?: { title: string; message: string; confirmLabel: string }) => {
+    if (ask && !(await confirmAction({ ...ask, tone: 'danger' }))) return
     act.mutate({ id: exam.id, action: a })
   }
   const pending = (a: ExamAction) => act.isPending && act.variables.action === a
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-3">
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
       {act.error && <Alert>{errorMessage(act.error)}</Alert>}
       <div className="flex flex-wrap gap-2">
         {/* a draft open for editing is confirmed with "Saqlash va tasdiqlash", which saves what is on screen */}
         {exam.status === 'draft' && !editing && hasPerm(me, 'exam.confirm') && exam.eyes.length > 0 && (
-          <Button variant="secondary" loading={pending('confirm')} disabled={off} onClick={() => run('confirm')}>
+          <Button variant="secondary" loading={pending('confirm')} disabled={off} onClick={() => void run('confirm')}>
             Tasdiqlash
           </Button>
         )}
         {exam.status !== 'draft' && !linked && hasPerm(me, 'exam.confirm') && (
-          <Button variant="secondary" loading={pending('reset')} disabled={off} onClick={() => run('reset')}>
+          <Button variant="secondary" loading={pending('reset')} disabled={off} onClick={() => void run('reset')}>
             Qoralamaga qaytarish
           </Button>
         )}
         {exam.status !== 'cancelled' && !linked && hasPerm(me, 'exam.manage') && (
           <Button
-            variant="ghost"
+            variant="danger"
             loading={pending('cancel')}
             disabled={off}
-            onClick={() => run('cancel', `${exam.number} bekor qilinsinmi?`)}
+            onClick={() =>
+              void run('cancel', {
+                title: `${exam.number} bekor qilinsinmi?`,
+                message: "Ko'rik bekor qilinadi. Keyin uni qoralamaga qaytarish mumkin.",
+                confirmLabel: 'Bekor qilish',
+              })
+            }
           >
             Bekor qilish
           </Button>
@@ -541,8 +554,9 @@ function ExamActions({ exam, disabled = false }: { exam: Exam; disabled?: boolea
           href={examPrintUrl(exam.id)}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-md border border-field px-4 py-2 text-sm font-medium text-ink hover:bg-paper"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
         >
+          <IconPrinter size={16} />
           Chop etish<span className="sr-only"> (yangi oynada)</span>
         </a>
       </div>

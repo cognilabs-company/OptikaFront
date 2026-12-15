@@ -44,7 +44,7 @@ test("optometrist: yangi mijoz, ko'rik qiymatlari tekshiriladi, saqlab tasdiqlan
   await expect(page.getByRole('button', { name: 'Qoralamaga qaytarish' })).toBeVisible()
 
   // found in the list by the customer's name
-  await page.getByRole('navigation', { name: "Yo'l" }).getByRole('link', { name: "Ko'riklar" }).click()
+  await page.getByRole('navigation', { name: "Sahifa yo'li" }).getByRole('link', { name: "Ko'riklar" }).click()
   await page.getByLabel('Qidirish: raqam, mijoz yoki telefon').fill(name)
   await expect(page.getByRole('link', { name: number })).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(number) })).toContainText('Tasdiqlangan')

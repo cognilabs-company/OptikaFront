@@ -8,12 +8,22 @@ import { useMe, usePinLogin } from '@/api/auth'
 import { useBranchEmployees } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import type { Employee } from '@/api/types'
-import { Alert, Button, PageSpinner, TextField } from '@/components/ui'
+import { IconUser } from '@/components/icons'
+import { Alert, Button, EmptyState, PageHeader, PageSpinner, TextField } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { POSITION_LABEL } from '@/lib/labels'
 
 const schema = z.object({ pin: z.string().regex(/^\d{4,8}$/, "PIN 4–8 ta raqam") })
 type Form = z.infer<typeof schema>
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('')
+}
 
 /** POS: the terminal stays logged in as the user; the employee at the till identifies with a PIN. */
 export function PinPage() {
@@ -48,33 +58,47 @@ export function PinPage() {
   })
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
-      <div>
-        <h1 className="text-xl font-semibold text-ink">Xodim PIN bilan kirishi</h1>
-        <p className="text-sm text-muted">
-          {branch ? `${branch.name} filiali` : 'Filial tanlanmagan'}
-          {current && ` · hozir: ${current.full_name}`}
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 sm:p-6">
+      <PageHeader
+        title="Xodim PIN bilan kirishi"
+        subtitle={
+          <>
+            {branch ? `${branch.name} filiali` : 'Filial tanlanmagan'}
+            {current && ` · hozir: ${current.full_name}`}
+          </>
+        }
+      />
 
       {employees.isPending && branch && <PageSpinner compact />}
       {employees.isError && <Alert>{errorMessage(employees.error)}</Alert>}
       {employees.isSuccess && withPin.length === 0 && (
-        <p className="text-sm text-muted">Bu filialda PIN o'rnatilgan xodim yo'q.</p>
+        <EmptyState
+          icon={<IconUser size={22} />}
+          title="PIN o'rnatilgan xodim yo'q"
+          hint="Bu filialda PIN o'rnatilgan xodim yo'q."
+        />
       )}
 
       {withPin.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Xodimlar">
+        <ul className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:grid-cols-3" aria-label="Xodimlar">
           {withPin.map((e) => (
             <li key={e.id}>
               <button
                 type="button"
                 onClick={() => choose(e)}
                 aria-pressed={selected?.id === e.id}
-                className="w-full rounded-lg border border-line bg-surface p-4 text-left hover:border-coat aria-pressed:border-coat aria-pressed:ring-2 aria-pressed:ring-coat/30"
+                className="group flex w-full items-center gap-3 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-field aria-pressed:border-coat aria-pressed:bg-coat-soft aria-pressed:ring-2 aria-pressed:ring-coat/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
               >
-                <span className="block font-medium text-ink">{e.full_name}</span>
-                <span className="text-xs text-muted">{POSITION_LABEL[e.position]}</span>
+                <span
+                  aria-hidden="true"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-coat-soft text-sm font-semibold text-coat-strong group-aria-pressed:bg-coat group-aria-pressed:text-on-coat"
+                >
+                  {initials(e.full_name)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-ink">{e.full_name}</span>
+                  <span className="block text-xs text-muted">{POSITION_LABEL[e.position]}</span>
+                </span>
               </button>
             </li>
           ))}
@@ -82,7 +106,11 @@ export function PinPage() {
       )}
 
       {selected && (
-        <form onSubmit={onSubmit} noValidate className="flex max-w-xs flex-col gap-3">
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          className="flex w-full max-w-sm flex-col gap-3 rounded-lg border border-line bg-surface p-4"
+        >
           {pinLogin.error && <Alert>{errorMessage(pinLogin.error)}</Alert>}
           <TextField
             key={selected.id}
@@ -91,10 +119,11 @@ export function PinPage() {
             inputMode="numeric"
             autoComplete="off"
             autoFocus
+            className="h-14 text-center text-2xl tracking-[0.4em] tabular-nums"
             error={formState.errors.pin?.message}
             {...register('pin')}
           />
-          <Button type="submit" loading={pinLogin.isPending}>
+          <Button type="submit" size="lg" loading={pinLogin.isPending}>
             Kirish
           </Button>
         </form>

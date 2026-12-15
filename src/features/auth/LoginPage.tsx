@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { useLogin, useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
+import { IconBox, IconChart, IconEye, IconLens, IconRegister } from '@/components/icons'
 import { Alert, Button, FullPageSpinner, TextField } from '@/components/ui'
 
 const schema = z.object({
@@ -37,40 +38,77 @@ export function LoginPage() {
   )
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper p-4">
-      <form
-        onSubmit={onSubmit}
-        noValidate
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6"
-        aria-labelledby="login-title"
-      >
-        <div>
-          <h1 id="login-title" className="text-xl font-semibold text-ink">
-            Optika ERP
-          </h1>
-          <p className="text-sm text-muted">Tizimga kirish</p>
+    <main className="grid min-h-dvh bg-paper lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="hidden flex-col justify-between bg-coat-strong p-10 text-on-coat lg:flex">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-lg bg-on-coat/15">
+            <IconLens size={24} />
+          </span>
+          <span className="text-lg font-semibold">Optika ERP</span>
         </div>
-        {login.error && <Alert>{errorMessage(login.error)}</Alert>}
-        <TextField
-          label="Login"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          autoFocus
-          error={formState.errors.login?.message}
-          {...register('login')}
-        />
-        <TextField
-          label="Parol"
-          type="password"
-          autoComplete="current-password"
-          error={formState.errors.password?.message}
-          {...register('password')}
-        />
-        <Button type="submit" loading={login.isPending}>
-          Kirish
-        </Button>
-      </form>
+        <div className="flex max-w-md flex-col gap-6">
+          <p className="text-3xl leading-tight font-semibold">Optika tarmog'i uchun yagona ish tizimi</p>
+          <ul className="flex flex-col gap-3 text-sm">
+            {[
+              { icon: <IconRegister size={18} />, text: "Kassa: sotuv, to'lov va smena hisobi" },
+              { icon: <IconEye size={18} />, text: "Ko'riklar: ko'rik natijalari va retseptlar" },
+              { icon: <IconBox size={18} />, text: "Ombor: qoldiq, kirim, inventarizatsiya, o'tkazmalar" },
+              { icon: <IconChart size={18} />, text: 'Hisobotlar: savdo, ABC tahlil, ombor qiymati' },
+            ].map((f) => (
+              <li key={f.text} className="flex items-center gap-3">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-on-coat/15">
+                  {f.icon}
+                </span>
+                {f.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs opacity-80">Ko'z Nuri Optika</p>
+      </aside>
+      <div className="flex items-center justify-center p-4">
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 sm:p-8"
+          aria-labelledby="login-title"
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2.5 lg:hidden">
+              <span className="flex size-9 items-center justify-center rounded-lg bg-coat text-on-coat">
+                <IconLens size={20} />
+              </span>
+              <span className="text-base font-semibold text-ink">Optika ERP</span>
+            </div>
+            <div>
+              <h1 id="login-title" className="text-2xl font-semibold text-ink">
+                Tizimga kirish
+              </h1>
+              <p className="mt-1 text-sm text-muted">Login va parolingizni kiriting</p>
+            </div>
+          </div>
+          {login.error && <Alert>{errorMessage(login.error)}</Alert>}
+          <TextField
+            label="Login"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoFocus
+            error={formState.errors.login?.message}
+            {...register('login')}
+          />
+          <TextField
+            label="Parol"
+            type="password"
+            autoComplete="current-password"
+            error={formState.errors.password?.message}
+            {...register('password')}
+          />
+          <Button type="submit" size="lg" loading={login.isPending} className="w-full">
+            Kirish
+          </Button>
+        </form>
+      </div>
     </main>
   )
 }

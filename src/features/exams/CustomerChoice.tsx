@@ -4,7 +4,8 @@ import { errorMessage } from '@/api/errors'
 import { useCreateCustomer } from '@/api/exams'
 import { useCustomerSearch } from '@/api/pos'
 import type { Customer } from '@/api/types'
-import { Alert, Button, TextField } from '@/components/ui'
+import { IconPlus, IconSearch, IconUser } from '@/components/icons'
+import { Alert, Button, Card, FIELD, LABEL, TextField } from '@/components/ui'
 import { useDebounce } from '@/lib/useDebounce'
 
 /** Who is examined: an existing customer (name or phone) or a new one typed in on the spot. */
@@ -24,43 +25,52 @@ export function CustomerChoice({
 
   if (value) {
     return (
-      <div className="flex items-start justify-between gap-2 rounded-md border border-line bg-surface p-3">
-        <div>
+      <Card as="div" className="flex items-center gap-3 p-4">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-coat-soft text-coat">
+          <IconUser size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
           <div className="text-xs text-muted">Mijoz</div>
-          <div className="font-medium text-ink">{value.full_name}</div>
+          <div className="truncate font-medium text-ink">{value.full_name}</div>
           {value.phone && <div className="text-sm text-muted">{value.phone}</div>}
         </div>
-        <Button variant="ghost" className="px-2 py-1" onClick={() => onChange(null)}>
+        <Button variant="secondary" size="sm" onClick={() => onChange(null)}>
           O'zgartirish
         </Button>
-      </div>
+      </Card>
     )
   }
   if (adding) return <NewCustomer initialName={text.trim()} onDone={onChange} onCancel={() => setAdding(false)} />
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
+    <Card as="div" className="flex flex-col gap-3 p-4">
+      <label htmlFor={id} className={LABEL}>
         Mijoz: ism yoki telefon
       </label>
-      <input
-        id={id}
-        name="customer-q"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        className="rounded-md border border-field px-3 py-2 text-sm"
-      />
+      <div className="relative">
+        <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+        <input
+          id={id}
+          name="customer-q"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          className={`${FIELD} pl-9`}
+        />
+      </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
-        <ul className="max-h-56 overflow-auto" aria-label="Topilgan mijozlar">
+        <ul
+          className="max-h-56 divide-y divide-line-soft overflow-auto rounded-md border border-line"
+          aria-label="Topilgan mijozlar"
+        >
           {results.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
                 onClick={() => onChange(c)}
-                className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-coat-soft"
+                className="w-full px-3 py-2.5 text-left text-sm hover:bg-coat-soft focus-visible:bg-coat-soft"
               >
                 <span className="font-medium">{c.full_name}</span>
                 {c.phone && <span className="text-muted"> · {c.phone}</span>}
@@ -72,10 +82,10 @@ export function CustomerChoice({
       {q.length >= 2 && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Mijoz topilmadi</p>
       )}
-      <Button variant="secondary" className="self-start" onClick={() => setAdding(true)}>
+      <Button variant="secondary" icon={<IconPlus size={16} />} className="self-start" onClick={() => setAdding(true)}>
         Yangi mijoz
       </Button>
-    </div>
+    </Card>
   )
 }
 
@@ -104,7 +114,7 @@ function NewCustomer({
     <form
       onSubmit={submit}
       aria-label="Yangi mijoz"
-      className="flex flex-col gap-3 rounded-md border border-line bg-surface p-3"
+      className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
     >
       <TextField
         label="F.I.Sh."

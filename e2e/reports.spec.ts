@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { login, menu, sum } from './helpers'
+import { login, menu, pick, sum } from './helpers'
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Hisobot turlari' })
 const stat = (page: Page, label: RegExp) =>
@@ -24,13 +24,13 @@ test('menejer: savdo hisoboti, guruhlash, marja va Excel', async ({ page }) => {
   expect(total).toBeGreaterThan(0) // the POS suite sold today
   await expect(page.getByRole('columnheader', { name: 'Marja %' })).toBeVisible()
 
-  await page.getByLabel('Guruhlash').selectOption({ label: 'Filial' })
+  await pick(page, 'Guruhlash', 'Filial')
   const rows = page.getByRole('table').getByRole('row')
   await expect(rows).toHaveCount(2) // header + Chilonzor only
   await expect(rows.nth(1)).toContainText('Chilonzor')
   expect(sum(await rows.nth(1).getByRole('cell').nth(3).textContent())).toBe(total)
 
-  await page.getByLabel('Guruhlash').selectOption({ label: 'Sotuvchi' })
+  await pick(page, 'Guruhlash', 'Sotuvchi')
   await expect(page.getByRole('table')).toContainText('Aziza Rahimova')
   await expect(page.getByRole('table')).toContainText("Ulug'bek Saidov") // the PIN sale
 
@@ -66,7 +66,7 @@ test("davr URL'da: tez tanlash, bo'limlar orasida saqlanadi, noto'g'ri sana yiqi
   await page.goto('/reports?from=2026-12-20&to=2026-12-01&by=brand')
   await expect(page.getByRole('alert')).toContainText("Davr noto'g'ri")
   await expect(page.getByRole('link', { name: "Excel'ga yuklab olish" })).toHaveCount(0)
-  await expect(page.getByLabel('Guruhlash')).toHaveValue('brand') // the grouping is in the URL too
+  await expect(page.getByRole('combobox', { name: 'Guruhlash' })).toHaveText('Brend') // the grouping is in the URL too
 })
 
 test("g'aznachi: tannarxsiz, ikki filial filtri; ombor qiymati yopiq", async ({ page }) => {
@@ -77,8 +77,9 @@ test("g'aznachi: tannarxsiz, ikki filial filtri; ombor qiymati yopiq", async ({ 
   await expect(page.getByRole('columnheader', { name: /Marja/ })).toHaveCount(0)
   await expect(stat(page, /Yalpi foyda/)).toHaveCount(0)
 
-  await page.getByLabel('Guruhlash').selectOption({ label: 'Filial' })
-  await page.locator('#report-branch').selectOption({ label: 'Samarqand' })
+  await pick(page, 'Guruhlash', 'Filial')
+  await page.locator('#report-branch').click() // the top bar has its own branch switcher
+  await page.getByRole('listbox').getByRole('option', { name: 'Samarqand', exact: true }).click()
   await expect(page).toHaveURL(/branch=/)
   await expect(page.getByRole('table').getByText('Chilonzor')).toHaveCount(0)
 
@@ -95,11 +96,11 @@ test('ombor qiymati (menejer) va sotilmayotgan tovarlar', async ({ page }) => {
   const rows = page.getByRole('table').getByRole('row')
   await expect(rows.nth(1)).toContainText('Chilonzor')
   expect(sum(await rows.nth(1).getByRole('cell').nth(3).textContent())).toBe(sum(await total.textContent()))
-  await page.getByLabel('Guruhlash').selectOption({ label: 'Mahsulot' })
+  await pick(page, 'Guruhlash', 'Mahsulot')
   await expect(page.getByRole('table')).toContainText('Ramka Ray-Ban RB5154')
 
   await tabs(page).getByRole('link', { name: 'Sotilmayotgan tovarlar' }).click()
-  await page.getByLabel('Sotilmagan muddat').selectOption({ label: '30+ kun' })
+  await pick(page, 'Sotilmagan muddat', '30+ kun')
   await expect(page).toHaveURL(/days=30/)
   await expect(page.getByText(/30 kundan beri sotilmagan/)).toBeVisible()
   await expect(stat(page, /Mahsulot qatorlari/)).toBeVisible()

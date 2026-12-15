@@ -2,15 +2,15 @@ import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { deadStockParams, useDeadStock, xlsxUrl } from '@/api/reports'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, PageSpinner } from '@/components/ui'
-
+import { IconBox, IconCoins, IconTrendDown } from '@/components/icons'
+import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam } from '@/lib/urlParams'
 import { formatDate, formatMoney, formatQty } from '@/lib/format'
 import { ShowMore } from '@/components/ShowMore'
 import { useShowMore } from '@/lib/useShowMore'
 
-import { BranchFilter, ExcelLink, Select, Stat } from './Filters'
+import { BranchFilter, ExcelLink, FilterCard, FilterSelect, STAT_GRID, Stat } from './Filters'
 import { sumMoney } from './totals'
 import { usePeriod } from './usePeriod'
 
@@ -29,32 +29,41 @@ export function DeadStockReport() {
 
   return (
     <section aria-label="Sotilmayotgan tovarlar" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <Select id="dead-days" label="Sotilmagan muddat" value={String(days)} onChange={setDays}>
-          {DAYS.map((d) => (
-            <option key={d} value={d}>
-              {d}+ kun
-            </option>
-          ))}
-        </Select>
+      <FilterCard>
+        <FilterSelect
+          id="dead-days"
+          label="Sotilmagan muddat"
+          value={String(days)}
+          onChange={setDays}
+          options={DAYS.map((d) => ({ value: String(d), label: `${d}+ kun` }))}
+        />
         <BranchFilter value={period.branchId} onChange={(branch) => setPeriod({ branch })} />
         <ExcelLink href={xlsxUrl('/reports/dead-stock', query)} />
-      </div>
+      </FilterCard>
       <p className="text-sm text-muted">
         Omborda bor, lekin {days} kundan beri sotilmagan (yoki hech sotilmagan) tovarlar: muzlab qolgan pul.
       </p>
-      {report.isError && <Alert>{errorMessage(report.error)}</Alert>}
-      {report.isPending && <PageSpinner />}
+      {report.isError && <ErrorState message={errorMessage(report.error)} onRetry={() => void report.refetch()} />}
+      {report.isPending && <SkeletonRows />}
       {report.data && (
         <>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Mahsulot qatorlari" value={String(rows.length)} />
+          <dl className={STAT_GRID}>
+            <Stat label="Mahsulot qatorlari" value={String(rows.length)} icon={<IconBox size={18} />} />
             {showCost && (
-              <Stat label="Muzlagan qiymat (tannarxda)" value={formatMoney(sumMoney(rows, (r) => r.value))} />
+              <Stat
+                label="Muzlagan qiymat (tannarxda)"
+                value={formatMoney(sumMoney(rows, (r) => r.value))}
+                icon={<IconCoins size={18} />}
+                tone="warn"
+              />
             )}
           </dl>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted">Bunday tovar yo'q</p>
+            <EmptyState
+              icon={<IconTrendDown size={22} />}
+              title="Bunday tovar yo'q"
+              hint="Sotilmagan muddatni yoki filialni o'zgartirib ko'ring."
+            />
           ) : (
             <>
               <div
@@ -78,7 +87,7 @@ export function DeadStockReport() {
                     {rows.slice(0, limit).map((r) => (
                       <tr key={`${r.branch_id}|${r.variant_id}`}>
                         <td className={TD}>{r.branch}</td>
-                        <td className={TD}>{r.name}</td>
+                        <td className={`${TD} font-medium text-ink`}>{r.name}</td>
                         <td className={TD}>{r.barcode ?? '—'}</td>
                         <td className={`${TD} ${NUM}`}>{formatQty(r.qty)}</td>
                         {showCost && <td className={`${TD} ${NUM}`}>{r.value != null ? formatMoney(r.value) : '—'}</td>}
