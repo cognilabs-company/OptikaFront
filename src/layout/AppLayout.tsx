@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 
 import { useLogout, useMe } from '@/api/auth'
 import { useCompany } from '@/api/branches'
@@ -8,7 +8,8 @@ import { IconClose, IconLens, IconMenu, IconSidebar } from '@/components/icons'
 import { DocumentScrollbar, ScrollArea } from '@/components/ScrollArea'
 import { Alert, PageSpinner } from '@/components/ui'
 import { BranchSelect } from '@/layout/BranchSelect'
-import { NAV_FOOTER, NAV_GROUPS, type NavItem, navVisible } from '@/layout/nav'
+import { NAV_FOOTER, NAV_GROUPS, navVisible } from '@/layout/nav'
+import { SidebarNav } from '@/layout/SidebarNav'
 import { UserMenu } from '@/layout/UserMenu'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { confirmDiscard } from '@/lib/unsaved'
@@ -53,31 +54,7 @@ export function AppLayout() {
 
   // rail = icons only: on tablets (md..lg) always, on desktops when the user collapsed it; never in the phone drawer
   const rail = collapsed ? 'md:w-[4.5rem]' : 'md:w-[4.5rem] lg:w-60'
-  const hideText = collapsed ? 'md:sr-only' : 'md:max-lg:sr-only'
   const showText = collapsed ? 'md:hidden' : 'md:max-lg:hidden'
-
-  const link = (n: NavItem, first = false) => (
-    <NavLink
-      ref={first ? firstLink : undefined}
-      to={n.to}
-      end={n.to === '/'}
-      onClick={closeSidebar}
-      title={n.label}
-      className={({ isActive }) =>
-        `group relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors ${
-          collapsed ? 'md:justify-center md:px-0' : 'md:max-lg:justify-center md:max-lg:px-0'
-        } ${isActive ? 'bg-coat-soft font-medium text-coat-strong' : 'text-ink hover:bg-line-soft'}`
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {isActive && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r bg-coat" aria-hidden="true" />}
-          <n.icon size={19} className={isActive ? 'text-coat' : 'text-muted group-hover:text-ink'} />
-          <span className={`truncate ${hideText}`}>{n.label}</span>
-        </>
-      )}
-    </NavLink>
-  )
 
   return (
     <div className="flex min-h-dvh">
@@ -119,30 +96,7 @@ export function AppLayout() {
           </div>
         </div>
         <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="flex flex-col">
-        <nav aria-label="Asosiy menyu" className="flex min-h-full flex-col px-3 py-3">
-          {groups.map((g, gi) => (
-            <div key={g.title ?? 'top'} className={gi > 0 ? 'mt-3' : ''}>
-              {g.title && (
-                <p className={`mb-1 px-3 text-[11px] font-semibold tracking-wider text-muted uppercase ${showText}`}>
-                  {g.title}
-                </p>
-              )}
-              {g.title && <hr className={`mx-2 mb-2 hidden border-line-soft ${collapsed ? 'md:block' : 'md:max-lg:block'}`} />}
-              <ul className="flex flex-col gap-0.5">
-                {g.items.map((n) => (
-                  <li key={n.to}>{link(n, gi === 0 && n === g.items[0])}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {footer.length > 0 && (
-            <ul className="mt-auto flex flex-col gap-0.5 border-t border-line-soft pt-3">
-              {footer.map((n) => (
-                <li key={n.to}>{link(n)}</li>
-              ))}
-            </ul>
-          )}
-        </nav>
+        <SidebarNav groups={groups} footer={footer} onNavigate={closeSidebar} firstLinkRef={firstLink} />
         </ScrollArea>
         <button
           type="button"

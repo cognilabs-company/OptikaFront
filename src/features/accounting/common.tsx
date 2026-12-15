@@ -17,6 +17,8 @@ export interface SectionTab {
   to: string
   end?: boolean
   label: string
+  /** sidebar text when the tab's label would be ambiguous there */
+  navLabel?: string
   icon?: ComponentType<{ size?: number; className?: string }>
   perms: readonly string[]
 }

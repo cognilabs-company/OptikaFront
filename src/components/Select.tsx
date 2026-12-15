@@ -45,7 +45,7 @@ export function Select({
   icon?: ReactNode
   className?: string
   size?: 'sm' | 'md'
-  /** shorter text for the closed trigger (e.g. a branch code in a narrow rail); the list keeps full labels */
+  /** shorter text for the closed trigger (e.g. a branch code in a narrow rail; then no chevron); the list keeps full labels */
   valueLabel?: string
 }) {
   const autoId = useId()
@@ -165,6 +165,8 @@ export function Select({
   }
 
   const height = size === 'sm' ? 'h-8 text-xs' : ''
+  const sized = size === 'sm' ? FIELD.replace('h-10', '') : FIELD
+  const fieldClass = valueLabel ? sized.replace('px-3', 'px-1') : sized // a short code needs the whole narrow width
 
   return (
     <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
@@ -185,13 +187,13 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onTriggerKey}
-        className={`${size === 'sm' ? FIELD.replace('h-10', '') : FIELD} ${height} flex items-center gap-2 text-left disabled:cursor-not-allowed ${open ? 'border-coat' : ''}`}
+        className={`${fieldClass} ${height} flex items-center gap-2 disabled:cursor-not-allowed ${valueLabel ? 'justify-center text-center text-xs font-semibold' : 'text-left'} ${open ? 'border-coat' : ''}`}
       >
         {icon && <span className="text-muted">{icon}</span>}
-        <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-muted'}`}>
+        <span className={`min-w-0 truncate ${valueLabel ? '' : 'flex-1'} ${selected ? '' : 'text-muted'}`}>
           {selected ? (valueLabel ?? selected.label) : placeholder}
         </span>
-        <IconChevronDown size={16} className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+        {!valueLabel && <IconChevronDown size={16} className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`} />}
       </button>
       {hint && !error && <p className="text-xs text-muted">{hint}</p>}
       {error && (
