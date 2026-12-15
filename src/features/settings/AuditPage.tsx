@@ -14,7 +14,7 @@ import { ListShell } from './ListShell'
 
 const show = (v: unknown): string => {
   if (v === null || v === undefined) return '—'
-  if (typeof v === 'string') return v
+  if (typeof v === 'string') return /^\d{4}-\d{2}-\d{2}T/.test(v) ? formatDateTime(v) : v
   if (typeof v === 'number' || typeof v === 'boolean') return String(v)
   return JSON.stringify(v)
 }

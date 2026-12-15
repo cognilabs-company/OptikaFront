@@ -135,7 +135,7 @@ export const useSaveMethod = () =>
       (id ? await api.put<Method>(`/pos/methods/${id}`, body) : await api.post<Method>('/pos/methods', body)).data,
     ['registers'],
   )
-export const usePriceLists = (enabled = true) => useList<PriceList[]>(['pricelists'], '/pricelists', undefined, enabled)
+export const usePriceLists = (enabled = true) => useList<PriceList[]>(['pricelists'], '/catalog/pricelists', undefined, enabled)
 
 // ---- locations
 export const useLocationRows = (branchId: string, enabled = true) =>

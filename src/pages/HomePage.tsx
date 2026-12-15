@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
@@ -60,19 +60,19 @@ export function HomePage() {
 
   // Calm by design: at most six blocks, ordered by what the role cares about first (a manager: money and people;
   // a cashier or master: the till, ready orders, the workshop)
-  const blocks: { key: string; node: ReactNode }[] = []
+  const blocks: { key: string; node: ReactNode; wide?: boolean }[] = []
   if (branch) {
-    const add = (ok: boolean, key: string, node: ReactNode) => ok && blocks.push({ key, node })
+    const add = (ok: boolean, key: string, node: ReactNode, wide = false) => ok && blocks.push({ key, node, wide })
     if (kpiAll) {
-      add(true, 'revenue', <BranchRevenueCard today={today} />)
-      add(true, 'sellers', <SellersCard branchId={branch.id} today={today} all />)
+      add(true, 'revenue', <BranchRevenueCard today={today} />, true)
+      add(true, 'sellers', <SellersCard branchId={branch.id} today={today} all />, true)
     }
     add(canPos && !kpiAll, 'till', <TillCard branchId={branch.id} />)
     add(canPos, 'ready', <ReadyOrdersCard branchId={branch.id} />)
     add(canWorkshop, 'workshop', <WorkshopCard branchId={branch.id} today={today} />)
     add(canTreasury, 'treasury', <TreasuryCard branchId={branch.id} />)
     add(canLenses, 'crm', <CallCenterCard branchId={branch.id} />)
-    add(canKpi && !kpiAll, 'sellers', <SellersCard branchId={branch.id} today={today} all={false} />)
+    add(canKpi && !kpiAll, 'sellers', <SellersCard branchId={branch.id} today={today} all={false} />, true)
     add(canPos && kpiAll, 'till', <TillCard branchId={branch.id} />)
   }
 
@@ -88,7 +88,9 @@ export function HomePage() {
       {blocks.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {blocks.slice(0, 6).map((b) => (
-            <Fragment key={b.key}>{b.node}</Fragment>
+            <div key={b.key} className={`min-w-0 ${b.wide ? 'lg:col-span-2' : ''} [&>*]:h-full`}>
+              {b.node}
+            </div>
           ))}
         </div>
       )}
