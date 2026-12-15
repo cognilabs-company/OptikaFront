@@ -182,7 +182,7 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onTriggerKey}
-        className={`${FIELD} ${height} flex items-center gap-2 text-left disabled:cursor-not-allowed ${open ? 'border-coat' : ''}`}
+        className={`${size === 'sm' ? FIELD.replace('h-10', '') : FIELD} ${height} flex items-center gap-2 text-left disabled:cursor-not-allowed ${open ? 'border-coat' : ''}`}
       >
         {icon && <span className="text-muted">{icon}</span>}
         <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-muted'}`}>

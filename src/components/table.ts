@@ -7,4 +7,4 @@ export const TABLE =
 export const TH = 'border-b border-line bg-paper px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-muted'
 export const TD = 'border-b border-line-soft px-3 py-2.5 align-middle'
 export const NUM = 'text-right tabular-nums'
-export const WRAP = 'overflow-x-auto rounded-lg border border-line bg-surface'
+export const WRAP = 'relative overflow-x-auto rounded-lg border border-line bg-surface'

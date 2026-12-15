@@ -189,11 +189,11 @@ export function DateField({
               setDraft(null)
             }
           }}
-          className={`${FIELD} ${pad} min-w-[9.5rem] pr-10 tabular-nums`}
+          className={`${size === 'sm' ? FIELD.replace('h-10', '') : FIELD} ${pad} min-w-[9.5rem] pr-10 tabular-nums`}
         />
         <button
           type="button"
-          aria-label={`${label}: kalendarni ochish`}
+          aria-label="Kalendarni ochish"
           aria-expanded={open}
           aria-controls={open ? gridId : undefined}
           onClick={() => (open ? close() : openCalendar())}
