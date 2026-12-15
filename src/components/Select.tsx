@@ -201,7 +201,7 @@ export function Select({
           {error}
         </p>
       )}
-      <Popover anchor={trigger} open={open} panelRef={panel}>
+      <Popover anchor={trigger} open={open} panelRef={panel} minWidth={valueLabel ? 240 : 'anchor'}>
         <ul
           ref={list}
           id={listId}
