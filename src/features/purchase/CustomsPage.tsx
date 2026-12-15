@@ -39,7 +39,7 @@ export function CustomsPage() {
   const variantIds = (page?.items ?? []).filter((d) => d.id === open).flatMap((d) => d.lines.map((l) => l.variant_id))
   const names = useVariantNames(variantIds).data
 
-  const confirm = async (d: Decl) => {
+  const askConfirmDecl = async (d: Decl) => {
     const ok = await confirmAction({
       title: `${d.number} ГТДni tasdiqlash`,
       message: "Tasdiqlanganda xarajatlar tannarxga taqsimlanadi (landed cost). Buni qaytarib bo'lmaydi.",
@@ -120,7 +120,7 @@ export function CustomsPage() {
                     {canManage && (
                       <td className={`${TD} text-right`}>
                         {d.status === 'draft' && (
-                          <Button size="sm" icon={<IconCheck size={14} />} loading={confirmDecl.isPending && confirmDecl.variables === d.id} onClick={() => void confirm(d)}>
+                          <Button size="sm" icon={<IconCheck size={14} />} loading={confirmDecl.isPending && confirmDecl.variables === d.id} onClick={() => void askConfirmDecl(d)}>
                             Tasdiqlash
                           </Button>
                         )}
