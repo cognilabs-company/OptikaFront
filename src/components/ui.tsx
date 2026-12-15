@@ -365,3 +365,70 @@ export function StatCard({
     </div>
   )
 }
+
+export function TextAreaField({
+  label,
+  error,
+  hint,
+  className = '',
+  ...rest
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string; hint?: string }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
+        className={`${FIELD.replace('h-10', 'min-h-20')} py-2 ${className}`}
+        {...rest}
+      />
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-err`} className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** A labelled checkbox (the label is the click target). */
+export function Checkbox({
+  label,
+  hint,
+  className = '',
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: ReactNode; hint?: string }) {
+  return (
+    <label className={`flex cursor-pointer items-start gap-2.5 text-sm text-ink ${className}`}>
+      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-coat" {...rest} />
+      <span>
+        {label}
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
+  )
+}
+
+/** Read-only "label: value" rows on detail pages. */
+export function DefinitionList({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-2 text-sm">
+      {items.map((i) => (
+        <div key={i.label} className="contents">
+          <dt className="text-muted">{i.label}</dt>
+          <dd className="min-w-0 text-ink">{i.value ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

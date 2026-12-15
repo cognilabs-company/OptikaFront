@@ -5,6 +5,15 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { PinPage } from '@/features/auth/PinPage'
 import { RequireAuth, RequirePerm } from '@/features/auth/RequireAuth'
 import { STOCK_PERMS } from '@/features/stock/tabs'
+import { customersRoutes } from '@/features/customers/routes'
+import { workshopRoutes } from '@/features/workshop/routes'
+import { crmRoutes } from '@/features/crm/routes'
+import { catalogRoutes } from '@/features/catalog/routes'
+import { purchaseRoutes } from '@/features/purchase/routes'
+import { accountingRoutes } from '@/features/accounting/routes'
+import { treasuryRoutes } from '@/features/treasury/routes'
+import { commissionRoutes } from '@/features/commission/routes'
+import { settingsRoutes } from '@/features/settings/routes'
 import { AppLayout } from '@/layout/AppLayout'
 import { HomePage } from '@/pages/HomePage'
 import { NotFound } from '@/pages/NotFound'
@@ -94,6 +103,7 @@ export const router = createBrowserRouter([
           { path: 'valuation', element: guard(['cost.view'], <ValuationReport />) },
         ],
       },
+      ...customersRoutes, ...workshopRoutes, ...crmRoutes, ...catalogRoutes, ...purchaseRoutes, ...accountingRoutes, ...treasuryRoutes, ...commissionRoutes, ...settingsRoutes,
       { path: '*', element: <NotFound /> },
     ],
   },

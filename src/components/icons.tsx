@@ -224,3 +224,67 @@ export const IconLens = base(
     <path d="M7.5 8.5a6 6 0 0 1 4.5-2.5" />
   </>,
 )
+export const IconUsers = base(
+  <>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.1.8 3.5 2.9 3.5 5.3" />
+  </>,
+)
+export const IconWrench = base(
+  <path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8-1.5-1.5a4 4 0 0 0-5-5l2.5 2.5-1.5 1.5L10 5" />,
+)
+export const IconPhone = base(
+  <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />,
+)
+export const IconTag = base(
+  <>
+    <path d="M3 12V4h8l10 10-8 8L3 12Z" />
+    <circle cx="7.5" cy="8.5" r="1.5" />
+  </>,
+)
+export const IconCart = base(
+  <>
+    <path d="M3 4h2l2.5 11h11L21 7H6.2" />
+    <circle cx="9" cy="19" r="1.5" />
+    <circle cx="17" cy="19" r="1.5" />
+  </>,
+)
+export const IconBook = base(
+  <>
+    <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z" />
+    <path d="M4 19a2 2 0 0 1 2-2h13M9 7h6" />
+  </>,
+)
+export const IconBank = base(
+  <>
+    <path d="M3 10 12 4l9 6H3Z" />
+    <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+  </>,
+)
+export const IconPercent = base(
+  <>
+    <path d="M19 5 5 19" />
+    <circle cx="7" cy="7" r="2.5" />
+    <circle cx="17" cy="17" r="2.5" />
+  </>,
+)
+export const IconSettings = base(
+  <>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
+  </>,
+)
+export const IconEdit = base(
+  <>
+    <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+    <path d="m13.5 6.5 4 4" />
+  </>,
+)
+export const IconExternal = base(
+  <>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </>,
+)
+export const IconSend = base(<path d="M21 3 3 10.5l7 3 3 7L21 3ZM10 13.5 21 3" />)

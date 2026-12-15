@@ -31,7 +31,7 @@ export function AppLayout() {
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => hasAnyPerm(me, n.perms)) })).filter(
     (g) => g.items.length > 0,
   )
-  const footer = hasAnyPerm(me, NAV_FOOTER.perms) ? NAV_FOOTER : null
+  const footer = NAV_FOOTER.filter((n) => hasAnyPerm(me, n.perms))
 
   // mobile menu: focus moves into it on open, Escape closes it
   useEffect(() => {
@@ -123,7 +123,13 @@ export function AppLayout() {
               </ul>
             </div>
           ))}
-          {footer && <div className="mt-auto border-t border-line-soft pt-3">{link(footer)}</div>}
+          {footer.length > 0 && (
+            <ul className="mt-auto flex flex-col gap-0.5 border-t border-line-soft pt-3">
+              {footer.map((n) => (
+                <li key={n.to}>{link(n)}</li>
+              ))}
+            </ul>
+          )}
         </nav>
         <button
           type="button"
