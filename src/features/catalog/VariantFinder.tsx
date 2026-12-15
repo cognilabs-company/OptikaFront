@@ -1,0 +1,70 @@
+import { useId, useState } from 'react'
+
+import { type VariantRow, useVariantFind } from '@/api/catalog'
+import { errorMessage } from '@/api/errors'
+import { IconSearch } from '@/components/icons'
+import { Alert, FIELD, LABEL } from '@/components/ui'
+import { formatMoney } from '@/lib/format'
+import { useDebounce } from '@/lib/useDebounce'
+
+/** Type a name, SKU or barcode, pick a variant from the results. */
+export function VariantFinder({
+  label = 'Variant qidirish: nom, SKU yoki shtrix-kod',
+  onPick,
+}: {
+  label?: string
+  onPick: (v: VariantRow) => void
+}) {
+  const id = useId()
+  const [text, setText] = useState('')
+  const q = useDebounce(text.trim(), 300)
+  const search = useVariantFind(q)
+  const items = q === text.trim() ? (search.data ?? []) : []
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <div className="relative">
+        <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+        <input
+          id={id}
+          type="search"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault()
+          }}
+          autoComplete="off"
+          placeholder="Kamida 2 ta belgi"
+          className={`${FIELD} pl-9`}
+        />
+      </div>
+      {search.error && <Alert>{errorMessage(search.error)}</Alert>}
+      {q.length >= 2 && search.data && items.length === 0 && <p className="text-xs text-muted">Hech narsa topilmadi.</p>}
+      {items.length > 0 && (
+        <ul className="max-h-60 divide-y divide-line-soft overflow-y-auto rounded-md border border-line bg-surface">
+          {items.map((v) => (
+            <li key={v.id}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-coat-soft"
+                onClick={() => {
+                  onPick(v)
+                  setText('')
+                }}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-ink">{v.name}</span>
+                  <span className="block truncate text-xs text-muted">{[v.sku, v.barcode].filter(Boolean).join(' · ') || '—'}</span>
+                </span>
+                <span className="shrink-0 tabular-nums text-muted">{formatMoney(v.price)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

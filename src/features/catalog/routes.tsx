@@ -1,9 +1,22 @@
 import type { RouteObject } from 'react-router-dom'
 
 import { guard } from '@/app/guard'
-import { PageHeader } from '@/components/ui'
 
-// STUB from the lead: the helper owning this area replaces this whole file (keep the export name).
+import { CatalogLayout, CategoriesPage, LabelsPage, PricelistsPage, ProductPage, ProductsPage, RefsPage } from './lazy'
+
 export const catalogRoutes: RouteObject[] = [
-  { path: 'catalog', element: guard(['catalog.read'], <div className="p-4 sm:p-6"><PageHeader title="Katalog" /></div>) },
+  {
+    path: 'catalog',
+    element: guard(['catalog.read'], <CatalogLayout />),
+    children: [
+      { index: true, element: <ProductsPage /> },
+      { path: 'categories', element: <CategoriesPage /> },
+      { path: 'pricelists', element: <PricelistsPage /> },
+      { path: 'labels', element: <LabelsPage /> },
+      { path: 'refs', element: <RefsPage /> },
+    ],
+  },
+  // the product page is a full page of its own (breadcrumbs, no tabs); "new" must come before ":id"
+  { path: 'catalog/products/new', element: guard(['catalog.manage'], <ProductPage />) },
+  { path: 'catalog/products/:id', element: guard(['catalog.read'], <ProductPage />) },
 ]
