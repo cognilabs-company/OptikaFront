@@ -10,6 +10,7 @@ import { formatMoney } from '@/lib/format'
 import { useChoiceParam } from '@/lib/urlParams'
 
 import { FLOW_LABEL, FLOW_TONE, SOURCE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const BY: [IncomeExpenseBy, string][] = [
   ['category', 'Toifa bo\'yicha'],
@@ -44,7 +45,7 @@ export function ReportsPage() {
               {flow.data.rows.length === 0 ? (
                 <EmptyState icon={<IconChart size={22} />} title="Harakat yo'q" hint="Tanlangan davrda pul harakati bo'lmagan." />
               ) : (
-                <div className={WRAP}>
+                <ScrollArea className={WRAP}>
                   <table className={TABLE}>
                     <thead>
                       <tr>
@@ -65,7 +66,7 @@ export function ReportsPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollArea>
               )}
             </>
           )}
@@ -79,7 +80,7 @@ export function ReportsPage() {
           {ie.isPending && period.valid && <SkeletonRows rows={4} />}
           {ie.data && ie.data.length === 0 && <EmptyState icon={<IconChart size={22} />} title="Ma'lumot yo'q" hint="Tasdiqlangan daromad va xarajat hujjatlari yo'q." />}
           {ie.data && ie.data.length > 0 && (
-            <div className={WRAP}>
+            <ScrollArea className={WRAP}>
               <table className={TABLE}>
                 <thead>
                   <tr>
@@ -100,7 +101,7 @@ export function ReportsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
           )}
         </div>
       </Card>

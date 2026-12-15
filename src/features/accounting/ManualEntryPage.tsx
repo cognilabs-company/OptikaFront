@@ -4,9 +4,9 @@ import { type EntryIn, useCreateEntry, useGlAccounts, useJournals } from '@/api/
 import { useBranches } from '@/api/branches'
 import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
-import { IconPlus, IconTrash } from '@/components/icons'
+import { IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Button, Card, CardHeader, TextField } from '@/components/ui'
+import { Alert, Button, Card, CardHeader, TextField, DeleteButton } from '@/components/ui'
 import { CELL_INPUT } from '@/features/stock/styles'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
@@ -16,6 +16,7 @@ import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { ErrorAlert } from './common'
 import { PartnerPicker } from './PartnerPicker'
+import { ScrollArea } from '@/components/ScrollArea'
 
 interface Line {
   key: number
@@ -104,7 +105,7 @@ export function ManualEntryPage() {
       <Card>
         <CardHeader title="Qatorlar" />
         <div className="flex flex-col gap-3 p-4">
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -135,9 +136,7 @@ export function ManualEntryPage() {
                       <PartnerPicker type={l.partnerType} id={l.partnerId} label={`${i + 1}-qator hamkori`} onChange={(t, id) => patch(l.key, { partnerType: t, partnerId: id })} />
                     </td>
                     <td className={`${TD} text-right`}>
-                      <button type="button" aria-label={`${i + 1}-qatorni olib tashlash`} disabled={lines.length <= 2} className="rounded-md p-2 text-muted hover:bg-danger-soft hover:text-danger disabled:opacity-40" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                        <IconTrash size={16} />
-                      </button>
+                      <DeleteButton aria-label={`${i + 1}-qatorni olib tashlash`} disabled={lines.length <= 2} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />
                     </td>
                   </tr>
                 ))}
@@ -151,7 +150,7 @@ export function ManualEntryPage() {
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </ScrollArea>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" icon={<IconPlus size={16} />} onClick={() => setLines((ls) => [...ls, blank()])}>
               Qator qo'shish

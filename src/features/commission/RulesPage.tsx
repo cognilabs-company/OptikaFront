@@ -20,6 +20,7 @@ import { isDecimal, normalizeAmount } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 
 import { BASE_LABEL, ROLE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 interface Group {
   key: string
@@ -68,7 +69,7 @@ export function RulesPage() {
       {rules.isPending && <SkeletonRows />}
       {rules.data && groups.length === 0 && <EmptyState icon={<IconPercent size={22} />} title="Qoida yo'q" hint="Shifokor, usta va sotuvchi komissiya qoidalari shu yerda ko'rinadi." />}
       {groups.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -136,7 +137,7 @@ export function RulesPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {creating && <RuleModal onClose={() => setCreating(false)} />}
       {changing && <ChangeModal rule={changing} onClose={() => setChanging(null)} />}

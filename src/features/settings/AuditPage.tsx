@@ -4,13 +4,14 @@ import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, TextField } from '@/components/ui'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatDateTimeShort } from '@/lib/format'
 import { usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
 import { useSearchParams } from 'react-router-dom'
 
 import { SectionBar } from './form'
 import { AUDIT_ACTION_LABEL } from './labels'
 import { ListShell } from './ListShell'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const show = (v: unknown): string => {
   if (v === null || v === undefined) return '—'
@@ -73,7 +74,7 @@ export function AuditPage() {
         isEmpty={page?.items.length === 0}
         empty={{ icon: <IconClipboard size={22} />, title: 'Yozuv topilmadi', hint: "Filtrlarni o'zgartirib ko'ring." }}
       >
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={`${TABLE} min-w-[48rem]`}>
             <thead>
               <tr>
@@ -87,7 +88,7 @@ export function AuditPage() {
             <tbody>
               {page?.items.map((r) => (
                 <tr key={r.id} className="align-top">
-                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(r.created_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(r.created_at)}</td>
                   <td className={TD}>{userName(r.user_id)}</td>
                   <td className={TD}>
                     <span className="font-medium">{r.entity}</span>
@@ -103,7 +104,7 @@ export function AuditPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </div>

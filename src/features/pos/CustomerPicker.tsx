@@ -8,6 +8,7 @@ import type { Register, Session } from '@/api/types'
 import { useCart } from '@/features/pos/cartStore'
 import { DebtPanel } from '@/features/pos/DebtPanel'
 import { useDebounce } from '@/lib/useDebounce'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function CustomerPicker({ register, session }: { register: Register; session: Session }) {
   const id = useId()
@@ -56,7 +57,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
       </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
-        <ul className="max-h-56 overflow-auto rounded-md border border-line-soft p-1" aria-label="Topilgan mijozlar">
+        <ScrollArea className="max-h-56 overflow-y-auto rounded-md border border-line-soft"><ul className="p-1" aria-label="Topilgan mijozlar">
           {results.map((c) => (
             <li key={c.id}>
               <button
@@ -72,7 +73,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
               </button>
             </li>
           ))}
-        </ul>
+        </ul></ScrollArea>
       )}
       {q.length >= 2 && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Mijoz topilmadi</p>

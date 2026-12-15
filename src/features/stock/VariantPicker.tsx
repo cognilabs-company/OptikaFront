@@ -7,6 +7,7 @@ import type { Variant } from '@/api/types'
 import { IconSearch } from '@/components/icons'
 import { LABEL } from '@/components/ui'
 import { useDebounce } from '@/lib/useDebounce'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /**
  * Picks a stockable product: type a name (results list) or scan a barcode (Enter).
@@ -79,9 +80,9 @@ export function VariantPicker({
           className="h-12 w-full rounded-md border border-field bg-surface pr-3 pl-10 text-base text-ink placeholder:text-muted focus:border-coat focus-visible:outline-offset-0 disabled:bg-paper disabled:text-muted"
         />
         {items.length > 0 && (
-          <ul
+          <ScrollArea className="absolute top-full z-10 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-line bg-surface shadow-pop"><ul
             aria-label="Topilgan mahsulotlar"
-            className="absolute top-full z-10 mt-1 max-h-72 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-pop"
+            className="py-1"
           >
             {items.map((v) => (
               <li key={v.id}>
@@ -95,7 +96,7 @@ export function VariantPicker({
                 </button>
               </li>
             ))}
-          </ul>
+          </ul></ScrollArea>
         )}
       </div>
       <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted">

@@ -24,6 +24,7 @@ import { isDecimal, normalizeAmount } from '@/lib/money'
 import { confirmDiscard } from '@/lib/unsaved'
 
 import { VariantFinder } from './VariantFinder'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type Kind = 'variant' | 'product' | 'category'
 
@@ -71,7 +72,7 @@ export function PricelistsPage() {
         />
       )}
       {lists.data && lists.data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -105,7 +106,7 @@ export function PricelistsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {editing && (
         <PriceListModal
@@ -327,7 +328,7 @@ function ItemEditor({
           options={(Object.keys(KIND_LABEL) as Kind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
         />
         <div className="ml-auto">
-          <Button variant="ghost" size="sm" icon={<IconTrash size={14} />} onClick={onRemove}>
+          <Button variant="destructive" size="sm" icon={<IconTrash size={14} />} onClick={onRemove}>
             Olib tashlash
           </Button>
         </div>
@@ -381,7 +382,7 @@ function ItemEditor({
 function ItemsReadOnly({ items }: { items: PriceList['items'] }) {
   if (items.length === 0) return null
   return (
-    <div className={WRAP}>
+    <ScrollArea className={WRAP}>
       <table className={`${TABLE} min-w-[44rem]`}>
         <thead>
           <tr>
@@ -412,6 +413,6 @@ function ItemsReadOnly({ items }: { items: PriceList['items'] }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   )
 }

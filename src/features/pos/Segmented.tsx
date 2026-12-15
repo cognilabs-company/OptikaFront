@@ -20,18 +20,18 @@ export function Segmented<T extends string>({
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="sr-only">{legend}</legend>
-      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-md border border-line bg-paper p-1">
+      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-full border border-line bg-paper p-1">
         {options.map((o) => (
           <label
             key={o.id}
-            className="relative flex h-8 cursor-pointer items-center rounded px-3 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55"
+            className="relative flex h-8 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55"
           >
             <input
               type="radio"
               name={name}
               checked={value === o.id}
               onChange={() => onChange(o.id)}
-              className="absolute inset-0 cursor-pointer appearance-none rounded opacity-0 disabled:cursor-not-allowed"
+              className="absolute inset-0 cursor-pointer appearance-none rounded-full opacity-0 disabled:cursor-not-allowed"
             />
             {o.label}
           </label>

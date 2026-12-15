@@ -1,12 +1,13 @@
 import { useAvailability } from '@/api/pos'
 import type { Register } from '@/api/types'
-import { IconBox, IconTrash } from '@/components/icons'
+import { IconBox } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Button, Card, CardHeader, EmptyState } from '@/components/ui'
+import { Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
 import { lineTotal, QTY } from '@/lib/money'
 import { formatMoney, formatQty } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /** Compact numeric input (h-9) for the cart rows. */
 const CELL_INPUT =
@@ -38,7 +39,7 @@ export function CartTable({ register }: { register: Register }) {
   return (
     <Card className="flex flex-1 flex-col">
       <CardHeader title={`Savat · ${lines.length} xil mahsulot`} icon={<IconBox size={16} />} />
-      <div className={`${WRAP} relative flex-1 rounded-none border-0`}>
+      <ScrollArea className={`${WRAP} relative flex-1 rounded-none border-0 shadow-none`}>
         <table className={`${TABLE} min-w-[34rem]!`}>
           <caption className="sr-only">Savatdagi mahsulotlar</caption>
           <thead>
@@ -105,21 +106,14 @@ export function CartTable({ register }: { register: Register }) {
                     {valid ? formatMoney(lineTotal(l.variant.price, l.qty, l.discountPct)) : '—'}
                   </td>
                   <td className={`${TD} text-right`}>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="px-2 text-muted hover:text-danger"
-                      onClick={() => remove(l.key)}
-                      aria-label={`${l.variant.name}: o'chirish`}
-                      icon={<IconTrash size={16} />}
-                    />
+                    <DeleteButton onClick={() => remove(l.key)} aria-label={`${l.variant.name}: o'chirish`} />
                   </td>
                 </tr>
               )
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </Card>
   )
 }

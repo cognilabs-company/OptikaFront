@@ -10,12 +10,13 @@ import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageSpinner, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTimeShort } from '@/lib/format'
 import { usePaging } from '@/lib/urlParams'
 
 import { COUNT_STATUS_LABEL, COUNT_STATUS_TONE } from './labels'
 import { LocationSelect } from './LocationSelect'
 import { defaultLocationId } from './locations'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function CountsPage() {
   const { branch } = useCurrentBranch()
@@ -41,7 +42,7 @@ export function CountsPage() {
           />
         )}
         {page && page.items.length > 0 && (
-          <div
+          <ScrollArea
             className={`${WRAP} ${counts.isPlaceholderData ? 'opacity-60' : ''}`}
             aria-busy={counts.isPlaceholderData || undefined}
           >
@@ -67,7 +68,7 @@ export function CountsPage() {
                     <td className={TD}>
                       <Badge tone={COUNT_STATUS_TONE[c.status]}>{COUNT_STATUS_LABEL[c.status]}</Badge>
                     </td>
-                    <td className={`${TD} whitespace-nowrap`}>{formatDateTime(c.created_at)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(c.created_at)}</td>
                     <td className={`${TD} ${NUM}`}>
                       {c.lines.filter((l) => l.counted_qty != null).length} / {c.lines.length}
                     </td>
@@ -75,7 +76,7 @@ export function CountsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       </section>

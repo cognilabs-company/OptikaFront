@@ -13,8 +13,8 @@ import {
   useTransfer,
 } from '@/api/stock'
 import type { Me, Transfer, Variant } from '@/api/types'
-import { IconCheck, IconTrash, IconTruck } from '@/components/icons'
-import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageSpinner } from '@/components/ui'
+import { IconCheck, IconTruck } from '@/components/icons'
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageSpinner, DeleteButton } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
 import { QTY, addQty, normalizeQty } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
@@ -25,6 +25,7 @@ import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { CELL_INPUT, DetailHeader, ProductCell } from './styles'
 import { VariantPicker } from './VariantPicker'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const canAccess = (me: Me | null | undefined, branchId: string) =>
   Boolean(me && (me.user.is_superuser || me.branch_ids === null || me.branch_ids.includes(branchId)))
@@ -178,7 +179,7 @@ function DraftLines({ t }: { t: Transfer }) {
           hint={canManage ? "Shtrix-kodni skanerlang yoki mahsulot nomini yozing." : undefined}
         />
       ) : (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -229,9 +230,7 @@ function DraftLines({ t }: { t: Transfer }) {
                     </td>
                     <td className={`${TD} text-right`}>
                       {canManage && (
-                        <Button
-                          variant="ghost"
-                          icon={<IconTrash size={16} />}
+                        <DeleteButton
                           aria-label={`${r.name}: o'chirish`}
                           disabled={busy}
                           onClick={() => setRows((rs) => rs.filter((x) => x.variantId !== r.variantId))}
@@ -243,7 +242,7 @@ function DraftLines({ t }: { t: Transfer }) {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
 
       {error && <Alert>{errorMessage(error)}</Alert>}
@@ -346,7 +345,7 @@ function SentTransfer({ t }: { t: Transfer }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={WRAP}>
+      <ScrollArea className={WRAP}>
         <table className={TABLE}>
           <thead>
             <tr>
@@ -389,7 +388,7 @@ function SentTransfer({ t }: { t: Transfer }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       {!canReceive && <Alert tone="info">Tovar yo'lda: {t.to_branch} qabul qilishi kutilmoqda.</Alert>}
       {error && <Alert>{errorMessage(error)}</Alert>}
       {(canReceive || canCancel) && (
@@ -431,7 +430,7 @@ function SentTransfer({ t }: { t: Transfer }) {
 
 function ClosedLines({ t }: { t: Transfer }) {
   return (
-    <div className={WRAP}>
+    <ScrollArea className={WRAP}>
       <table className={TABLE}>
         <thead>
           <tr>
@@ -461,6 +460,6 @@ function ClosedLines({ t }: { t: Transfer }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   )
 }

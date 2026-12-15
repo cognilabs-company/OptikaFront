@@ -10,6 +10,7 @@ import { FormModal, SectionBar } from './form'
 import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { PERMISSION_SECTION } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function RolesPage() {
   const roles = useRoles()
@@ -32,7 +33,7 @@ export function RolesPage() {
         isEmpty={rows.length === 0}
         empty={{ icon: <IconUserSwitch size={22} />, title: "Rol yo'q", hint: "Birinchi rolni yarating." }}
       >
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -61,7 +62,7 @@ export function RolesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {target && <RoleForm key={target === 'new' ? 'new' : target.id} role={target === 'new' ? null : target} onClose={() => setTarget(null)} />}
     </div>

@@ -12,6 +12,7 @@ import { FormModal, SectionBar } from './form'
 import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { LOCATION_USAGE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function LocationsPage() {
   const branches = useAllBranches()
@@ -42,7 +43,7 @@ export function LocationsPage() {
         <EmptyState icon={<IconBox size={22} />} title="Filial yo'q" hint="Avval filial yarating." />
       ) : (
         <ListShell query={locations} isEmpty={rows.length === 0} empty={{ icon: <IconBox size={22} />, title: "Lokatsiya yo'q", hint: "Bu filialda hali lokatsiya yo'q." }}>
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -65,7 +66,7 @@ export function LocationsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </ListShell>
       )}
       {creating && branch && <LocationForm branchName={branch.name} warehouses={branch.warehouses ?? []} locations={rows} onClose={() => setCreating(false)} />}

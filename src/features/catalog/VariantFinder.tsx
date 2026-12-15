@@ -6,6 +6,7 @@ import { IconSearch } from '@/components/icons'
 import { Alert, FIELD, LABEL } from '@/components/ui'
 import { formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /** Type a name, SKU or barcode, pick a variant from the results. */
 export function VariantFinder({
@@ -44,7 +45,7 @@ export function VariantFinder({
       {search.error && <Alert>{errorMessage(search.error)}</Alert>}
       {q.length >= 2 && search.data && items.length === 0 && <p className="text-xs text-muted">Hech narsa topilmadi.</p>}
       {items.length > 0 && (
-        <ul className="max-h-60 divide-y divide-line-soft overflow-y-auto rounded-md border border-line bg-surface">
+        <ScrollArea className="max-h-60 overflow-y-auto rounded-md border border-line bg-surface"><ul className="divide-y divide-line-soft">
           {items.map((v) => (
             <li key={v.id}>
               <button
@@ -63,7 +64,7 @@ export function VariantFinder({
               </button>
             </li>
           ))}
-        </ul>
+        </ul></ScrollArea>
       )}
     </div>
   )

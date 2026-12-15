@@ -9,6 +9,7 @@ import { Badge, Button, Checkbox, TextField } from '@/components/ui'
 import { FormModal, SectionBar } from './form'
 import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function RegionsPage() {
   const regions = useRegionRows()
@@ -31,7 +32,7 @@ export function RegionsPage() {
           }
         />
         <ListShell query={regions} isEmpty={regionRows.length === 0} empty={{ icon: <IconBuilding size={22} />, title: "Viloyat yo'q", hint: "Birinchi viloyatni qo'shing." }}>
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={`${TABLE} min-w-0`}>
               <thead>
                 <tr>
@@ -48,7 +49,7 @@ export function RegionsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </ListShell>
       </section>
       <section className="flex flex-col gap-3">
@@ -61,7 +62,7 @@ export function RegionsPage() {
           }
         />
         <ListShell query={districts} isEmpty={districtRows.length === 0} empty={{ icon: <IconBuilding size={22} />, title: "Tuman yo'q", hint: "Viloyat yaratib, unga tuman qo'shing." }}>
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={`${TABLE} min-w-0`}>
               <thead>
                 <tr>
@@ -92,7 +93,7 @@ export function RegionsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </ListShell>
       </section>
       {newRegion && <RegionForm onClose={() => setNewRegion(false)} />}

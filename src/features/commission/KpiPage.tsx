@@ -12,6 +12,7 @@ import { usePeriod } from '@/features/reports/usePeriod'
 import { formatDate, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam } from '@/lib/urlParams'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type View = 'sellers' | 'daily' | 'doctors' | 'masters' | 'branches'
 const VIEWS: { key: View; label: string; all: boolean }[] = [
@@ -74,7 +75,7 @@ export function KpiPage() {
 
       {view === 'sellers' &&
         state(sellers, () => (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -105,12 +106,12 @@ export function KpiPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         ), "Tanlangan davrda sotuv yo'q.")}
 
       {view === 'daily' &&
         state(daily, () => (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -133,12 +134,12 @@ export function KpiPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         ), "Tanlangan davrda sotuv yo'q.")}
 
       {view === 'doctors' &&
         state(doctors, () => (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -163,12 +164,12 @@ export function KpiPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         ), "Tanlangan davrda tekshiruv va sotuv yo'q.")}
 
       {view === 'masters' &&
         state(masters, () => (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -189,12 +190,12 @@ export function KpiPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         ), "Tanlangan davrda bajarilgan ish yo'q.")}
 
       {view === 'branches' &&
         state(branches, () => (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -225,7 +226,7 @@ export function KpiPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         ), "Tanlangan davrda tushum yo'q.")}
     </div>
   )

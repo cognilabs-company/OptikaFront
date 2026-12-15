@@ -400,7 +400,7 @@ function ProductForm({ product }: { product?: ProductFull }) {
                     </div>
                     <div>
                       <Button
-                        variant="ghost"
+                        variant="destructive"
                         size="sm"
                         icon={<IconTrash size={14} />}
                         onClick={() =>

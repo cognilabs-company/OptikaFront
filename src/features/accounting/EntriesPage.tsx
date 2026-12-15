@@ -19,6 +19,7 @@ import { usePaging } from '@/lib/urlParams'
 
 import { useBranchNames, useUrlParam } from './helpers'
 import { ENTRY_STATUS_LABEL, ENTRY_STATUS_TONE, PARTNER_TYPE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const entryTotal = (e: Entry) => fromTiyin(e.lines.reduce((s, l) => s + toTiyin(l.debit), 0n))
 
@@ -81,7 +82,7 @@ export function EntriesPage() {
       {entries.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconBook size={22} />} title="Provodka topilmadi" hint="Filtrlarni o'zgartirib ko'ring." />}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${entries.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${entries.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -170,7 +171,7 @@ export function EntriesPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </div>

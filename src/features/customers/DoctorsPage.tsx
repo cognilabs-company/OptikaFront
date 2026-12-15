@@ -27,6 +27,7 @@ import { confirmDiscard } from '@/lib/unsaved'
 import { useChoiceParam, useSearchParam } from '@/lib/urlParams'
 
 import { formFail, orNull } from './formErrors'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type ActiveFilter = 'yes' | 'no'
 
@@ -88,7 +89,7 @@ export function DoctorsPage() {
         />
       )}
       {list.data && list.data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -129,7 +130,7 @@ export function DoctorsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
 
       {canManage && editing && (

@@ -13,6 +13,7 @@ import { usePaging, useSearchParam } from '@/lib/urlParams'
 import { CheckList, FormModal, SectionBar } from './form'
 import { fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function UsersPage() {
   const [text, q, setQ] = useSearchParam('q')
@@ -39,7 +40,7 @@ export function UsersPage() {
         isEmpty={page?.items.length === 0}
         empty={{ icon: <IconUsers size={22} />, title: 'Foydalanuvchi topilmadi', hint: q ? "Qidiruvni o'zgartirib ko'ring." : "Birinchi foydalanuvchini qo'shing." }}
       >
-        <div className={`${WRAP} ${users.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${users.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -81,7 +82,7 @@ export function UsersPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {target && <UserForm key={target === 'new' ? 'new' : target.id} user={target === 'new' ? null : target} onClose={() => setTarget(null)} />}

@@ -11,6 +11,7 @@ import { ErrorAlert, FormFooter } from '@/features/accounting/common'
 import { PARTNER_TYPE_LABEL } from '@/features/accounting/labels'
 
 import { FLOW_LABEL, FLOW_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function CategoriesPage() {
   const cats = useTxCategories()
@@ -28,7 +29,7 @@ export function CategoriesPage() {
       {cats.isPending && <SkeletonRows />}
       {cats.data && data.length === 0 && <EmptyState icon={<IconTag size={22} />} title="Toifa yo'q" hint="Daromad va xarajat toifalari shu yerda." />}
       {data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -59,7 +60,7 @@ export function CategoriesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       <CategoryModal key={editing === 'new' ? 'new' : (editing?.id ?? 'none')} editing={editing} all={data} onClose={() => setEditing(null)} />
     </div>

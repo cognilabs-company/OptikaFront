@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { BranchFilter, FilterCard, PeriodFields } from '@/features/reports/Filters'
 import { usePeriod } from '@/features/reports/usePeriod'
 import { formatMoney, formatPercent } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type Item = keyof PlValues
 
@@ -44,7 +45,7 @@ export function ProfitLossPage() {
       {pl.isPending && period.valid && <SkeletonRows rows={8} />}
       {empty && <EmptyState icon={<IconChart size={22} />} title="Ma'lumot yo'q" hint="Tanlangan davrda daromad va xarajat provodkalari yo'q." />}
       {data && !empty && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -70,7 +71,7 @@ export function ProfitLossPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

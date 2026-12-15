@@ -37,7 +37,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from '@/features/exams/labels'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { formatDate, formatMoney, formatDateTimeShort } from '@/lib/format'
 import { isDecimal, normalizeAmount } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
@@ -46,6 +46,7 @@ import { useChoiceParam } from '@/lib/urlParams'
 import { CustomerForm } from './CustomerForm'
 import { formFail } from './formErrors'
 import { CALL_STATUS_LABEL, CALL_STATUS_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type TabId = 'info' | 'credit' | 'orders' | 'exams' | 'lenses'
 
@@ -234,7 +235,7 @@ function OrdersTab({ customerId }: { customerId: string }) {
         <EmptyState icon={<IconCart size={22} />} title="Xarid yo'q" hint="Bu mijozning xaridlari shu yerda ko'rinadi." />
       )}
       {page && page.items.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -250,7 +251,7 @@ function OrdersTab({ customerId }: { customerId: string }) {
               {page.items.map((o) => (
                 <tr key={o.id}>
                   <td className={`${TD} font-medium`}>{o.number}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(o.created_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(o.created_at)}</td>
                   <td className={TD}>
                     <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
                   </td>
@@ -261,7 +262,7 @@ function OrdersTab({ customerId }: { customerId: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={CUSTOMER_SUB_PAGE} offset={offset} onChange={setOffset} />}
     </div>
@@ -278,7 +279,7 @@ function ExamsTab({ customerId }: { customerId: string }) {
         <EmptyState icon={<IconEye size={22} />} title="Ko'rik yo'q" hint="Mijozning ko'riklari shu yerda ko'rinadi." />
       )}
       {exams.data && exams.data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -296,7 +297,7 @@ function ExamsTab({ customerId }: { customerId: string }) {
               {exams.data.map((e) => (
                 <tr key={e.id}>
                   <td className={`${TD} font-medium`}>{e.number}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(e.exam_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(e.exam_at)}</td>
                   <td className={TD}>{e.optometrist_name ?? '—'}</td>
                   <td className={TD}>{e.doctor_name ?? '—'}</td>
                   <td className={TD}>
@@ -322,7 +323,7 @@ function ExamsTab({ customerId }: { customerId: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )
@@ -347,7 +348,7 @@ function LensesTab({ customer, canManage }: { customer: CustomerFull; canManage:
           <EmptyState compact icon={<IconLens size={20} />} title="Faol linza yo'q" hint="Sotilgan kontakt linzalar shu yerda ko'rinadi." />
         )}
         {mine.length > 0 && (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -374,7 +375,7 @@ function LensesTab({ customer, canManage }: { customer: CustomerFull; canManage:
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         {canManage && mine.length > 0 && (
           <p className="text-xs text-muted">Qo'ng'iroq natijasini Call-center bo'limida kiriting.</p>
@@ -391,7 +392,7 @@ function LensesTab({ customer, canManage }: { customer: CustomerFull; canManage:
           <EmptyState compact icon={<IconLens size={20} />} title="Qo'ng'iroq yo'q" hint="Call-center qo'ng'iroqlari shu yerda ko'rinadi." />
         )}
         {calls.data && calls.data.items.length > 0 && (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -403,7 +404,7 @@ function LensesTab({ customer, canManage }: { customer: CustomerFull; canManage:
               <tbody>
                 {calls.data.items.map((c) => (
                   <tr key={c.id}>
-                    <td className={`${TD} whitespace-nowrap`}>{formatDateTime(c.created_at)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(c.created_at)}</td>
                     <td className={TD}>
                       <Badge tone={CALL_STATUS_TONE[c.status]}>{CALL_STATUS_LABEL[c.status]}</Badge>
                     </td>
@@ -412,7 +413,7 @@ function LensesTab({ customer, canManage }: { customer: CustomerFull; canManage:
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         {calls.data && <Pager total={calls.data.total} limit={CUSTOMER_SUB_PAGE} offset={offset} onChange={setOffset} />}
       </section>

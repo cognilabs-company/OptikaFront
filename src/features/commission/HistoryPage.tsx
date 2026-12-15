@@ -9,6 +9,7 @@ import { apiUrl, useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard, PeriodFields } from '@/features/reports/Filters'
 import { usePeriod } from '@/features/reports/usePeriod'
 import { formatDate, formatMoney } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const TYPES = ['doctor', 'employee']
 
@@ -36,7 +37,7 @@ export function HistoryPage() {
       {ready && hist.isError && <ErrorState message={errorMessage(hist.error)} onRetry={() => void hist.refetch()} />}
       {ready && hist.isPending && <SkeletonRows />}
       {d && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -78,7 +79,7 @@ export function HistoryPage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

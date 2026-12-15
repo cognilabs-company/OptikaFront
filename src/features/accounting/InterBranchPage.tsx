@@ -5,6 +5,7 @@ import { IconTruck } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { formatMoney } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function InterBranchPage() {
   const balances = useInterBranchBalances()
@@ -18,7 +19,7 @@ export function InterBranchPage() {
       {balances.isPending && <SkeletonRows rows={4} />}
       {balances.data && data.length === 0 && <EmptyState icon={<IconTruck size={22} />} title="Filiallararo qarz yo'q" hint="O'tkazmalar bo'yicha hisob-kitob yopilgan." />}
       {data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -37,7 +38,7 @@ export function InterBranchPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

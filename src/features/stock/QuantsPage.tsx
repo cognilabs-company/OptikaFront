@@ -13,6 +13,7 @@ import { hasPerm } from '@/lib/permissions'
 import { useFlagParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
 import { CHECK, CHECK_LABEL, ProductCell } from './styles'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function QuantsPage() {
   const me = useMe().data
@@ -68,7 +69,7 @@ export function QuantsPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div
+        <ScrollArea
           className={`${WRAP} ${quants.isPlaceholderData ? 'opacity-60' : ''}`}
           aria-busy={quants.isPlaceholderData || undefined}
         >
@@ -115,7 +116,7 @@ export function QuantsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </section>

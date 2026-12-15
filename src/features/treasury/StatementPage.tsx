@@ -10,6 +10,7 @@ import { usePeriod } from '@/features/reports/usePeriod'
 import { formatDate } from '@/lib/format'
 
 import { SOURCE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function StatementPage() {
   const accounts = useFinAccounts().data ?? []
@@ -30,7 +31,7 @@ export function StatementPage() {
       {id && stmt.isError && <ErrorState message={errorMessage(stmt.error)} onRetry={() => void stmt.refetch()} />}
       {id && stmt.isPending && period.valid && <SkeletonRows />}
       {d && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -74,7 +75,7 @@ export function StatementPage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

@@ -10,11 +10,12 @@ import { Select } from '@/components/Select'
 import { IconEye, IconPlus, IconSearch } from '@/components/icons'
 import { Badge, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTimeShort } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
 import { EXAM_STATUS, EXAM_STATUS_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const STATUSES = Object.keys(EXAM_STATUS) as ExamStatus[]
 
@@ -87,7 +88,7 @@ export function ExamsPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div
+        <ScrollArea
           className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}
           aria-busy={list.isPlaceholderData || undefined}
         >
@@ -110,7 +111,7 @@ export function ExamsPage() {
                       {e.number}
                     </Link>
                   </td>
-                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(e.exam_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(e.exam_at)}</td>
                   <td className={TD}>
                     <span className="font-medium text-ink">{e.customer_name}</span>
                     {e.customer_phone && <span className="block text-xs text-muted">{e.customer_phone}</span>}
@@ -125,7 +126,7 @@ export function ExamsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={EXAMS_PAGE} offset={offset} onChange={setOffset} />}
     </div>

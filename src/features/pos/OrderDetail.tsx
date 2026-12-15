@@ -19,6 +19,7 @@ import { RefundForm } from '@/features/pos/RefundForm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type Panel = null | 'pay' | 'deposit' | 'refund' | 'cancel'
 
@@ -169,7 +170,7 @@ export function OrderDetail({
         )}
       </div>
 
-      <div className={`${WRAP} relative`}>
+      <ScrollArea className={`${WRAP} relative`}>
         <table className={`${TABLE} min-w-[22rem]!`}>
           <caption className="sr-only">Tovarlar</caption>
           <thead>
@@ -200,7 +201,7 @@ export function OrderDetail({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
 
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 rounded-md bg-paper px-3 py-3 text-sm tabular-nums">
         <dt className="self-center text-muted">Jami</dt>

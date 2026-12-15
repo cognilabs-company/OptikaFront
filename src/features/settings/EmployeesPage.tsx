@@ -16,6 +16,7 @@ import { FormModal, SectionBar } from './form'
 import { decimalOrNull, fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
 import { POSITION_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const POSITIONS = Object.keys(POSITION_LABEL)
 const ACTIVE = ['', 'true', 'false'] as const
@@ -73,7 +74,7 @@ export function EmployeesPage() {
         isEmpty={page?.items.length === 0}
         empty={{ icon: <IconUsers size={22} />, title: 'Xodim topilmadi', hint: "Filtrlarni o'zgartiring yoki yangi xodim qo'shing." }}
       >
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -114,7 +115,7 @@ export function EmployeesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {target && <EmployeeForm key={target === 'new' ? 'new' : target.id} employee={target === 'new' ? null : target} defaultBranch={branchId} onClose={() => setTarget(null)} />}

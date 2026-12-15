@@ -9,6 +9,7 @@ import { useCart } from '@/features/pos/cartStore'
 
 import { useDebounce } from '@/lib/useDebounce'
 import { formatMoney, formatQty, formatTime } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /**
  * Typing searches by name (debounced). Enter = exact barcode lookup (a scanner types the code and sends Enter).
@@ -150,11 +151,11 @@ export function ProductSearch({ register, active }: { register: Register; active
           <Spinner className="absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted" />
         )}
         {results.length > 0 && (
-          <ul
+          <ScrollArea className="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-y-auto rounded-lg border border-line bg-surface shadow-pop"><ul
             id={listId}
             role="listbox"
             aria-label="Topilgan mahsulotlar"
-            className="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-auto rounded-lg border border-line bg-surface py-1 shadow-pop"
+            className="py-1"
           >
             {results.map((v) => {
               const onHand = stock.data?.[v.id]
@@ -187,7 +188,7 @@ export function ProductSearch({ register, active }: { register: Register; active
                 </li>
               )
             })}
-          </ul>
+          </ul></ScrollArea>
         )}
       </div>
       <p id={`${id}-status`} aria-live="polite" className="min-h-5 text-sm">

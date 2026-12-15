@@ -9,6 +9,7 @@ import { Alert, Badge, Button, EmptyState, ErrorState, SkeletonRows, TextAreaFie
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { confirmAction } from '@/lib/confirm'
 import { confirmDiscard } from '@/lib/unsaved'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /** The bot's questions and answers in three languages (uz is required, the others fall back to it). */
 export function FaqPage() {
@@ -41,7 +42,7 @@ export function FaqPage() {
         <EmptyState icon={<IconInfo size={22} />} title="Savol-javob yo'q" hint="Bot uchun birinchi savolni qo'shing." />
       )}
       {list.data && list.data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -70,7 +71,7 @@ export function FaqPage() {
                       <Button variant="secondary" size="sm" icon={<IconEdit size={14} />} onClick={() => setEditing(f)}>
                         Tahrirlash
                       </Button>
-                      <Button variant="danger" size="sm" icon={<IconTrash size={14} />} onClick={() => void remove(f)}>
+                      <Button variant="destructive" size="sm" icon={<IconTrash size={14} />} onClick={() => void remove(f)}>
                         O'chirish
                       </Button>
                     </span>
@@ -79,7 +80,7 @@ export function FaqPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {editing && (
         <FaqModal key={editing === 'new' ? 'new' : editing.id} faq={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />

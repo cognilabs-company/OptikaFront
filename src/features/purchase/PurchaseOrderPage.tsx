@@ -22,7 +22,7 @@ import type { Variant } from '@/api/types'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
-import { IconCheck, IconReceipt, IconTrash, IconTruck } from '@/components/icons'
+import { IconCheck, IconReceipt, IconTruck } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import {
   Badge,
@@ -35,8 +35,7 @@ import {
   PageHeader,
   PageSpinner,
   TextAreaField,
-  TextField,
-} from '@/components/ui'
+  TextField, DeleteButton } from '@/components/ui'
 import { ErrorAlert, FormFooter, PrintLink } from '@/features/accounting/common'
 import { apiUrl, moneyIn, useBranchNames } from '@/features/accounting/helpers'
 import { CELL_INPUT } from '@/features/stock/styles'
@@ -49,6 +48,7 @@ import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { PO_STATUS_LABEL, PO_STATUS_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const CURRENCIES = ['UZS', 'USD', 'EUR', 'CNY', 'RUB']
 const CRUMBS = [{ label: 'Xarid', to: '/purchase' }]
@@ -258,7 +258,7 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
           {rows.length === 0 ? (
             <EmptyState icon={<IconReceipt size={22} />} title="Qator yo'q" hint="Mahsulotni nomi yoki shtrix-kodi bilan qo'shing. Xizmatlar xaridga qo'shilmaydi." />
           ) : (
-            <div className={WRAP}>
+            <ScrollArea className={WRAP}>
               <table className={TABLE}>
                 <thead>
                   <tr>
@@ -281,9 +281,7 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
                       </td>
                       <td className={`${TD} ${NUM}`}>{moneyIn(fromTiyin(rowTotal(r)), po?.currency ?? currency)}</td>
                       <td className={`${TD} text-right`}>
-                        <button type="button" aria-label={`${r.name}ni olib tashlash`} className="rounded-md p-2 text-muted hover:bg-danger-soft hover:text-danger" onClick={() => remove(r)}>
-                          <IconTrash size={16} />
-                        </button>
+                        <DeleteButton aria-label={`${r.name}ni olib tashlash`} onClick={() => remove(r)} />
                       </td>
                     </tr>
                   ))}
@@ -296,7 +294,7 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </ScrollArea>
           )}
         </div>
       </Card>
@@ -343,7 +341,7 @@ function PoReadOnly({ po }: { po: PurchaseOrder }) {
       <Card>
         <CardHeader title="Qatorlar" icon={<IconReceipt size={16} />} />
         <div className="p-4">
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -374,7 +372,7 @@ function PoReadOnly({ po }: { po: PurchaseOrder }) {
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </ScrollArea>
         </div>
       </Card>
     </>
@@ -478,7 +476,7 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
           {po.currency !== 'UZS' && <TextField label="Kurs" hint={`Bo'sh = buyurtma kursi (${formatQty(po.rate)})`} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
           <TextField label="Izoh" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -520,7 +518,7 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         <p className="text-xs text-muted">Buyurtmadagidan ko'p qabul qilib bo'lmaydi. Qisman qabulda qolgan qismi keyin qabul qilinadi.</p>
         <ErrorAlert error={receive.error} />
       </form>
@@ -545,7 +543,7 @@ function ReturnModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }
   return (
     <Modal open onClose={onClose} size="lg" title={`Yetkazib beruvchiga qaytarish: ${po.number}`} footer={<FormFooter formId="return-form" onCancel={onClose} loading={ret.isPending} disabled={!valid} label="Qaytarish" />}>
       <form id="return-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) void submit() }}>
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -566,7 +564,7 @@ function ReturnModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         <TextField label="Izoh" value={note} onChange={(e) => setNote(e.target.value)} />
         <p className="text-xs text-muted">Qaytarish FIFO bo'yicha, eng eski partiyadan hisoblanadi.</p>
         <ErrorAlert error={ret.error} />
@@ -600,7 +598,7 @@ function Receipts({ po }: { po: PurchaseOrder }) {
                   </span>
                   {r.note && <span className="text-muted">· {r.note}</span>}
                 </div>
-                <div className={WRAP}>
+                <ScrollArea className={WRAP}>
                   <table className={TABLE}>
                     <thead>
                       <tr>
@@ -619,7 +617,7 @@ function Receipts({ po }: { po: PurchaseOrder }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollArea>
               </div>
             ))}
           </div>

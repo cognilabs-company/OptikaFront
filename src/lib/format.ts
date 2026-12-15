@@ -1,5 +1,5 @@
 /**
- * The one place where numbers, money and dates become text: "1 250 000,5 so'm", "14.12.2026 17:05".
+ * The one place where numbers, money and dates become text: "1 250 000,5 so'm", "12 Iyun 2026, 17:05".
  *
  * Intl does the work (rounding, grouping, time zones), but the separators and the date order are fixed here:
  * browsers ship different (or no) data for uz-UZ. Chrome falls back to English ("1,250,000", month first),
@@ -9,7 +9,6 @@
  */
 import { toTiyin } from '@/lib/money'
 
-const TZ = 'Asia/Tashkent'
 const GROUP = ' ' // non-breaking: a sum never wraps across lines
 const DECIMAL = ','
 
@@ -63,39 +62,69 @@ export function formatPercent(p: string): string {
   return DECIMAL_RE.test(t) ? `${number(pct, t as DecimalString)}%` : t
 }
 
-function dateParts(fmt: Intl.DateTimeFormat, d: Date): Record<string, string> {
-  return Object.fromEntries(fmt.formatToParts(d).map((p) => [p.type, p.value]))
+/*
+ * Dates are written by hand in Uzbek ("12 Iyun 2026", "12 Iyun 2026, 12:50"): browsers ship no or different
+ * uz-UZ calendar data, so Intl is not used for them. Tashkent is UTC+5 all year (no daylight saving since 1992).
+ */
+const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr']
+const MONTHS_SHORT = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
+const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** Wall-clock parts of an instant in Tashkent. */
+function tashkent(d: Date) {
+  const t = new Date(d.getTime() + TASHKENT_OFFSET_MS)
+  return {
+    y: t.getUTCFullYear(),
+    m: t.getUTCMonth(),
+    d: t.getUTCDate(),
+    hh: pad2(t.getUTCHours()),
+    mm: pad2(t.getUTCMinutes()),
+    ss: pad2(t.getUTCSeconds()),
+  }
 }
 
-const dayFmt = new Intl.DateTimeFormat('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
-const instantFmt = new Intl.DateTimeFormat('uz-UZ', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: TZ,
-})
+function calendar(iso: string): { y: number; m: number; d: number } | null {
+  const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (!r) return null
+  const m = Number(r[2]) - 1
+  if (m < 0 || m > 11) return null
+  return { y: Number(r[1]), m, d: Number(r[3]) }
+}
 
-/** "2026-12-14" (a calendar date) -> "14.12.2026" */
+/** "2026-06-12" (a calendar date) -> "12 Iyun 2026" */
 export function formatDate(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
-  const p = dateParts(dayFmt, new Date(`${iso}T00:00:00Z`))
-  return `${p.day}.${p.month}.${p.year}`
+  const c = calendar(iso)
+  return c ? `${c.d} ${MONTHS[c.m]} ${c.y}` : iso
 }
 
-const timeFmt = new Intl.DateTimeFormat('uz-UZ', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: TZ })
+/** Tight places (table cells, chips): "2026-06-12" -> "12 Iyn 2026" */
+export function formatDateShort(iso: string): string {
+  const c = calendar(iso)
+  return c ? `${c.d} ${MONTHS_SHORT[c.m]} ${c.y}` : iso
+}
 
 /** A moment as "17:05:09" in Tashkent time. */
 export function formatTime(d: Date): string {
-  const p = dateParts(timeFmt, d)
-  return `${p.hour}:${p.minute}:${p.second}`
+  const p = tashkent(d)
+  return `${p.hh}:${p.mm}:${p.ss}`
 }
 
-/** An instant (ISO with time) in Tashkent time -> "14.12.2026 17:05" */
+/** An instant (ISO with time) in Tashkent time -> "12 Iyun 2026, 12:50" */
 export function formatDateTime(iso: string): string {
   if (Number.isNaN(Date.parse(iso))) return iso
-  const p = dateParts(instantFmt, new Date(iso))
-  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`
+  const p = tashkent(new Date(iso))
+  return `${p.d} ${MONTHS[p.m]} ${p.y}, ${p.hh}:${p.mm}`
 }
+
+/** Tight places: "12 Iyn, 12:50" (the year only when it is not the current one: "12 Iyn 2025, 12:50"). */
+export function formatDateTimeShort(iso: string, now = new Date()): string {
+  if (Number.isNaN(Date.parse(iso))) return iso
+  const p = tashkent(new Date(iso))
+  const year = p.y === tashkent(now).y ? '' : ` ${p.y}`
+  return `${p.d} ${MONTHS_SHORT[p.m]}${year}, ${p.hh}:${p.mm}`
+}
+
+/** Calendar header / pickers: month names in one place. */
+export const MONTH_NAMES: readonly string[] = MONTHS

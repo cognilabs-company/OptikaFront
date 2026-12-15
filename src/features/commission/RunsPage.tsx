@@ -11,11 +11,12 @@ import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, SkeletonRows }
 import { ErrorAlert } from '@/features/accounting/common'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { formatDate, formatMoney, formatDateTimeShort } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { usePaging } from '@/lib/urlParams'
 
 import { ROLE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const TRIGGER_LABEL: Record<string, string> = { manual: "Qo'lda", cron: 'Avtomatik (tunda)', auto: 'Avtomatik (tunda)' }
 
@@ -66,7 +67,7 @@ export function RunsPage() {
                 {preview.by_beneficiary.length === 0 ? (
                   <p className="text-sm text-muted">Hisoblanadigan yangi komissiya yo'q.</p>
                 ) : (
-                  <div className={WRAP}>
+                  <ScrollArea className={WRAP}>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -87,7 +88,7 @@ export function RunsPage() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </ScrollArea>
                 )}
               </div>
             )}
@@ -101,7 +102,7 @@ export function RunsPage() {
         {runs.isPending && <SkeletonRows rows={4} />}
         {page && page.items.length === 0 && <EmptyState icon={<IconPercent size={22} />} title="Hisoblash bo'lmagan" hint="Komissiya tunda avtomatik hisoblanadi." />}
         {page && page.items.length > 0 && (
-          <div className={`${WRAP} ${runs.isPlaceholderData ? 'opacity-60' : ''}`}>
+          <ScrollArea className={`${WRAP} ${runs.isPlaceholderData ? 'opacity-60' : ''}`}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -125,12 +126,12 @@ export function RunsPage() {
                     <td className={`${TD} ${NUM}`}>{formatMoney(r.total_doctor)}</td>
                     <td className={`${TD} ${NUM}`}>{formatMoney(r.total_master)}</td>
                     <td className={`${TD} ${NUM}`}>{formatMoney(r.total_seller)}</td>
-                    <td className={`${TD} whitespace-nowrap`}>{formatDateTime(r.created_at)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(r.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       </section>

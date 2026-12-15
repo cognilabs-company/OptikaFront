@@ -13,6 +13,7 @@ import { usePaging } from '@/lib/urlParams'
 
 import { ROLE_LABEL } from './labels'
 import { useBeneficiaryName } from './names'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function AccrualsPage() {
   const [role, setRole] = useUrlParam('role')
@@ -40,7 +41,7 @@ export function AccrualsPage() {
       {accruals.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconPercent size={22} />} title="Hisoblangan komissiya yo'q" hint="Komissiya hisoblangach, sotuv bo'yicha qatorlar shu yerda ko'rinadi." />}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${accruals.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${accruals.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -67,7 +68,7 @@ export function AccrualsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </div>

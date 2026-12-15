@@ -12,12 +12,13 @@ import {
 } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
 import { Modal } from '@/components/Modal'
-import { IconEdit, IconPlus, IconTrash } from '@/components/icons'
+import { IconEdit, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
 import { formFail } from '@/features/customers/formErrors'
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /** Reference lists: brands, units and attributes with their values. Brands and units can only be added. */
 export function RefsPage() {
@@ -158,7 +159,7 @@ function AttributesCard({ canManage }: { canManage: boolean }) {
           <EmptyState compact title="Atribut yo'q" hint="Rang, o'lcham kabi atributlar mahsulot variantlarini yaratadi." />
         )}
         {attrs.data && attrs.data.length > 0 && (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -191,7 +192,7 @@ function AttributesCard({ canManage }: { canManage: boolean }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </div>
       {editing && canManage && (
@@ -276,17 +277,12 @@ function AttributeModal({ attr, onClose }: { attr: AttributeFull | null; onClose
               <li key={v.name} className="inline-flex items-center gap-1 rounded-md bg-line-soft px-2 py-1 text-sm">
                 {v.name}
                 {!v.saved && (
-                  <button
-                    type="button"
+                  <DeleteButton
                     aria-label={`${v.name} qiymatini olib tashlash`}
-                    className="text-muted hover:text-danger"
                     onClick={() => {
                       setValues(values.filter((_, j) => j !== i))
                       touch()
-                    }}
-                  >
-                    <IconTrash size={14} />
-                  </button>
+                    }} />
                 )}
               </li>
             ))}

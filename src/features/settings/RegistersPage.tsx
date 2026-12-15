@@ -13,6 +13,7 @@ import { useSetParams } from '@/lib/urlParams'
 import { CheckList, FormModal, SectionBar } from './form'
 import { decimalOrNull, fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function RegistersPage() {
   const branches = useAllBranches()
@@ -48,7 +49,7 @@ export function RegistersPage() {
         isEmpty={rows.length === 0}
         empty={{ icon: <IconRegister size={22} />, title: "Kassa yo'q", hint: "Filial uchun birinchi kassani qo'shing." }}
       >
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -86,7 +87,7 @@ export function RegistersPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {target && <RegisterForm key={target === 'new' ? 'new' : target.id} reg={target === 'new' ? null : target} defaultBranch={branchId} onClose={() => setTarget(null)} />}
     </div>

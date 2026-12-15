@@ -15,6 +15,7 @@ import { usePaging } from '@/lib/urlParams'
 import { BENEFICIARY_LABEL } from './labels'
 import { useBeneficiaryName } from './names'
 import { PayModal } from './PayModal'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function PayoutsPage() {
   const me = useMe().data
@@ -37,7 +38,7 @@ export function PayoutsPage() {
       {payouts.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconCoins size={22} />} title="To'lov yo'q" hint="Komissiya to'lovlari shu yerda ko'rinadi." />}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${payouts.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${payouts.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -64,7 +65,7 @@ export function PayoutsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {paying && <PayModal onClose={() => setPaying(false)} />}

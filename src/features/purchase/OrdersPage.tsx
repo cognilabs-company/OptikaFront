@@ -16,6 +16,7 @@ import { hasPerm } from '@/lib/permissions'
 import { usePaging } from '@/lib/urlParams'
 
 import { PO_STATUS_LABEL, PO_STATUS_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function OrdersPage() {
   const me = useMe().data
@@ -72,7 +73,7 @@ export function OrdersPage() {
         <EmptyState icon={<IconReceipt size={22} />} title="Xarid buyurtmasi yo'q" hint="Filtrlarni o'zgartiring yoki yangi buyurtma yarating." />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${orders.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${orders.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -107,7 +108,7 @@ export function OrdersPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </div>

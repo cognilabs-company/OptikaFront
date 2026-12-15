@@ -22,6 +22,7 @@ import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
 import { TYPE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const TYPES = Object.keys(TYPE_LABEL) as ProductType[]
 
@@ -136,7 +137,7 @@ export function ProductsPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={list.isPlaceholderData || undefined}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={list.isPlaceholderData || undefined}>
           <table className={`${TABLE} min-w-[52rem]`}>
             <thead>
               <tr>
@@ -169,7 +170,7 @@ export function ProductsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={PRODUCTS_PAGE} offset={offset} onChange={setOffset} />}
     </div>

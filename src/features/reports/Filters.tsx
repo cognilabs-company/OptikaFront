@@ -76,7 +76,7 @@ export function PeriodFields({
         />
       </div>
       <div
-        className="inline-flex h-10 items-center gap-0.5 rounded-md border border-line bg-paper p-0.5"
+        className="inline-flex h-10 items-center gap-0.5 rounded-full border border-line bg-paper p-1"
         role="group"
         aria-label="Tez tanlash"
       >
@@ -88,7 +88,7 @@ export function PeriodFields({
               type="button"
               aria-pressed={active}
               onClick={() => onChange({ from: f, to: t })}
-              className={`h-full rounded px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat ${
+              className={`h-full rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat ${
                 active ? 'bg-coat text-on-coat' : 'text-ink hover:bg-line-soft'
               }`}
             >

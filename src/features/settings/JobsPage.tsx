@@ -8,6 +8,7 @@ import { confirmAction } from '@/lib/confirm'
 
 import { SectionBar } from './form'
 import { JOB_INFO } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function JobsPage() {
   const run = useRunJob()
@@ -57,7 +58,7 @@ export function JobsPage() {
               {result?.name === name && (
                 <Alert tone="ok">
                   Bajarildi
-                  <pre className="mt-1 max-h-40 overflow-auto text-xs whitespace-pre-wrap">{JSON.stringify(result.data, null, 2)}</pre>
+                  <ScrollArea className="mt-1 max-h-40 overflow-y-auto"><pre className="text-xs whitespace-pre-wrap">{JSON.stringify(result.data, null, 2)}</pre></ScrollArea>
                 </Alert>
               )}
             </Card>

@@ -13,6 +13,7 @@ import { PrintLink } from './common'
 import { apiUrl, useUrlParam } from './helpers'
 import { PARTNER_ACCOUNTS } from './labels'
 import { PartnerPicker } from './PartnerPicker'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function StatementPage() {
   const [period, setPeriod] = usePeriod()
@@ -60,7 +61,7 @@ export function StatementPage() {
       {ready && stmt.isError && <ErrorState message={errorMessage(stmt.error)} onRetry={() => void stmt.refetch()} />}
       {ready && stmt.isPending && <SkeletonRows />}
       {data && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -102,7 +103,7 @@ export function StatementPage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

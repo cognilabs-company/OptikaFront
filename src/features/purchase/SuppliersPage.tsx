@@ -15,6 +15,7 @@ import { FilterCard } from '@/features/reports/Filters'
 import { formatMoney } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSearchParam } from '@/lib/urlParams'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const CURRENCIES = ['UZS', 'USD', 'EUR', 'CNY', 'RUB']
 
@@ -60,7 +61,7 @@ export function SuppliersPage() {
         <EmptyState icon={<IconUsers size={22} />} title="Yetkazib beruvchi topilmadi" hint="Yangi yetkazib beruvchini yuqoridagi tugma bilan qo'shing." />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${suppliers.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${suppliers.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -100,7 +101,7 @@ export function SuppliersPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       <SupplierModal key={editing === 'new' ? 'new' : (editing?.id ?? 'none')} editing={editing} onClose={() => setEditing(null)} />

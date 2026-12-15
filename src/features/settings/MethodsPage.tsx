@@ -10,6 +10,7 @@ import { FormModal, SectionBar } from './form'
 import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { METHOD_TYPE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function MethodsPage() {
   const list = useMethodRows()
@@ -27,7 +28,7 @@ export function MethodsPage() {
         }
       />
       <ListShell query={list} isEmpty={rows.length === 0} empty={{ icon: <IconCoins size={22} />, title: "To'lov usuli yo'q", hint: "Birinchi usulni qo'shing." }}>
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -58,7 +59,7 @@ export function MethodsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {target && <MethodForm key={target === 'new' ? 'new' : target.id} method={target === 'new' ? null : target} onClose={() => setTarget(null)} />}
     </div>

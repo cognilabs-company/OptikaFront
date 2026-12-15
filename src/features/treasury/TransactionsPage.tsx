@@ -8,9 +8,9 @@ import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
-import { IconCheck, IconChevronDown, IconChevronRight, IconCoins, IconPlus, IconTrash } from '@/components/icons'
+import { IconCheck, IconChevronDown, IconChevronRight, IconCoins, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
 import { PartnerPicker } from '@/features/accounting/PartnerPicker'
 import { ErrorAlert, FormFooter } from '@/features/accounting/common'
 import { moneyIn, useBranchNames, useUrlParam } from '@/features/accounting/helpers'
@@ -24,6 +24,7 @@ import { hasPerm } from '@/lib/permissions'
 import { usePaging } from '@/lib/urlParams'
 
 import { DOC_STATUS_LABEL, DOC_STATUS_TONE, FLOW_LABEL, FLOW_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function TransactionsPage() {
   const me = useMe().data
@@ -89,7 +90,7 @@ export function TransactionsPage() {
       {list.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconCoins size={22} />} title="Hujjat topilmadi" hint="Daromad va xarajat hujjatlari shu yerda ko'rinadi." />}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -167,7 +168,7 @@ export function TransactionsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {creating && <TxModal canConfirm={canConfirm} onClose={() => setCreating(false)} />}
@@ -240,7 +241,7 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
           <DateField label="Sana" value={date} onChange={setDate} />
           {account && account.currency !== 'UZS' && <TextField label={`Kurs (1 ${account.currency} = ? so'm)`} hint="Bo'sh = CBU kursi" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
         </div>
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -263,9 +264,7 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
                     <input aria-label={`${i + 1}-qator: summa`} inputMode="decimal" className={`${CELL_INPUT} w-36`} value={l.amount} aria-invalid={(l.amount !== '' && !amountOk(l.amount)) || undefined} onChange={(e) => patch(l.key, { amount: e.target.value })} />
                   </td>
                   <td className={`${TD} text-right`}>
-                    <button type="button" aria-label={`${i + 1}-qatorni olib tashlash`} disabled={lines.length <= 1} className="rounded-md p-2 text-muted hover:bg-danger-soft hover:text-danger disabled:opacity-40" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                      <IconTrash size={16} />
-                    </button>
+                    <DeleteButton aria-label={`${i + 1}-qatorni olib tashlash`} disabled={lines.length <= 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />
                   </td>
                 </tr>
               ))}
@@ -278,7 +277,7 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollArea>
         <div>
           <Button variant="secondary" size="sm" icon={<IconPlus size={14} />} onClick={() => setLines((ls) => [...ls, blank('')])}>
             Qator qo'shish

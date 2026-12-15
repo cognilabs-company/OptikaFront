@@ -7,6 +7,7 @@ import type { Customer } from '@/api/types'
 import { IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { Alert, Button, Card, FIELD, LABEL, TextField } from '@/components/ui'
 import { useDebounce } from '@/lib/useDebounce'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /** Who is examined: an existing customer (name or phone) or a new one typed in on the spot. */
 export function CustomerChoice({
@@ -61,8 +62,8 @@ export function CustomerChoice({
       </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
-        <ul
-          className="max-h-56 divide-y divide-line-soft overflow-auto rounded-md border border-line"
+        <ScrollArea className="max-h-56 overflow-y-auto rounded-md border border-line"><ul
+          className="divide-y divide-line-soft"
           aria-label="Topilgan mijozlar"
         >
           {results.map((c) => (
@@ -77,7 +78,7 @@ export function CustomerChoice({
               </button>
             </li>
           ))}
-        </ul>
+        </ul></ScrollArea>
       )}
       {q.length >= 2 && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Mijoz topilmadi</p>

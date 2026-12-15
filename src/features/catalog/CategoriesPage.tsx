@@ -13,6 +13,7 @@ import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 
 import { KIND_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 interface Node {
   cat: CategoryRow
@@ -77,7 +78,7 @@ export function CategoriesPage() {
         <EmptyState icon={<IconLayers size={22} />} title="Kategoriya yo'q" hint="Mahsulotlar kategoriyalar bo'yicha guruhlanadi." />
       )}
       {tree.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -115,7 +116,7 @@ export function CategoriesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {editing && canManage && (
         <CategoryModal

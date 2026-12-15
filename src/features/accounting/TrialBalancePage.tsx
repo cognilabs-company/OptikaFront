@@ -9,6 +9,7 @@ import { formatMoney } from '@/lib/format'
 import { fromTiyin, toTiyin } from '@/lib/money'
 
 import { ACCOUNT_TYPE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function TrialBalancePage() {
   const [period, setPeriod] = usePeriod()
@@ -26,7 +27,7 @@ export function TrialBalancePage() {
       {rows.isPending && period.valid && <SkeletonRows rows={8} />}
       {rows.data && data.length === 0 && <EmptyState icon={<IconBook size={22} />} title="Aylanma yo'q" hint="Tanlangan davrda provodka yozilmagan." />}
       {data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -61,7 +62,7 @@ export function TrialBalancePage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollArea>
       )}
       <p className="text-xs text-muted">Qoldiq: musbat = debet, manfiy = kredit.</p>
     </div>

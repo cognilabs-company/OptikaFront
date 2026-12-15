@@ -16,6 +16,7 @@ import { hasPerm } from '@/lib/permissions'
 
 import { BENEFICIARY_LABEL } from './labels'
 import { PayModal, type PayPreset } from './PayModal'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function BalancesPage() {
   const me = useMe().data
@@ -43,7 +44,7 @@ export function BalancesPage() {
       {balances.isPending && <SkeletonRows />}
       {balances.data && rows.length === 0 && <EmptyState icon={<IconPercent size={22} />} title="Qoldiq yo'q" hint="Hisoblangan va to'langan komissiya farqi shu yerda ko'rinadi." />}
       {rows.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -78,7 +79,7 @@ export function BalancesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {paying && <PayModal preset={paying} onClose={() => setPaying(null)} />}
     </div>

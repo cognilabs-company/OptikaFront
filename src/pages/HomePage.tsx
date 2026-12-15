@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
+import { CountUp } from '@/components/CountUp'
 import {
   JOB_STAGES,
   LENS_BUCKETS,
@@ -40,6 +41,7 @@ import { useCurrentBranch } from '@/lib/currentBranch'
 import { monthStart, todayIso } from '@/lib/dates'
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { canReadKpi, hasPerm } from '@/lib/permissions'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /**
  * Bosh sahifa: what needs attention today in the chosen branch, by role. Every figure is a live API value;
@@ -147,6 +149,7 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
         <StatCard
           icon={<IconWallet size={18} />}
           label="Bugungi savdo"
+          to={`/reports?from=${today}&to=${today}`}
           value={loading ? dash : formatMoney(sumMoney(d, (r) => r.net_sales))}
           hint={loading ? undefined : `${orders(d)} ta chek`}
         />
@@ -154,12 +157,14 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
           icon={<IconReceipt size={18} />}
           tone="warn"
           label="Bugungi chegirmalar"
+          to={`/reports?from=${today}&to=${today}`}
           value={loading ? dash : formatMoney(sumMoney(d, (r) => r.discount))}
         />
         <StatCard
           icon={<IconCoins size={18} />}
           tone="ok"
           label="Oy boshidan savdo"
+          to={`/reports?from=${monthStart(today)}&to=${today}`}
           value={loading ? dash : formatMoney(sumMoney(m, (r) => r.net_sales))}
           hint={loading ? undefined : `${orders(m)} ta chek`}
         />
@@ -168,6 +173,7 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
             icon={<IconCoins size={18} />}
             tone="ok"
             label="Bugungi yalpi foyda"
+            to={`/reports?from=${today}&to=${today}`}
             value={loading ? dash : formatMoney(sumMoney(d, (r) => r.margin))}
             hint={!loading && margin ? `marja ${formatPercent(margin)}` : undefined}
           />
@@ -175,6 +181,7 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
           <StatCard
             icon={<IconReceipt size={18} />}
             label="Oy boshidan chegirmalar"
+            to={`/reports?from=${monthStart(today)}&to=${today}`}
             tone="warn"
             value={loading ? dash : formatMoney(sumMoney(m, (r) => r.discount))}
           />
@@ -292,7 +299,7 @@ function CountGrid({
           <dd
             className={`mt-0.5 text-xl font-semibold tabular-nums ${tone === 'danger' && q.data ? 'text-danger' : tone === 'ok' && q.data ? 'text-ok' : 'text-ink'}`}
           >
-            {q.isError ? '—' : q.isPending ? '…' : q.data}
+            {q.isError ? '—' : q.isPending ? '…' : <CountUp value={q.data ?? 0} />}
           </dd>
         </div>
       ))}
@@ -440,7 +447,7 @@ function BranchRevenueCard({ today }: { today: string }) {
         ) : rows.length === 0 ? (
           <EmptyState compact icon={<IconWallet size={20} />} title="Bugun savdo yo'q" hint="Birinchi sotuvdan keyin filiallar bo'yicha tushum shu yerda chiqadi" />
         ) : (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={`${TABLE} min-w-[32rem]`}>
               <thead>
                 <tr>
@@ -480,7 +487,7 @@ function BranchRevenueCard({ today }: { today: string }) {
                 </tfoot>
               )}
             </table>
-          </div>
+          </ScrollArea>
         )}
       </div>
     </Card>
@@ -520,7 +527,7 @@ function SellersCard({ branchId, today, all }: { branchId: string; today: string
         ) : rows.length === 0 ? (
           <EmptyState compact icon={<IconPercent size={20} />} title="Natija yo'q" hint="Shu oy sotuvchilar savdosi bo'yicha reyting shu yerda chiqadi" />
         ) : (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={`${TABLE} min-w-[28rem]`}>
               <thead>
                 <tr>
@@ -556,7 +563,7 @@ function SellersCard({ branchId, today, all }: { branchId: string; today: string
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </div>
     </Card>

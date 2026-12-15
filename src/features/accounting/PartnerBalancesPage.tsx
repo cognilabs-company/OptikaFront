@@ -12,6 +12,7 @@ import { toTiyin } from '@/lib/money'
 
 import { useUrlParam } from './helpers'
 import { DEFAULT_PARTNER_ACCOUNT, PARTNER_ACCOUNTS, PARTNER_TYPE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function PartnerBalancesPage() {
   const [account, setAccount] = useUrlParam('account')
@@ -45,7 +46,7 @@ export function PartnerBalancesPage() {
       {balances.isPending && <SkeletonRows />}
       {balances.data && rows.length === 0 && <EmptyState icon={<IconUsers size={22} />} title="Qoldiq yo'q" hint="Bu hisob bo'yicha hamkorlar qoldig'i yo'q." />}
       {rows.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -67,7 +68,7 @@ export function PartnerBalancesPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

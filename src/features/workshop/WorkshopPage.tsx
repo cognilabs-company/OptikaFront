@@ -24,6 +24,7 @@ import { JobModal } from './JobModal'
 import { confirmMove } from './confirmMove'
 import { JOB_LABEL, JOB_TONE } from './labels'
 import { Badge } from '@/components/ui'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const CLOSED_STEP = 20
 const ALL = 'all'
@@ -95,7 +96,7 @@ export function WorkshopPage() {
       </Card>
       {set.error && <Alert>{errorMessage(set.error)}</Alert>}
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+      <ScrollArea className="-mx-4 overflow-x-auto sm:-mx-6"><div className="px-4 pb-3 sm:px-6">
         <div className="flex items-start gap-3">
           {columns.map((s) => {
             const q = queryOf(s)
@@ -142,7 +143,7 @@ export function WorkshopPage() {
             )
           })}
         </div>
-      </div>
+      </div></ScrollArea>
 
       {openJob && (
         <JobModal job={openJob} canUpdate={canUpdate} canOrder={hasPerm(me, 'pos.sell')} onClose={() => setOpenId(null)} />

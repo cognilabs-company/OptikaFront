@@ -19,6 +19,7 @@ import {
   clErrors,
   keraErrors,
 } from './rx'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const EYE_SIDE: Record<EyeName, string> = { OD: "o'ng", OS: 'chap' }
 const INPUT =
@@ -50,7 +51,7 @@ export function ContactLensSection({
   const id = useId()
   return (
     <Section title="Kontakt linza moslash" hint="(bo'sh qator saqlanmaydi)" defaultOpen={defaultOpen}>
-      <div className="overflow-x-auto">
+      <ScrollArea className="overflow-x-auto">
         <table className="w-full min-w-[30rem] text-left text-sm tabular-nums">
           <caption className="sr-only">Kontakt linza: har ko'z uchun</caption>
           <thead>
@@ -98,7 +99,7 @@ export function ContactLensSection({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </Section>
   )
 }
@@ -117,7 +118,7 @@ export function KeratometrySection({
   const id = useId()
   return (
     <Section title="Keratometriya" hint="K1/K2, shox parda diametri, yetakchi ko'z" defaultOpen={defaultOpen}>
-      <div className="overflow-x-auto">
+      <ScrollArea className="overflow-x-auto">
         <table className="w-full min-w-[30rem] text-left text-sm tabular-nums">
           <caption className="sr-only">Keratometriya: har ko'z uchun</caption>
           <thead>
@@ -177,7 +178,7 @@ export function KeratometrySection({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </Section>
   )
 }
@@ -191,7 +192,7 @@ export function ExamExtrasView({ exam }: { exam: Exam }) {
   return (
     <>
       {lenses.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className="w-full min-w-[26rem] text-left text-sm tabular-nums">
             <caption className="border-b border-line-soft px-4 py-3 text-left text-sm font-semibold text-ink">
               Kontakt linza moslash
@@ -220,10 +221,10 @@ export function ExamExtrasView({ exam }: { exam: Exam }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {kera.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className="w-full min-w-[26rem] text-left text-sm tabular-nums">
             <caption className="border-b border-line-soft px-4 py-3 text-left text-sm font-semibold text-ink">
               Keratometriya
@@ -252,7 +253,7 @@ export function ExamExtrasView({ exam }: { exam: Exam }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </>
   )

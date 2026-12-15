@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 
 import { IconClose } from '@/components/icons'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /**
  * A form dialog (create / edit records, a payment, a call result). Native <dialog>: focus trap, Escape and the
@@ -72,7 +73,9 @@ export function Modal({
               <IconClose size={18} />
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="px-5 py-4">
+            {children}
+          </ScrollArea>
           {footer && (
             <footer className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-5 py-3">{footer}</footer>
           )}

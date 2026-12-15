@@ -21,6 +21,7 @@ import { hasPerm } from '@/lib/permissions'
 import { usePaging } from '@/lib/urlParams'
 
 import { DOC_STATUS_LABEL, DOC_STATUS_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function TransfersPage() {
   const me = useMe().data
@@ -64,7 +65,7 @@ export function TransfersPage() {
       {list.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconTruck size={22} />} title="O'tkazma yo'q" hint="Hisoblar orasidagi o'tkazma, ayirboshlash va filiallararo qarzni yopish shu yerda." />}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -115,7 +116,7 @@ export function TransfersPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {creating && <TransferModal canConfirm={canConfirm} onClose={() => setCreating(false)} />}

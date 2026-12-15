@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { type LabelFormat, type VariantRow, useRenderLabels } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
 import { Select } from '@/components/Select'
-import { IconPrinter, IconTag, IconTrash } from '@/components/icons'
-import { Alert, Button, Card, CardHeader, EmptyState } from '@/components/ui'
+import { IconPrinter, IconTag } from '@/components/icons'
+import { Alert, Button, Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 
 import { VariantFinder } from './VariantFinder'
@@ -103,13 +103,9 @@ export function LabelsPage() {
                       className="h-9 w-20 rounded-md border border-field bg-surface px-2 text-right text-sm text-ink focus:border-coat aria-invalid:border-danger"
                     />
                   </label>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <DeleteButton
                     aria-label={`${p.variant.name}ni olib tashlash`}
-                    icon={<IconTrash size={14} />}
-                    onClick={() => setPicks(picks.filter((x) => x.variant.id !== p.variant.id))}
-                  />
+                    onClick={() => setPicks(picks.filter((x) => x.variant.id !== p.variant.id))} />
                 </li>
               ))}
             </ul>

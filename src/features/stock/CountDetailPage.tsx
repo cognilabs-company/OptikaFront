@@ -20,6 +20,7 @@ import { useSearchParam } from '@/lib/urlParams'
 import { useShowMore } from '@/lib/useShowMore'
 import { CELL_INPUT, CHECK, CHECK_LABEL, DetailHeader, ProductCell } from './styles'
 import { VariantPicker } from './VariantPicker'
+import { ScrollArea } from '@/components/ScrollArea'
 
 interface Row {
   key: string
@@ -205,7 +206,7 @@ function CountSheet({ count }: { count: Count }) {
         </span>
       </div>
 
-      <div className={WRAP}>
+      <ScrollArea className={WRAP}>
         <table className={TABLE}>
           <thead>
             <tr>
@@ -233,7 +234,7 @@ function CountSheet({ count }: { count: Count }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       <ShowMore shown={shown.length} total={matching.length} onMore={showMore} />
 
       {invalid && (

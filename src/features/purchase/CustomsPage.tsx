@@ -8,9 +8,9 @@ import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
-import { IconBook, IconCheck, IconChevronDown, IconChevronRight, IconPlus, IconTrash } from '@/components/icons'
+import { IconBook, IconCheck, IconChevronDown, IconChevronRight, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
 import { ErrorAlert, FormFooter } from '@/features/accounting/common'
 import { useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
@@ -22,6 +22,7 @@ import { hasPerm } from '@/lib/permissions'
 import { usePaging } from '@/lib/urlParams'
 
 import { DECL_STATUS_LABEL, DECL_STATUS_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function CustomsPage() {
   const me = useMe().data
@@ -71,7 +72,7 @@ export function CustomsPage() {
         <EmptyState icon={<IconBook size={22} />} title="ГТД yo'q" hint="Bojxona deklaratsiyasi xarid buyurtmasiga bog'lanadi." />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${customs.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${customs.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -169,7 +170,7 @@ export function CustomsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {creating && <DeclModal pos={pos.data ?? []} presetPo={poId} onClose={() => setCreating(false)} />}
@@ -261,7 +262,7 @@ function DeclModal({ pos, presetPo, onClose }: { pos: PurchaseOrder[]; presetPo:
         </div>
         {!po && <p className="text-sm text-muted">Qatorlar xarid buyurtmasi tanlangach shu yerga tushadi.</p>}
         {rows.length > 0 && (
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className={TABLE}>
               <thead>
                 <tr>
@@ -291,15 +292,13 @@ function DeclModal({ pos, presetPo, onClose }: { pos: PurchaseOrder[]; presetPo:
                       </td>
                     ))}
                     <td className={TD}>
-                      <button type="button" aria-label="Qatorni olib tashlash" className="rounded-md p-1.5 text-muted hover:bg-danger-soft hover:text-danger" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
-                        <IconTrash size={16} />
-                      </button>
+                      <DeleteButton aria-label="Qatorni olib tashlash" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         <ErrorAlert error={create.error} />
       </form>

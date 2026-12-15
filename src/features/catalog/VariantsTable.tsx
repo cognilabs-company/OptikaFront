@@ -7,6 +7,7 @@ import { Alert, Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { formatMoney } from '@/lib/format'
 import { isDecimal, normalizeAmount } from '@/lib/money'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const CELL = 'h-9 w-full min-w-28 rounded-md border border-field bg-surface px-2 text-sm text-ink focus:border-coat aria-invalid:border-danger'
 
@@ -22,7 +23,7 @@ export function VariantsTable({
 }) {
   if (product.variants.length === 0) return <p className="p-4 text-sm text-muted">Variant yo'q.</p>
   return (
-    <div className={`${WRAP} rounded-none border-0`}>
+    <ScrollArea className={`${WRAP} rounded-none border-0`}>
       <table className={`${TABLE} min-w-[56rem]`}>
         <thead>
           <tr>
@@ -45,7 +46,7 @@ export function VariantsTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   )
 }
 

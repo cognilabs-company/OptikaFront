@@ -7,11 +7,12 @@ import { IconInbox, IconRefresh } from '@/components/icons'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatDateTimeShort } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging } from '@/lib/urlParams'
 
 import { CHANNEL_LABEL, KIND_LABEL, OUTBOX_LABEL, OUTBOX_TONE } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const STATUSES = Object.keys(OUTBOX_LABEL) as OutboxStatus[]
 const KINDS = Object.keys(KIND_LABEL)
@@ -64,7 +65,7 @@ export function NotificationsPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           <table className={`${TABLE} min-w-[56rem]`}>
             <thead>
               <tr>
@@ -84,7 +85,7 @@ export function NotificationsPage() {
             <tbody>
               {page.items.map((n) => (
                 <tr key={n.id}>
-                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(n.created_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(n.created_at)}</td>
                   <td className={TD}>{KIND_LABEL[n.kind] ?? n.kind}</td>
                   <td className={TD}>{CHANNEL_LABEL[n.channel]}</td>
                   <td className={`${TD} whitespace-nowrap`}>{n.to}</td>
@@ -123,7 +124,7 @@ export function NotificationsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={NOTIFICATIONS_PAGE} offset={offset} onChange={setOffset} />}
     </div>

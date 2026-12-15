@@ -17,6 +17,7 @@ import { hasPerm } from '@/lib/permissions'
 
 import { ErrorAlert, FormFooter } from './common'
 import { useUrlParam } from './helpers'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const CURRENCIES = ['USD', 'EUR', 'CNY', 'RUB']
 const SOURCE_LABEL: Record<string, string> = { cbu: 'CBU (avtomatik)', manual: "Qo'lda" }
@@ -43,7 +44,7 @@ export function RatesPage() {
       {rates.isPending && <SkeletonRows />}
       {rates.data && data.length === 0 && <EmptyState icon={<IconCoins size={22} />} title="Kurs yo'q" hint="Kurslar CBU'dan avtomatik olinadi; qo'lda ham kiritish mumkin." />}
       {data.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -66,7 +67,7 @@ export function RatesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {adding && <RateModal onClose={() => setAdding(false)} />}
     </div>

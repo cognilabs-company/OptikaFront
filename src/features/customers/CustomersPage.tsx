@@ -16,6 +16,7 @@ import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { NewCustomerModal } from './NewCustomerModal'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function CustomersPage() {
   const me = useMe().data
@@ -95,7 +96,7 @@ export function CustomersPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={list.isPlaceholderData || undefined}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={list.isPlaceholderData || undefined}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -133,7 +134,7 @@ export function CustomersPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={CUSTOMERS_PAGE} offset={offset} onChange={setOffset} />}
 

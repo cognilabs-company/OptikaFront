@@ -219,7 +219,7 @@ export function Select({
                 aria-disabled={o.disabled || undefined}
                 onPointerMove={() => !o.disabled && setActive(i)}
                 onClick={() => pick(i)}
-                className={`mx-1 flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm ${
+                className={`mx-1.5 flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-sm ${
                   o.disabled ? 'cursor-not-allowed text-muted' : 'text-ink'
                 } ${i === active && !o.disabled ? 'bg-coat-soft' : ''}`}
               >

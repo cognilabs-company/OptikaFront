@@ -18,6 +18,7 @@ import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
 import { CallModal } from './CallModal'
 import { BUCKET_LABEL, LENS_STATUS_LABEL, daysTone } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const STATUSES = Object.keys(LENS_STATUS_LABEL) as LensStatus[]
 
@@ -89,7 +90,7 @@ export function LensesPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={list.isPlaceholderData || undefined}>
+        <ScrollArea className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={list.isPlaceholderData || undefined}>
           <table className={`${TABLE} min-w-[64rem]`}>
             <thead>
               <tr>
@@ -158,7 +159,7 @@ export function LensesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={LENSES_PAGE} offset={offset} onChange={setOffset} />}
       {calling && <CallModal lens={calling} onClose={() => setCalling(null)} />}

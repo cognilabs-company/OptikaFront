@@ -33,8 +33,8 @@ function addMonths(iso: string, n: number): string {
 }
 
 /**
- * Our own date field: always shows "14.12.2026" (the browser's one follows the OS locale: 12/14/2026 on one PC,
- * 14.12.2026 on another). Type the date, or pick it from the calendar (keyboard: arrows, PageUp/PageDown, Enter).
+ * Our own date field: shows "12 Iyun 2026" (the browser's one follows the OS locale: 12/14/2026 on one PC,
+ * 14.12.2026 on another); while focused it switches to "12.06.2026" for quick typing. Type the date, or pick it from the calendar (keyboard: arrows, PageUp/PageDown, Enter).
  * The value stays ISO "YYYY-MM-DD" ('' = empty), exactly what the API takes.
  */
 export function DateField({
@@ -176,6 +176,10 @@ export function DateField({
               if (iso !== value) onChange(iso)
             }
           }}
+          onFocus={() => {
+            // while editing, the numbers: "12.06.2026" is quicker to correct than "12 Iyun 2026"
+            if (draft === null && isIsoDate(value)) setDraft(`${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`)
+          }}
           onBlur={(e) => {
             commit(e.target.value)
             setDraft(null)
@@ -189,7 +193,7 @@ export function DateField({
               setDraft(null)
             }
           }}
-          className={`${size === 'sm' ? FIELD.replace('h-10', '') : FIELD} ${pad} min-w-[9.5rem] pr-10 tabular-nums`}
+          className={`${size === 'sm' ? FIELD.replace('h-10', '') : FIELD} ${pad} min-w-[10.5rem] pr-10 tabular-nums`}
         />
         <button
           type="button"
@@ -258,7 +262,7 @@ export function DateField({
                 aria-disabled={disabled || undefined}
                 aria-label={formatDate(d)}
                 onClick={() => choose(d)}
-                className={`flex h-9 cursor-pointer items-center justify-center rounded-md text-sm tabular-nums ${
+                className={`flex h-9 cursor-pointer items-center justify-center rounded-sm text-sm tabular-nums ${
                   sel
                     ? 'bg-coat font-semibold text-on-coat'
                     : disabled

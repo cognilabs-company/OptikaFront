@@ -12,6 +12,7 @@ import { hasPerm } from '@/lib/permissions'
 
 import { ErrorAlert, FormFooter } from './common'
 import { ACCOUNT_TYPE_LABEL } from './labels'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function ChartPage() {
   const me = useMe().data
@@ -34,7 +35,7 @@ export function ChartPage() {
       {accounts.isPending && <SkeletonRows rows={8} />}
       {accounts.data && list.length === 0 && <EmptyState icon={<IconBook size={22} />} title="Hisob yo'q" hint="Hisoblar rejasi bo'sh." />}
       {list.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -67,7 +68,7 @@ export function ChartPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       <AccountModal key={editing === 'new' ? 'new' : (editing?.id ?? 'none')} editing={editing} accounts={list} onClose={() => setEditing(null)} />
     </div>

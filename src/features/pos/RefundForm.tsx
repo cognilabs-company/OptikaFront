@@ -8,6 +8,7 @@ import { cashFirst } from '@/features/pos/orderLabels'
 import { confirmAction } from '@/lib/confirm'
 import { formatMoney, formatQty } from '@/lib/format'
 import { QTY, fromMilli, normalizeQty, toMilli, toTiyin } from '@/lib/money'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /**
  * Full or partial return of a paid sale. Each line can give back at most what was sold minus earlier returns.
@@ -72,7 +73,7 @@ export function RefundForm({
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3" aria-label="Qaytarish">
-      <div className={`${WRAP} relative`}>
+      <ScrollArea className={`${WRAP} relative`}>
         <table className={`${TABLE} min-w-[22rem]!`}>
           <thead>
             <tr>
@@ -102,7 +103,7 @@ export function RefundForm({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       <Button variant="secondary" onClick={fillAll} className="self-start">
         Hammasini qaytarish
       </Button>

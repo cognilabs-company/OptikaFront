@@ -10,6 +10,7 @@ import { hasPerm } from '@/lib/permissions'
 import { FormModal, SectionBar } from './form'
 import { decimalOrNull, fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
+import { ScrollArea } from '@/components/ScrollArea'
 
 export function BranchesPage() {
   const q = useAllBranches()
@@ -35,7 +36,7 @@ export function BranchesPage() {
         isEmpty={rows.length === 0}
         empty={{ icon: <IconBuilding size={22} />, title: "Filial yo'q", hint: "Birinchi filialni qo'shing." }}
       >
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -78,7 +79,7 @@ export function BranchesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </ListShell>
       {target && <BranchForm key={target === 'new' ? 'new' : target.id} branch={target === 'new' ? null : target} onClose={() => setTarget(null)} />}
     </div>

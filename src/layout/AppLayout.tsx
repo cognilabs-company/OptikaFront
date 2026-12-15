@@ -5,6 +5,7 @@ import { useLogout, useMe } from '@/api/auth'
 import { useCompany } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { IconClose, IconLens, IconMenu, IconSidebar } from '@/components/icons'
+import { DocumentScrollbar, ScrollArea } from '@/components/ScrollArea'
 import { Alert, PageSpinner } from '@/components/ui'
 import { BranchSelect } from '@/layout/BranchSelect'
 import { NAV_FOOTER, NAV_GROUPS, type NavItem, navVisible } from '@/layout/nav'
@@ -79,6 +80,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh bg-paper">
+      <DocumentScrollbar />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-2 focus:shadow-pop"
@@ -106,7 +108,8 @@ export function AppLayout() {
             <IconClose size={18} />
           </button>
         </div>
-        <nav aria-label="Asosiy menyu" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
+        <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="flex flex-col">
+        <nav aria-label="Asosiy menyu" className="flex min-h-full flex-col px-3 py-3">
           {groups.map((g, gi) => (
             <div key={g.title ?? 'top'} className={gi > 0 ? 'mt-4' : ''}>
               {g.title && (
@@ -130,6 +133,7 @@ export function AppLayout() {
             </ul>
           )}
         </nav>
+        </ScrollArea>
         <button
           type="button"
           onClick={toggleNav}
