@@ -7,6 +7,7 @@ import { useLogin, useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { IconBox, IconChart, IconEye, IconLens, IconRegister } from '@/components/icons'
 import { Alert, Button, FullPageSpinner, TextField } from '@/components/ui'
+import { ThemeToggle } from '@/components/ThemeToggle'
 
 const schema = z.object({
   login: z.string().trim().min(1, 'Loginni kiriting').max(64),
@@ -38,10 +39,11 @@ export function LoginPage() {
   )
 
   return (
-    <main className="grid min-h-dvh bg-paper lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="hidden flex-col justify-between bg-coat-strong p-10 text-on-coat lg:flex">
+    <main className="relative grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <ThemeToggle className="absolute top-4 right-4 z-10" />
+      <aside className="hidden flex-col justify-between bg-brand p-10 text-on-brand lg:flex">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-on-coat/15">
+          <span className="flex size-10 items-center justify-center rounded-lg bg-on-brand/15">
             <IconLens size={24} />
           </span>
           <span className="text-lg font-semibold">Optika ERP</span>
@@ -56,7 +58,7 @@ export function LoginPage() {
               { icon: <IconChart size={18} />, text: 'Hisobotlar: savdo, ABC tahlil, ombor qiymati' },
             ].map((f) => (
               <li key={f.text} className="flex items-center gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-on-coat/15">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-on-brand/15">
                   {f.icon}
                 </span>
                 {f.text}

@@ -9,7 +9,7 @@ type Size = 'sm' | 'md' | 'lg'
 const variants: Record<Variant, string> = {
   // disabled is a clear "not yet" (neutral fill, readable text), never a washed-out primary
   primary:
-    'bg-coat text-on-coat hover:bg-coat-strong disabled:border disabled:border-line disabled:bg-line-soft disabled:text-muted',
+    'bg-coat text-on-coat hover:bg-coat-hover disabled:border disabled:border-line disabled:bg-line-soft disabled:text-muted',
   secondary: 'border border-line bg-surface text-ink hover:border-field hover:bg-paper disabled:opacity-55',
   ghost: 'text-ink hover:bg-line-soft disabled:opacity-55',
   danger: 'border border-danger-line bg-surface text-danger hover:bg-danger-soft disabled:opacity-55',
@@ -241,7 +241,7 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h1 id={titleId} className="text-xl font-semibold text-ink">
+          <h1 id={titleId} className="text-xl font-bold tracking-tight text-ink">
             {title}
           </h1>
           {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
@@ -359,15 +359,15 @@ export function StatCard({
     <>
       {icon && <span className={`flex size-10 items-center justify-center rounded-md ${iconTone}`}>{icon}</span>}
       <div className="min-w-0">
-        <dt className="text-xs text-muted">{label}</dt>
-        <dd className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
+        <dt className="text-xs font-semibold tracking-[0.1em] text-muted uppercase">{label}</dt>
+        <dd className="mt-2 text-xl font-bold tracking-tight tabular-nums text-ink">
           {value}
           {hint && <span className="block text-xs font-normal text-muted">{hint}</span>}
         </dd>
       </div>
     </>
   )
-  const box = 'flex animate-rise items-start gap-3 rounded-lg border border-line bg-surface px-4 py-4 shadow-card'
+  const box = 'flex animate-rise items-start gap-3 rounded-lg border border-line bg-surface px-5 py-5 shadow-card'
   if (!to) return <div className={box}>{body}</div>
   // a stretched link keeps the <dt>/<dd> pair inside a plain <div> (valid <dl>), the whole card is the click target
   return (

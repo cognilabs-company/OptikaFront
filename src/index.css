@@ -19,10 +19,16 @@
 
   /* action: the violet-blue sheen of an anti-reflective lens coating */
   --color-coat: #3346b8;
-  --color-coat-strong: #26359a;
+  --color-coat-strong: #26359a; /* coat-coloured text on coat-soft (active menu item, selected chip) */
+  --color-coat-hover: #26359a; /* primary button hover */
   --color-coat-soft: #eceefb;
   --color-coat-tint: #d6dbf6;
   --color-on-coat: #ffffff;
+
+  /* brand panel (login) and the dimmed layer behind dialogs and the phone menu */
+  --color-brand: #26359a;
+  --color-on-brand: #ffffff;
+  --color-scrim: rgb(10 14 23 / 0.45);
 
   /* states */
   --color-ok: #1d7a4c;
@@ -49,12 +55,12 @@
   --text-display: 3rem; /* 48: the sale total, the one big number */
   --text-display--line-height: 1;
 
-  /* radius by hierarchy (rounded, modern): badges and small items 8px, controls 12px, cards 18px, dialogs 22px.
+  /* radius by hierarchy (rounded, modern): badges and small items 8px, controls 12px, cards 20px, dialogs 24px.
      Components use rounded-sm / rounded-md / rounded-lg / rounded-xl only, so the whole app follows these. */
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
 
   /* soft shadows: cards rest on the page, popovers and dialogs float above it */
   --shadow-card: 0 1px 2px rgb(22 34 44 / 0.04), 0 4px 18px rgb(22 34 44 / 0.05);
@@ -69,6 +75,55 @@
   /* hand-made scrollbar */
   --color-thumb: rgb(22 34 44 / 0.22);
   --color-thumb-hover: rgb(22 34 44 / 0.4);
+}
+
+/*
+ * Dark theme ("Nova" night): the same token names, re-valued. Set by <html data-theme="dark"> (public/theme-init.js
+ * before first paint, then lib/theme.ts). Deep navy page, cards a step lighter with a hairline light border.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #e7ecf4;
+  --color-muted: #94a0b4;
+  --color-paper: #0a0e17;
+  --color-surface: #131a28;
+  --color-line: #263044;
+  --color-line-soft: #1b2333;
+  --color-field: #5a6781;
+
+  --color-coat: #8b98ff;
+  --color-coat-strong: #c0c7ff;
+  --color-coat-hover: #a3adff;
+  --color-coat-soft: #1c2447;
+  --color-coat-tint: #2c3770;
+  --color-on-coat: #0b1020;
+
+  --color-brand: #121a33;
+  --color-on-brand: #e7ecf4;
+  --color-scrim: rgb(0 0 0 / 0.6);
+
+  --color-ok: #5ed39a;
+  --color-ok-soft: #10291d;
+  --color-danger: #ff8378;
+  --color-danger-soft: #331512;
+  --color-danger-line: #6a2b25;
+  --color-warn: #f3b860;
+  --color-warn-soft: #2d210d;
+  --color-warn-line: #5d4416;
+
+  --color-thumb: rgb(231 236 244 / 0.22);
+  --color-thumb-hover: rgb(231 236 244 / 0.42);
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 18px 40px -28px rgb(0 0 0 / 0.7);
+  --shadow-hover: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 22px 48px -26px rgb(139 152 255 / 0.35);
+  --shadow-pop: 0 24px 60px -12px rgb(0 0 0 / 0.65);
+}
+
+/* the theme switch: the new theme opens as a circle from the toggle (lib/theme.ts animates the clip-path) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @keyframes rise {
@@ -103,6 +158,22 @@
     touch-action: manipulation;
     background: var(--color-paper);
     color: var(--color-ink);
+  }
+  /* a faint coat-coloured glow in the corners (Nova), on the page background only */
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(circle at 0% 0%, rgb(51 70 184 / 0.06), transparent 34%),
+      radial-gradient(circle at 100% 0%, rgb(51 70 184 / 0.04), transparent 28%),
+      var(--color-paper);
+    background-attachment: fixed;
+  }
+  :root[data-theme='dark'] body {
+    background:
+      radial-gradient(circle at 8% 0%, rgb(139 152 255 / 0.12), transparent 30%),
+      radial-gradient(circle at 92% 6%, rgb(94 211 154 / 0.05), transparent 24%),
+      var(--color-paper);
+    background-attachment: fixed;
   }
   /* keyboard users (cashiers) always see where they are */
   :focus-visible {
