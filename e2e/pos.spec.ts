@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { adminApi, login, logout, menu, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
+import { adminApi, answerConfirm, login, logout, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
 
 interface Variant {
   id: string
@@ -81,7 +81,7 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
 
   await page.getByLabel(/Ray-Ban RB5154: chegirma foizi/).fill('5')
   // 1 250 000 × 0.95 + 95 000 × 3 = 1 472 500
-  await expect(cart(page).getByRole('row', { name: /Jami/ })).toContainText("1 472 500 so'm")
+  await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("1 472 500 so'm")
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
   const due = page.getByText(/^To'lanadi/).locator('..')
@@ -236,8 +236,8 @@ test('xaridor ketdi: sotuvni bekor qilish qoralamani ham bekor qiladi', async ({
   await page.getByRole('button', { name: "To'lovga o'tish" }).click() // a server draft now exists
   await expect(page.getByText(/^To'lanadi/)).toBeVisible()
   const number = ((await page.getByText(/^To'lanadi/).textContent()) ?? '').match(/\(([^)]+)\)/)?.[1]
-  page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await answerConfirm(page)
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
 
   const r = await page.request.get('/api/v1/pos/orders', { params: { q: number ?? '' } })
@@ -263,8 +263,8 @@ test("klaviatura: ↓/↑ natijalar bo'ylab yuradi, Enter tanlanganini qo'shadi"
   await expect(box).toBeFocused() // ready for the next scan
   await expect(box).toHaveValue('')
 
-  page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await answerConfirm(page)
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
 })
 
@@ -276,8 +276,8 @@ test("skaner: javobni kutmasdan ketma-ket kelgan kodlar yo'qolmaydi", async ({ p
     await box.press('Enter')
   }
   await expect(page.getByLabel(`${bio.name}: soni`)).toHaveValue('3')
-  page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await answerConfirm(page)
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
 })
 
@@ -362,8 +362,8 @@ test("qaytarish: menejer sotuvni qisman qaytaradi, tovar omborga qaytadi", async
   await form.getByRole('button', { name: 'Hammasini qaytarish' }).click()
   await expect(form.getByRole('button', { name: 'Qaytarish', exact: true })).toBeDisabled() // reason required
   await form.getByLabel('Sabab').fill("O'lcham mos kelmadi")
-  page.once('dialog', (d) => void d.accept())
   await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await answerConfirm(page)
   await expect(detail.getByRole('status').filter({ hasText: /Qaytarish rasmiylashtirildi: R/ })).toBeVisible()
   await expect(detail.getByRole('link', { name: 'Qaytarish cheki' })).toBeVisible()
   await expect(detail).toContainText('Qaytarilgan: 1')
@@ -410,8 +410,8 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   const examBox = panel.getByRole('checkbox', { name: new RegExp(exam) })
   await expect(panel.getByRole('table', { name: new RegExp(exam) })).toContainText('-2,00')
   await examBox.check()
-  await panel.getByLabel("Yo'llagan shifokor").selectOption({ label: doctor })
-  await expect(panel.getByLabel("Yo'llanma turi")).toHaveValue('retsept')
+  await pick(page, "Yo'llagan shifokor", doctor)
+  await expect(panel.getByRole('combobox', { name: "Yo'llanma turi" })).toContainText("Retsept (ko'zoynak)")
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
   await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
@@ -440,9 +440,9 @@ test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ pag
   const drafts = page.getByRole('list', { name: 'Qoralama buyurtmalar' })
   await page.waitForLoadState('networkidle') // the drafts query has answered
   while ((await drafts.getByRole('button', { name: 'Bekor qilish' }).count()) > 0) {
-    page.once('dialog', (d) => void d.accept())
     const before = await drafts.getByRole('listitem').count()
     await drafts.getByRole('button', { name: 'Bekor qilish' }).first().click()
+    await answerConfirm(page)
     await expect(drafts.getByRole('listitem')).toHaveCount(before - 1)
   }
   const x = page.getByRole('region', { name: /X-hisobot/ })
@@ -460,8 +460,8 @@ test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ pag
 
   const expected = sum(await x.getByRole('row', { name: /Kutilgan naqd/ }).getByRole('cell').textContent())
   await page.getByLabel("Kassada sanalgan naqd (so'm)").fill(String(expected))
-  page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Smenani yopish' }).click()
+  await answerConfirm(page)
 
   const z = page.getByRole('region', { name: /Smena yopildi/ })
   await expect(z).toBeVisible()

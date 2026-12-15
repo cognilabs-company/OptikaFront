@@ -2,7 +2,8 @@ import { useId, useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
 import { useCustomerSearch } from '@/api/pos'
-import { Alert, Button } from '@/components/ui'
+import { IconSearch, IconUser } from '@/components/icons'
+import { Alert, Button, Card, FIELD } from '@/components/ui'
 import type { Register, Session } from '@/api/types'
 import { useCart } from '@/features/pos/cartStore'
 import { DebtPanel } from '@/features/pos/DebtPanel'
@@ -19,37 +20,43 @@ export function CustomerPicker({ register, session }: { register: Register; sess
 
   if (customer) {
     return (
-      <div className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-coat-soft text-coat">
+            <IconUser size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
             <div className="text-xs text-muted">Mijoz</div>
-            <div className="font-medium text-ink">{customer.full_name}</div>
-            {customer.phone && <div className="text-sm text-muted">{customer.phone}</div>}
+            <div className="truncate font-medium text-ink">{customer.full_name}</div>
+            {customer.phone && <div className="text-sm text-muted tabular-nums">{customer.phone}</div>}
           </div>
-          <Button variant="ghost" className="px-2 py-1" onClick={() => setCustomer(null)}>
+          <Button variant="ghost" size="sm" onClick={() => setCustomer(null)}>
             Olib tashlash
           </Button>
         </div>
         <DebtPanel key={customer.id} customer={customer} register={register} session={session} />
-      </div>
+      </Card>
     )
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
+    <Card className="flex flex-col gap-2 p-4">
       <label htmlFor={id} className="text-sm font-medium text-ink">
         Mijoz (ixtiyoriy): ism yoki telefon
       </label>
-      <input
-        id={id}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        autoComplete="off"
-        className="rounded-md border border-field px-3 py-2 text-sm"
-      />
+      <div className="relative">
+        <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+        <input
+          id={id}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoComplete="off"
+          className={`${FIELD} pl-9`}
+        />
+      </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
-        <ul className="max-h-56 overflow-auto" aria-label="Topilgan mijozlar">
+        <ul className="max-h-56 overflow-auto rounded-md border border-line-soft p-1" aria-label="Topilgan mijozlar">
           {results.map((c) => (
             <li key={c.id}>
               <button
@@ -58,10 +65,10 @@ export function CustomerPicker({ register, session }: { register: Register; sess
                   setCustomer(c)
                   setText('')
                 }}
-                className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-coat-soft"
+                className="w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-coat-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat"
               >
                 <span className="font-medium">{c.full_name}</span>
-                {c.phone && <span className="text-muted"> · {c.phone}</span>}
+                {c.phone && <span className="text-muted tabular-nums"> · {c.phone}</span>}
               </button>
             </li>
           ))}
@@ -70,6 +77,6 @@ export function CustomerPicker({ register, session }: { register: Register; sess
       {q.length >= 2 && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Mijoz topilmadi</p>
       )}
-    </div>
+    </Card>
   )
 }

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 
 import type { Order, PayMethod, Register } from '@/api/types'
+import { Select } from '@/components/Select'
 import { Alert, Button } from '@/components/ui'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { cashFirst } from '@/features/pos/orderLabels'
@@ -58,34 +59,25 @@ export function DepositForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-      <div className="flex justify-between text-sm tabular-nums">
-        <span className="text-muted">Buyurtma summasi</span>
-        <span>{formatMoney(order.amount_total)}</span>
-      </div>
-      {toTiyin(order.deposit_total) > 0n && (
-        <div className="flex justify-between text-sm tabular-nums">
-          <span className="text-muted">Olingan depozit</span>
-          <span>{formatMoney(order.deposit_total)}</span>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5 rounded-md bg-paper px-3 py-2.5">
+        <div className="flex items-baseline justify-between gap-3 text-sm tabular-nums">
+          <span className="text-muted">Buyurtma summasi</span>
+          <span className="text-lg font-semibold text-ink">{formatMoney(order.amount_total)}</span>
         </div>
-      )}
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-m`} className="text-sm font-medium text-ink">
-          To'lov usuli
-        </label>
-        <select
-          id={`${id}-m`}
-          value={methodId}
-          onChange={(e) => setMethodId(e.target.value)}
-          className="rounded-md border border-field bg-surface px-3 py-2 text-sm text-ink"
-        >
-          {money.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        {toTiyin(order.deposit_total) > 0n && (
+          <div className="flex items-baseline justify-between gap-3 text-sm tabular-nums">
+            <span className="text-muted">Olingan depozit</span>
+            <span className="font-medium text-ink">{formatMoney(order.deposit_total)}</span>
+          </div>
+        )}
       </div>
+      <Select
+        label="To'lov usuli"
+        value={methodId}
+        onChange={setMethodId}
+        options={money.map((m) => ({ value: m.id, label: m.name }))}
+      />
       <div className="flex items-end gap-2">
         <div className="flex-1">
           <MoneyField
@@ -96,11 +88,11 @@ export function DepositForm({
             aria-describedby={problem ? `${id}-p` : undefined}
           />
         </div>
-        <Button variant="secondary" onClick={() => setAmount(fromTiyin(min))}>
+        <Button variant="secondary" className="mb-px" onClick={() => setAmount(fromTiyin(min))}>
           Minimal
         </Button>
       </div>
-      <p id={`${id}-p`} className="text-sm text-muted" aria-live="polite">
+      <p id={`${id}-p`} className="min-h-5 text-sm text-muted" aria-live="polite">
         {problem}
       </p>
       {error && <Alert>{error}</Alert>}
@@ -109,7 +101,8 @@ export function DepositForm({
         disabled={problem !== null}
         loading={pending}
         aria-describedby={problem ? `${id}-p` : undefined}
-        className="py-3 text-base"
+        size="lg"
+        className="w-full"
       >
         {submitLabel}
       </Button>

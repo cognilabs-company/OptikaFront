@@ -1,4 +1,5 @@
 import type { Order, PayMethod, Payment } from '@/api/types'
+import type { BadgeTone } from '@/components/ui'
 
 /** What the cashier calls the order's state; a return is its own kind of document. */
 export function orderStateLabel(o: Order): string {
@@ -19,19 +20,20 @@ export function orderStateLabel(o: Order): string {
   }
 }
 
-/** Token classes for the state badge (colour is never the only signal: the label says it too). */
-export function orderStateTone(o: Order): string {
-  if (o.order_type === 'return') return 'bg-warn-soft text-warn'
+/** Badge tone of the state (colour is never the only signal: the label says it too). */
+export function orderStateTone(o: Order): BadgeTone {
+  if (o.order_type === 'return') return 'warn'
   switch (o.status) {
     case 'preorder_ready':
-      return 'bg-ok-soft text-ok'
+      return 'ok'
     case 'preorder_open':
+      return 'coat'
     case 'draft':
-      return 'bg-coat-soft text-coat-strong'
+      return 'neutral'
     case 'cancelled':
-      return 'bg-line-soft text-muted'
+      return 'muted'
     case 'paid':
-      return o.delivery_status === 'delivered' ? 'bg-line-soft text-ink' : 'bg-warn-soft text-warn'
+      return o.delivery_status === 'delivered' ? 'ok' : 'warn'
   }
 }
 

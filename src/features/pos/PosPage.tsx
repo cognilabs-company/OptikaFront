@@ -1,16 +1,29 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { useMe } from "@/api/auth";
 import { errorMessage } from "@/api/errors";
 import { useOpenSession, useRegisters } from "@/api/pos";
-import { Alert, Button, Spinner } from "@/components/ui";
+import { IconRegister } from "@/components/icons";
+import { Select } from "@/components/Select";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  PageSpinner,
+} from "@/components/ui";
 import { useCart } from "@/features/pos/cartStore";
 import { OpenSessionForm } from "@/features/pos/OpenSessionForm";
 import { usePosUi } from "@/features/pos/posUi";
 import { PosWorkspace } from "@/features/pos/PosWorkspace";
 import { SummaryTable } from "@/features/pos/SessionView";
+import { confirmAction } from "@/lib/confirm";
 import { useCurrentBranch } from "@/lib/currentBranch";
 import { hasPerm } from "@/lib/permissions";
+
+const PAGE = "flex flex-col gap-5 p-4 sm:p-6";
 
 /** Kassa: branch → register → its open session → the sale screen. */
 export function PosPage() {
@@ -18,7 +31,6 @@ export function PosPage() {
   const me = useMe().data;
   const registers = useRegisters(branch?.id);
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const selectId = useId();
 
   const list = registers.data ?? [];
   const register = list.find((r) => r.id === chosenId) ?? list[0]; // derived: a branch switch never keeps a stale one
@@ -26,76 +38,117 @@ export function PosPage() {
   const closed = usePosUi((s) => s.closed);
   const dismissClosed = usePosUi((s) => s.dismissClosed);
 
-  const switchRegister = (id: string) => {
+  const switchRegister = async (id: string) => {
     const unsaved = useCart.getState().lines.length > 0;
     if (
       unsaved &&
-      !window.confirm(
-        "Savatda to'lanmagan mahsulotlar bor. Boshqa kassaga o'tsangiz, ular o'chadi.",
-      )
+      !(await confirmAction({
+        title: "Boshqa kassaga o'tasizmi?",
+        message:
+          "Savatda to'lanmagan mahsulotlar bor. Boshqa kassaga o'tsangiz, ular o'chadi.",
+        confirmLabel: "O'tish",
+        tone: "danger",
+      }))
     )
       return;
     setChosenId(id);
   };
 
-  if (!branch) return <Notice>Filial tanlanmagan</Notice>;
-  if (registers.isPending) return <Loading />;
+  if (!branch)
+    return (
+      <div className={PAGE}>
+        <PageHeader title="Kassa" />
+        <EmptyState
+          icon={<IconRegister size={22} />}
+          title="Filial tanlanmagan"
+          hint="Yuqoridagi menyudan filialni tanlang"
+        />
+      </div>
+    );
+  if (registers.isPending)
+    return (
+      <div className={PAGE}>
+        <PageHeader title="Kassa" subtitle={`Filial: ${branch.name}`} />
+        <PageSpinner />
+      </div>
+    );
   if (registers.isError)
-    return <Notice error>{errorMessage(registers.error)}</Notice>;
+    return (
+      <div className={PAGE}>
+        <PageHeader title="Kassa" subtitle={`Filial: ${branch.name}`} />
+        <Alert>{errorMessage(registers.error)}</Alert>
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => void registers.refetch()}
+            loading={registers.isFetching}
+          >
+            Qayta urinish
+          </Button>
+        </div>
+      </div>
+    );
   if (!register)
     return (
-      <Notice>
-        Bu filialda faol kassa yo'q. Administrator kassa qo'shishi kerak
-      </Notice>
+      <div className={PAGE}>
+        <PageHeader title="Kassa" subtitle={`Filial: ${branch.name}`} />
+        <EmptyState
+          icon={<IconRegister size={22} />}
+          title="Bu filialda faol kassa yo'q"
+          hint="Administrator kassa qo'shishi kerak"
+        />
+      </div>
+    );
+
+  const registerStrip =
+    list.length === 1 ? (
+      <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-sm">
+        <IconRegister size={16} className="text-coat" />
+        <span className="font-medium text-ink">{register.name}</span>
+        {session.data && <Badge tone="coat">{session.data.number}</Badge>}
+      </div>
+    ) : (
+      <div className="flex items-end gap-2">
+        <Select
+          label="Kassa"
+          icon={<IconRegister size={16} />}
+          value={register.id}
+          onChange={(v) => void switchRegister(v)}
+          options={list.map((r) => ({ value: r.id, label: r.name }))}
+          className="w-56"
+        />
+        {session.data && (
+          <span className="pb-2">
+            <Badge tone="coat">{session.data.number}</Badge>
+          </span>
+        )}
+      </div>
     );
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2">
-        {list.length === 1 ? (
-          <span className="text-sm text-muted">
-            Kassa:{" "}
-            <strong className="font-medium text-ink">
-              {register.name}
-            </strong>
-          </span>
-        ) : (
-          <>
-            <label htmlFor={selectId} className="text-sm text-muted">
-              Kassa
-            </label>
-            <select
-              id={selectId}
-              value={register.id}
-              onChange={(e) => switchRegister(e.target.value)}
-              className="rounded-md border border-field px-2 py-1 text-sm"
-            >
-              {list.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-      </div>
+    <div className={PAGE}>
+      <PageHeader
+        title="Kassa"
+        subtitle={`Filial: ${branch.name}`}
+        actions={registerStrip}
+      />
       {closed?.registerId === register.id ? (
-        <section
-          className="mx-auto flex w-full max-w-md flex-col gap-4 p-6"
+        <Card
+          className="mx-auto flex w-full max-w-md flex-col gap-4 p-4"
           aria-labelledby="z-title"
         >
-          <h1 id="z-title" className="text-xl font-semibold text-ink">
+          <h2 id="z-title" className="text-lg font-semibold text-ink">
             Smena yopildi: {closed.z.session.number} (Z-hisobot)
-          </h1>
+          </h2>
           <SummaryTable s={closed.z} />
           <Button onClick={dismissClosed} autoFocus>
             Tushunarli
           </Button>
-        </section>
+        </Card>
       ) : session.isPending ? (
-        <Loading />
+        <PageSpinner />
       ) : session.isError ? (
-        <Notice error>{errorMessage(session.error)}</Notice>
+        <Alert>{errorMessage(session.error)}</Alert>
       ) : session.data ? (
         <PosWorkspace
           key={session.data.id}
@@ -105,40 +158,11 @@ export function PosPage() {
       ) : hasPerm(me, "pos.session.manage") ? (
         <OpenSessionForm register={register} />
       ) : (
-        <Notice>
-          {register.name}: smena ochilmagan. Smenani ochish huquqi bor xodim
-          ochishi kerak
-        </Notice>
-      )}
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <div
-      className="flex justify-center p-10 text-muted"
-      role="status"
-      aria-label="Yuklanmoqda"
-    >
-      <Spinner />
-    </div>
-  );
-}
-
-function Notice({
-  children,
-  error = false,
-}: {
-  children: React.ReactNode;
-  error?: boolean;
-}) {
-  return (
-    <div className="p-6">
-      {error ? (
-        <Alert>{children}</Alert>
-      ) : (
-        <p className="text-muted">{children}</p>
+        <EmptyState
+          icon={<IconRegister size={22} />}
+          title={`${register.name}: smena ochilmagan`}
+          hint="Smenani ochish huquqi bor xodim ochishi kerak"
+        />
       )}
     </div>
   );

@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
 import { UncertainResult, errorMessage } from '@/api/errors'
 import { useCustomerDebt, usePayDebt } from '@/api/pos'
 import type { Customer, Register, Session } from '@/api/types'
+import { Select } from '@/components/Select'
 import { Alert, Button } from '@/components/ui'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { cashFirst } from '@/features/pos/orderLabels'
@@ -27,7 +28,7 @@ export function DebtPanel({
   const owed = toTiyin(debt.data.debt)
   if (owed <= 0n && !paid) return null
   return (
-    <div className="flex flex-col gap-2 border-t border-line-soft pt-2 text-sm">
+    <div className="flex flex-col gap-3 rounded-md border border-warn-line bg-warn-soft p-3 text-sm">
       {owed > 0n && (
         <div className="flex items-center justify-between gap-2 tabular-nums">
           <span>
@@ -39,7 +40,7 @@ export function DebtPanel({
           {!open && (
             <Button
               variant="secondary"
-              className="px-2 py-1"
+              size="sm"
               onClick={() => {
                 setOpen(true)
                 setPaid(null)
@@ -87,7 +88,6 @@ function DebtPayForm({
   onDone: (amount: string) => void
   onCancel: () => void
 }) {
-  const id = useId()
   const pay = usePayDebt(session.id, customerId)
   const methods = cashFirst(register.methods.filter((m) => m.is_active && m.type !== 'credit'))
   const [methodId, setMethodId] = useState(methods[0]?.id ?? '')
@@ -108,22 +108,13 @@ function DebtPayForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-2" aria-label="Qarz to'lovi">
-      <label htmlFor={`${id}-m`} className="font-medium text-ink">
-        To'lov usuli
-      </label>
-      <select
-        id={`${id}-m`}
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3" aria-label="Qarz to'lovi">
+      <Select
+        label="To'lov usuli"
         value={methodId}
-        onChange={(e) => setMethodId(e.target.value)}
-        className="rounded-md border border-field bg-surface px-3 py-2 text-ink"
-      >
-        {methods.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
+        onChange={setMethodId}
+        options={methods.map((m) => ({ value: m.id, label: m.name }))}
+      />
       <div className="flex items-end gap-2">
         <div className="flex-1">
           <MoneyField
@@ -134,7 +125,7 @@ function DebtPayForm({
             error={problem ?? undefined}
           />
         </div>
-        <Button variant="secondary" onClick={() => setAmount(fromTiyin(owed))}>
+        <Button variant="secondary" className="mb-px" onClick={() => setAmount(fromTiyin(owed))}>
           Hammasi
         </Button>
       </div>

@@ -1,8 +1,11 @@
 import { useId, useState } from 'react'
 
 import type { Order, PayMethod } from '@/api/types'
-import { Alert, Button } from '@/components/ui'
+import { Select } from '@/components/Select'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Alert, Button, FIELD, LABEL } from '@/components/ui'
 import { cashFirst } from '@/features/pos/orderLabels'
+import { confirmAction } from '@/lib/confirm'
 import { formatMoney, formatQty } from '@/lib/format'
 import { QTY, fromMilli, normalizeQty, toMilli, toTiyin } from '@/lib/money'
 
@@ -50,10 +53,16 @@ export function RefundForm({
 
   const fillAll = () => setQty(Object.fromEntries(rows.map((r) => [r.l.id, normalizeQty(fromMilli(r.max))])))
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (problem) return
-    if (!window.confirm(`${order.number} bo'yicha ~${formatMoney(total)} qaytarilsinmi?`)) return
+    const ok = await confirmAction({
+      title: 'Qaytarish tasdiqlansinmi?',
+      message: `${order.number} bo'yicha ~${formatMoney(total)} qaytarilsinmi?`,
+      confirmLabel: 'Qaytarish',
+      tone: 'danger',
+    })
+    if (!ok) return
     onSubmit({
       method_id: methodId,
       reason: reason.trim(),
@@ -62,59 +71,50 @@ export function RefundForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3" aria-label="Qaytarish">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-muted">
-            <th className="py-1 font-normal">Tovar</th>
-            <th className="py-1 text-right font-normal">Qaytarish mumkin</th>
-            <th className="py-1 text-right font-normal">Qaytariladi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.l.id} className="border-t border-line-soft">
-              <td className="py-1.5">{r.l.variant_name}</td>
-              <td className="py-1.5 text-right tabular-nums">{formatQty(fromMilli(r.max))}</td>
-              <td className="py-1.5 text-right">
-                <input
-                  aria-label={`${r.l.variant_name ?? ''}: qaytariladigan soni`}
-                  aria-invalid={!r.ok || undefined}
-                  name={`refund-${r.l.id}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={qty[r.l.id] ?? ''}
-                  onChange={(e) => setQty((q) => ({ ...q, [r.l.id]: e.target.value }))}
-                  className="w-20 rounded-md border border-field px-2 py-1 text-right aria-invalid:border-danger"
-                />
-              </td>
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3" aria-label="Qaytarish">
+      <div className={`${WRAP} relative`}>
+        <table className={`${TABLE} min-w-[22rem]!`}>
+          <thead>
+            <tr>
+              <th className={TH}>Tovar</th>
+              <th className={`${TH} text-right`}>Qaytarish mumkin</th>
+              <th className={`${TH} text-right`}>Qaytariladi</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.l.id}>
+                <td className={`${TD} font-medium text-ink`}>{r.l.variant_name}</td>
+                <td className={`${TD} ${NUM}`}>{formatQty(fromMilli(r.max))}</td>
+                <td className={`${TD} ${NUM}`}>
+                  <input
+                    aria-label={`${r.l.variant_name ?? ''}: qaytariladigan soni`}
+                    aria-invalid={!r.ok || undefined}
+                    name={`refund-${r.l.id}`}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={qty[r.l.id] ?? ''}
+                    onChange={(e) => setQty((q) => ({ ...q, [r.l.id]: e.target.value }))}
+                    className="h-9 w-20 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger"
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <Button variant="secondary" onClick={fillAll} className="self-start">
         Hammasini qaytarish
       </Button>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-m`} className="text-sm font-medium text-ink">
-          Pul qaysi usulda qaytariladi
-        </label>
-        <select
-          id={`${id}-m`}
-          value={methodId}
-          onChange={(e) => setMethodId(e.target.value)}
-          className="rounded-md border border-field bg-surface px-3 py-2 text-sm text-ink"
-        >
-          {payout.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-muted">Nasiyaga sotilgan bo'lsa, avval mijozning qarzi kamayadi.</p>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-r`} className="text-sm font-medium text-ink">
+      <Select
+        label="Pul qaysi usulda qaytariladi"
+        value={methodId}
+        onChange={setMethodId}
+        options={payout.map((m) => ({ value: m.id, label: m.name }))}
+        hint="Nasiyaga sotilgan bo'lsa, avval mijozning qarzi kamayadi."
+      />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-r`} className={LABEL}>
           Sabab
         </label>
         <input
@@ -124,20 +124,23 @@ export function RefundForm({
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           maxLength={500}
-          className="rounded-md border border-field px-3 py-2 text-sm"
+          className={FIELD}
         />
       </div>
-      <div className="flex justify-between text-sm font-semibold tabular-nums">
-        <span>Taxminan qaytariladi</span>
-        <output aria-live="polite">{formatMoney(total)}</output>
+      <div className="flex items-baseline justify-between gap-3 rounded-md bg-surface px-3 py-2 font-semibold tabular-nums">
+        <span className="text-sm">Taxminan qaytariladi</span>
+        <output aria-live="polite" className="text-xl text-ink">
+          {formatMoney(total)}
+        </output>
       </div>
-      <p id={`${id}-p`} className="text-sm text-muted" aria-live="polite">
+      <p id={`${id}-p`} className="min-h-5 text-sm text-muted" aria-live="polite">
         {problem}
       </p>
       {error && <Alert>{error}</Alert>}
       <div className="flex gap-2">
         <Button
           type="submit"
+          variant="destructive"
           disabled={problem !== null}
           loading={pending}
           aria-describedby={problem ? `${id}-p` : undefined}
