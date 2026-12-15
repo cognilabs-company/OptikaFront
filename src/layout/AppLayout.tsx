@@ -10,6 +10,7 @@ import { Alert, PageSpinner } from '@/components/ui'
 import { BranchSelect } from '@/layout/BranchSelect'
 import { NAV_FOOTER, NAV_GROUPS, type NavItem, navVisible } from '@/layout/nav'
 import { UserMenu } from '@/layout/UserMenu'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useUi } from '@/stores/ui'
 
@@ -79,7 +80,7 @@ export function AppLayout() {
   )
 
   return (
-    <div className="flex min-h-dvh bg-paper">
+    <div className="flex min-h-dvh">
       <DocumentScrollbar />
       <a
         href="#main"
@@ -89,7 +90,7 @@ export function AppLayout() {
       </a>
       <aside
         id="sidebar"
-        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface transition-[transform,width] md:visible md:sticky md:top-0 md:h-dvh md:translate-x-0 ${rail} ${sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface/85 backdrop-blur-xl transition-[transform,width] md:visible md:sticky md:top-0 md:h-dvh md:translate-x-0 ${rail} ${sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full'}`}
       >
         <div className={`flex h-14 items-center gap-2.5 border-b border-line-soft px-4 ${collapsed ? 'md:justify-center md:px-0' : 'md:max-lg:justify-center md:max-lg:px-0'}`}>
           <span className="flex size-8 items-center justify-center rounded-md bg-coat text-on-coat">
@@ -107,6 +108,15 @@ export function AppLayout() {
           >
             <IconClose size={18} />
           </button>
+        </div>
+        {/* the working branch lives here, not in the top bar (the top bar stays minimal) */}
+        <div className="border-b border-line-soft px-3 py-3">
+          <div className={showText}>
+            <BranchSelect />
+          </div>
+          <div className={`hidden ${collapsed ? 'md:block' : 'md:max-lg:block'}`}>
+            <BranchSelect compact />
+          </div>
         </div>
         <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="flex flex-col">
         <nav aria-label="Asosiy menyu" className="flex min-h-full flex-col px-3 py-3">
@@ -145,11 +155,11 @@ export function AppLayout() {
         </button>
       </aside>
       {sidebarOpen && (
-        <div className="fixed inset-0 z-20 bg-ink/30 md:hidden" onClick={closeSidebar} aria-hidden="true" />
+        <div className="fixed inset-0 z-20 bg-scrim md:hidden" onClick={closeSidebar} aria-hidden="true" />
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-surface/95 px-3 backdrop-blur sm:px-4">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-surface/70 px-3 backdrop-blur-xl sm:px-5">
           <button
             type="button"
             className="flex size-9 items-center justify-center rounded-md text-ink hover:bg-line-soft md:hidden"
@@ -160,8 +170,8 @@ export function AppLayout() {
           >
             <IconMenu size={20} />
           </button>
-          <BranchSelect />
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <UserMenu onLogout={onLogout} loggingOut={logout.isPending} />
           </div>
         </header>

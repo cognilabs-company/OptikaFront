@@ -30,6 +30,7 @@ export function Select({
   icon,
   className = '',
   size = 'md',
+  valueLabel,
 }: {
   label: string
   value: string
@@ -44,6 +45,8 @@ export function Select({
   icon?: ReactNode
   className?: string
   size?: 'sm' | 'md'
+  /** shorter text for the closed trigger (e.g. a branch code in a narrow rail); the list keeps full labels */
+  valueLabel?: string
 }) {
   const autoId = useId()
   const triggerId = id ?? `${autoId}-trigger`
@@ -186,7 +189,7 @@ export function Select({
       >
         {icon && <span className="text-muted">{icon}</span>}
         <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-muted'}`}>
-          {selected ? selected.label : placeholder}
+          {selected ? (valueLabel ?? selected.label) : placeholder}
         </span>
         <IconChevronDown size={16} className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>

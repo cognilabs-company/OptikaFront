@@ -41,7 +41,7 @@ export function ExamsPage() {
           hasPerm(me, 'exam.manage') && (
             <Link
               to="/exams/new"
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-coat px-4 text-sm font-medium text-on-coat hover:bg-coat-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-coat px-4 text-sm font-medium text-on-coat hover:bg-coat-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
             >
               <IconPlus size={16} />
               Yangi ko'rik

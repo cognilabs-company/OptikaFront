@@ -53,7 +53,7 @@ export function Modal({
       }}
       onClose={() => open && onClose()} // a native close (repeated Escape) must still reach the parent
       onClick={(e) => e.target === e.currentTarget && onClose()} // backdrop
-      className={`m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-lg border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40 sm:m-auto sm:max-w-[calc(100vw-2rem)] sm:rounded-lg ${width}`}
+      className={`m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-lg border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-scrim sm:m-auto sm:max-w-[calc(100vw-2rem)] sm:rounded-lg ${width}`}
     >
       {open && (
         <div className="flex max-h-[92dvh] flex-col">

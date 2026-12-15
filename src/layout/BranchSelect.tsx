@@ -5,7 +5,8 @@ import { confirmDiscard } from '@/lib/unsaved'
 import { useSetParams } from '@/lib/urlParams'
 import { useUi } from '@/stores/ui'
 
-export function BranchSelect() {
+/** The working branch. `compact`: the narrow menu rail shows only the branch code. */
+export function BranchSelect({ compact = false }: { compact?: boolean }) {
   const { branch, branches, isLoading } = useCurrentBranch()
   const setBranchId = useUi((s) => s.setBranchId)
   const setParams = useSetParams()
@@ -17,8 +18,9 @@ export function BranchSelect() {
     <Select
       label="Filial"
       hideLabel
-      icon={<IconBuilding size={16} />}
-      className="w-48 sm:w-56"
+      icon={compact ? undefined : <IconBuilding size={16} />}
+      className="w-full"
+      valueLabel={compact ? branch?.code : undefined}
       value={branch?.id ?? ''}
       disabled={branches.length === 1}
       options={branches.map((b) => ({ value: b.id, label: `${b.code} · ${b.name}` }))}

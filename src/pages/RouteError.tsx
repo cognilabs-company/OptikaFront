@@ -9,7 +9,7 @@ export function RouteError() {
   if (import.meta.env.DEV) console.error(error)
   const notFound = isRouteErrorResponse(error) && error.status === 404
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper p-4">
+    <main className="flex min-h-dvh items-center justify-center p-4">
       <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border border-line bg-surface p-8 text-center">
         <span
           className={`mb-1 flex size-12 items-center justify-center rounded-full ${notFound ? 'bg-coat-soft text-coat' : 'bg-danger-soft text-danger'}`}
