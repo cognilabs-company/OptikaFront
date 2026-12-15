@@ -1,0 +1,203 @@
+import { useMemo, useState } from 'react'
+
+import { type CustomerFull, type CustomerPatch, useDistricts, useRegions } from '@/api/customers'
+import { DateField } from '@/components/DateField'
+import { Select } from '@/components/Select'
+import { Alert, Button, TextAreaField, TextField } from '@/components/ui'
+import { todayIso } from '@/lib/dates'
+import { normalizeAmount, isDecimal } from '@/lib/money'
+
+import { type FormFail, orNull } from './formErrors'
+import { GENDER_LABEL, LANG_LABEL } from './labels'
+
+type Lang = CustomerFull['lang']
+type Gender = 'm' | 'f' | ''
+
+export interface CustomerFormValues {
+  full_name: string
+  phone: string | null
+  phone2: string | null
+  birth_date: string | null
+  gender: 'm' | 'f' | null
+  district_id: string | null
+  city: string | null
+  address: string | null
+  inn: string | null
+  lang: Lang
+  note: string | null
+  credit_limit: string
+}
+
+/**
+ * One form for a new customer (Modal) and for the "Ma'lumot" tab. The credit limit is part of it only when
+ * `withCredit` (new customer with customer.credit); on the card the limit has its own tab.
+ */
+export function CustomerForm({
+  customer,
+  withCredit = false,
+  submitLabel,
+  loading,
+  fail,
+  onSubmit,
+  onCancel,
+  onDirty,
+}: {
+  customer?: CustomerFull
+  withCredit?: boolean
+  submitLabel: string
+  loading: boolean
+  fail: FormFail | null
+  onSubmit: (v: CustomerFormValues) => void
+  onCancel?: () => void
+  onDirty?: (dirty: boolean) => void
+}) {
+  const regions = useRegions()
+  const districts = useDistricts()
+  const initialRegion = useMemo(
+    () => districts.data?.find((d) => d.id === customer?.district_id)?.region_id ?? '',
+    [districts.data, customer?.district_id],
+  )
+  const gender0: Gender = customer?.gender ?? ''
+  const [draft, setDraft] = useState({
+    full_name: customer?.full_name ?? '',
+    phone: customer?.phone ?? '',
+    phone2: customer?.phone2 ?? '',
+    birth_date: customer?.birth_date ?? '',
+    gender: gender0,
+    region: null as string | null, // null = follow the saved district's region
+    district: customer?.district_id ?? '',
+    city: customer?.city ?? '',
+    address: customer?.address ?? '',
+    inn: customer?.inn ?? '',
+    lang: customer?.lang ?? 'uz',
+    note: customer?.note ?? '',
+    credit_limit: '0',
+  })
+  const [localError, setLocalError] = useState<string | null>(null)
+  const region = draft.region ?? initialRegion
+  const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => {
+    setDraft((d) => ({ ...d, [k]: v }))
+    onDirty?.(true)
+  }
+  const districtOptions = (districts.data ?? []).filter((d) => d.is_active && (!region || d.region_id === region))
+  const err = (k: string) => fail?.fields[k]
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!draft.full_name.trim()) return setLocalError("F.I.Sh.ni kiriting")
+    if (withCredit && !isDecimal(normalizeAmount(draft.credit_limit))) return setLocalError("Nasiya limiti noto'g'ri")
+    setLocalError(null)
+    onSubmit({
+      full_name: draft.full_name.trim(),
+      phone: orNull(draft.phone),
+      phone2: orNull(draft.phone2),
+      birth_date: draft.birth_date || null,
+      gender: draft.gender || null,
+      district_id: draft.district || null,
+      city: orNull(draft.city),
+      address: orNull(draft.address),
+      inn: orNull(draft.inn),
+      lang: draft.lang,
+      note: orNull(draft.note),
+      credit_limit: withCredit ? normalizeAmount(draft.credit_limit) : '0',
+    })
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <TextField
+            label="F.I.Sh."
+            value={draft.full_name}
+            onChange={(e) => set('full_name', e.target.value)}
+            error={err('full_name')}
+            autoComplete="off"
+            required
+          />
+        </div>
+        <TextField
+          label="Telefon"
+          type="tel"
+          inputMode="tel"
+          placeholder="+998 90 123 45 67"
+          value={draft.phone}
+          onChange={(e) => set('phone', e.target.value)}
+          error={err('phone')}
+          hint="Raqam +998… ko'rinishiga keltiriladi; u yagona bo'lishi kerak"
+        />
+        <TextField
+          label="Qo'shimcha telefon"
+          type="tel"
+          inputMode="tel"
+          value={draft.phone2}
+          onChange={(e) => set('phone2', e.target.value)}
+          error={err('phone2')}
+        />
+        <DateField
+          label="Tug'ilgan kun"
+          value={draft.birth_date}
+          onChange={(v) => set('birth_date', v)}
+          max={todayIso()}
+          error={err('birth_date')}
+        />
+        <Select
+          label="Jins"
+          value={draft.gender}
+          onChange={(v) => set('gender', v as Gender)}
+          options={[{ value: '', label: "Ko'rsatilmagan" }, ...Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label }))]}
+        />
+        <Select
+          label="Viloyat"
+          value={region}
+          onChange={(v) => setDraft((d) => ({ ...d, region: v, district: '' }))}
+          options={[{ value: '', label: "Ko'rsatilmagan" }, ...(regions.data ?? []).map((r) => ({ value: r.id, label: r.name }))]}
+        />
+        <Select
+          label="Tuman"
+          value={draft.district}
+          onChange={(v) => set('district', v)}
+          options={[{ value: '', label: "Ko'rsatilmagan" }, ...districtOptions.map((d) => ({ value: d.id, label: d.name }))]}
+          error={err('district_id')}
+        />
+        <TextField label="Shahar" value={draft.city} onChange={(e) => set('city', e.target.value)} />
+        <TextField label="STIR (INN)" value={draft.inn} onChange={(e) => set('inn', e.target.value)} error={err('inn')} />
+        <div className="sm:col-span-2">
+          <TextField label="Manzil" value={draft.address} onChange={(e) => set('address', e.target.value)} />
+        </div>
+        <Select
+          label="Til"
+          value={draft.lang}
+          onChange={(v) => set('lang', v as Lang)}
+          options={Object.entries(LANG_LABEL).map(([value, label]) => ({ value, label }))}
+          hint="Telegram va SMS xabarlari shu tilda ketadi"
+        />
+        {withCredit && (
+          <TextField
+            label="Nasiya limiti (so'm)"
+            inputMode="decimal"
+            value={draft.credit_limit}
+            onChange={(e) => set('credit_limit', e.target.value)}
+            error={err('credit_limit')}
+          />
+        )}
+        <div className="sm:col-span-2">
+          <TextAreaField label="Izoh" value={draft.note} onChange={(e) => set('note', e.target.value)} />
+        </div>
+      </div>
+      {(localError || fail) && <Alert>{localError ?? fail?.message}</Alert>}
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancel && (
+          <Button variant="secondary" onClick={onCancel}>
+            Bekor qilish
+          </Button>
+        )}
+        <Button type="submit" loading={loading}>
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export type { CustomerPatch }
