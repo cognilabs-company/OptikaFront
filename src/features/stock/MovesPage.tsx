@@ -5,13 +5,17 @@ import { errorMessage } from '@/api/errors'
 import { useMoves } from '@/api/stock'
 import type { MoveType } from '@/api/types'
 import { Pager } from '@/components/Pager'
-import { Alert, Button, PageSpinner, TextField } from '@/components/ui'
+import { DateField } from '@/components/DateField'
+import { IconMoves } from '@/components/icons'
+import { Select } from '@/components/Select'
+import { Badge, Button, Card, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 
 import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSetParams } from '@/lib/urlParams'
 
-import { MOVE_TYPE_LABEL } from './labels'
+import { MOVE_TYPE_LABEL, MOVE_TYPE_TONE } from './labels'
+import { ProductCell } from './styles'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 
@@ -56,44 +60,50 @@ export function MovesPage() {
   const page = moves.data
 
   return (
-    <section aria-label="Harakatlar" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="move-type" className="text-sm font-medium text-ink">
-            Turi
-          </label>
-          <select
-            id="move-type"
-            className="rounded-md border border-field px-3 py-2 text-sm bg-surface text-ink"
-            value={moveType}
-            onChange={(e) => setParam('type', e.target.value)}
-          >
-            <option value="">Hammasi</option>
-            {Object.entries(MOVE_TYPE_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
-        <TextField label="Sanadan" type="date" value={dateFrom} onChange={(e) => setParam('from', e.target.value)} />
-        <TextField label="Sanagacha" type="date" value={dateTo} onChange={(e) => setParam('to', e.target.value)} />
+    <section aria-label="Harakatlar" className="flex flex-col gap-4">
+      <Card as="div" className="flex flex-wrap items-end gap-3 p-4">
+        <Select
+          id="move-type"
+          label="Turi"
+          className="w-full sm:w-60"
+          value={moveType}
+          onChange={(v) => setParam('type', v)}
+          options={[
+            { value: '', label: 'Hammasi' },
+            ...Object.entries(MOVE_TYPE_LABEL).map(([k, v]) => ({ value: k, label: v })),
+          ]}
+        />
+        <DateField
+          label="Sanadan"
+          className="w-full sm:w-44"
+          value={dateFrom}
+          onChange={(v) => setParam('from', v)}
+        />
+        <DateField
+          label="Sanagacha"
+          className="w-full sm:w-44"
+          value={dateTo}
+          onChange={(v) => setParam('to', v)}
+        />
         {variantId && (
-          <p className="flex items-center gap-2 text-sm">
+          <p className="flex flex-wrap items-center gap-2 text-sm">
             Mahsulot: <strong>{variantName || 'tanlangan'}</strong>
-            <Button
-              variant="ghost"
-              onClick={() => setParams({ variant: '', name: '' })}
-            >
+            <Button variant="secondary" onClick={() => setParams({ variant: '', name: '' })}>
               Filtrni olib tashlash
             </Button>
           </p>
         )}
-      </div>
+      </Card>
 
-      {moves.isError && <Alert>{errorMessage(moves.error)}</Alert>}
-      {moves.isPending && <PageSpinner />}
-      {page && page.items.length === 0 && <p className="text-sm text-muted">Harakat topilmadi</p>}
+      {moves.isError && <ErrorState message={errorMessage(moves.error)} onRetry={() => void moves.refetch()} />}
+      {moves.isPending && <SkeletonRows />}
+      {page && page.items.length === 0 && (
+        <EmptyState
+          icon={<IconMoves size={22} />}
+          title="Harakat topilmadi"
+          hint="Filtrlarni o'zgartirib ko'ring."
+        />
+      )}
       {page && page.items.length > 0 && (
         <div
             className={`${WRAP} ${moves.isPlaceholderData ? 'opacity-60' : ''}`}
@@ -115,14 +125,18 @@ export function MovesPage() {
               {page.items.map((m) => (
                 <tr key={m.id}>
                   <td className={`${TD} whitespace-nowrap`}>{formatDateTime(m.done_at)}</td>
-                  <td className={TD}>{MOVE_TYPE_LABEL[m.move_type]}</td>
-                  <td className={TD}>{m.variant_name}</td>
+                  <td className={TD}>
+                    <Badge tone={MOVE_TYPE_TONE[m.move_type]}>{MOVE_TYPE_LABEL[m.move_type]}</Badge>
+                  </td>
+                  <td className={TD}>
+                    <ProductCell name={m.variant_name} />
+                  </td>
                   <td className={TD}>
                     {m.from_location} → {m.to_location}
                   </td>
-                  <td className={`${TD} ${NUM}`}>{formatQty(m.qty)}</td>
+                  <td className={`${TD} ${NUM} font-medium`}>{formatQty(m.qty)}</td>
                   {showValue && <td className={`${TD} ${NUM}`}>{m.value != null ? formatMoney(m.value) : '—'}</td>}
-                  <td className={TD}>{m.note ?? ''}</td>
+                  <td className={`${TD} text-muted`}>{m.note ?? ''}</td>
                 </tr>
               ))}
             </tbody>

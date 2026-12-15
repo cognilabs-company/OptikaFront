@@ -4,16 +4,18 @@ import { Link, useNavigate } from 'react-router-dom'
 import { errorMessage } from '@/api/errors'
 import { useCategories, useCounts, useStartCount, useStockLocations } from '@/api/stock'
 import type { Branch } from '@/api/types'
+import { IconClipboard, IconPlus } from '@/components/icons'
 import { Pager } from '@/components/Pager'
-import { Alert, Button, PageSpinner } from '@/components/ui'
+import { Select } from '@/components/Select'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageSpinner, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
+import { formatDateTime } from '@/lib/format'
 import { usePaging } from '@/lib/urlParams'
 
-import { COUNT_STATUS_LABEL } from './labels'
+import { COUNT_STATUS_LABEL, COUNT_STATUS_TONE } from './labels'
 import { LocationSelect } from './LocationSelect'
 import { defaultLocationId } from './locations'
-import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { formatDateTime } from '@/lib/format'
 
 export function CountsPage() {
   const { branch } = useCurrentBranch()
@@ -23,15 +25,21 @@ export function CountsPage() {
   const page = counts.data
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <StartCount key={branch.id} branch={branch} />
       <section aria-labelledby="counts-title" className="flex flex-col gap-3">
-        <h2 id="counts-title" className="font-semibold text-ink">
+        <h2 id="counts-title" className="text-base font-semibold text-ink">
           Inventarizatsiyalar
         </h2>
-        {counts.isError && <Alert>{errorMessage(counts.error)}</Alert>}
-        {counts.isPending && <PageSpinner />}
-        {page && page.items.length === 0 && <p className="text-sm text-muted">Hali inventarizatsiya yo'q</p>}
+        {counts.isError && <ErrorState message={errorMessage(counts.error)} onRetry={() => void counts.refetch()} />}
+        {counts.isPending && <SkeletonRows />}
+        {page && page.items.length === 0 && (
+          <EmptyState
+            icon={<IconClipboard size={22} />}
+            title="Hali inventarizatsiya yo'q"
+            hint="Yuqoridagi shakldan yangisini boshlang."
+          />
+        )}
         {page && page.items.length > 0 && (
           <div
             className={`${WRAP} ${counts.isPlaceholderData ? 'opacity-60' : ''}`}
@@ -51,13 +59,15 @@ export function CountsPage() {
                 {page.items.map((c) => (
                   <tr key={c.id}>
                     <td className={TD}>
-                      <Link className="text-coat underline" to={`/stock/counts/${c.id}`}>
+                      <Link className="font-medium text-coat hover:underline" to={`/stock/counts/${c.id}`}>
                         {c.number}
                       </Link>
                     </td>
                     <td className={TD}>{c.location}</td>
-                    <td className={TD}>{COUNT_STATUS_LABEL[c.status]}</td>
-                    <td className={TD}>{formatDateTime(c.created_at)}</td>
+                    <td className={TD}>
+                      <Badge tone={COUNT_STATUS_TONE[c.status]}>{COUNT_STATUS_LABEL[c.status]}</Badge>
+                    </td>
+                    <td className={`${TD} whitespace-nowrap`}>{formatDateTime(c.created_at)}</td>
                     <td className={`${TD} ${NUM}`}>
                       {c.lines.filter((l) => l.counted_qty != null).length} / {c.lines.length}
                     </td>
@@ -84,51 +94,45 @@ function StartCount({ branch }: { branch: Branch }) {
   const locationId = locs.some((l) => l.id === locChoice) ? locChoice : defaultLocationId(branch, locs)
 
   if (locations.isPending) return <PageSpinner />
-  if (locations.isError) return <Alert>{errorMessage(locations.error)}</Alert>
+  if (locations.isError) return <ErrorState message={errorMessage(locations.error)} onRetry={() => void locations.refetch()} />
 
   return (
-    <section aria-labelledby="start-count-title" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-      <h2 id="start-count-title" className="font-semibold text-ink">
-        Yangi inventarizatsiya
-      </h2>
-      <p className="text-sm text-muted">
-        Hozirgi qoldiqlar "kutilgan" bo'lib yoziladi. Sanab bo'lgach qo'llasangiz, farqlar qoldiqqa tuzatish sifatida
-        o'tadi.
-      </p>
-      <div className="flex flex-wrap items-end gap-4">
-        <LocationSelect id="count-location" locations={locs} value={locationId} onChange={setLocChoice} />
-        <div className="flex flex-col gap-1">
-          <label htmlFor="count-category" className="text-sm font-medium text-ink">
-            Kategoriya (ixtiyoriy)
-          </label>
-          <select
+    <Card aria-labelledby="start-count-title">
+      <CardHeader id="start-count-title" title="Yangi inventarizatsiya" icon={<IconClipboard size={16} />} />
+      <div className="flex flex-col gap-3 p-4">
+        <p className="text-sm text-muted">
+          Hozirgi qoldiqlar "kutilgan" bo'lib yoziladi. Sanab bo'lgach qo'llasangiz, farqlar qoldiqqa tuzatish sifatida
+          o'tadi.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <LocationSelect id="count-location" locations={locs} value={locationId} onChange={setLocChoice} />
+          <Select
             id="count-category"
-            className="rounded-md border border-field px-3 py-2 text-sm bg-surface text-ink"
+            label="Kategoriya (ixtiyoriy)"
+            className="w-full sm:w-64"
             value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
+            onChange={setCategoryId}
+            options={[
+              { value: '', label: 'Hammasi' },
+              ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.full_name })),
+            ]}
+          />
+          <Button
+            icon={<IconPlus size={16} />}
+            loading={start.isPending}
+            disabled={!locationId}
+            onClick={() =>
+              start.mutate(
+                { location_id: locationId, category_id: categoryId || null },
+                { onSuccess: (c) => void navigate(`/stock/counts/${c.id}`) },
+              )
+            }
           >
-            <option value="">Hammasi</option>
-            {(categories.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.full_name}
-              </option>
-            ))}
-          </select>
+            Boshlash
+          </Button>
         </div>
-        <Button
-          loading={start.isPending}
-          disabled={!locationId}
-          onClick={() =>
-            start.mutate(
-              { location_id: locationId, category_id: categoryId || null },
-              { onSuccess: (c) => void navigate(`/stock/counts/${c.id}`) },
-            )
-          }
-        >
-          Boshlash
-        </Button>
+        {start.error && <Alert>{errorMessage(start.error)}</Alert>}
       </div>
-      {start.error && <Alert>{errorMessage(start.error)}</Alert>}
-    </section>
+    </Card>
   )
 }

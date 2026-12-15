@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
 import { errorMessage } from '@/api/errors'
 import { useVariantSearch, variantByBarcode } from '@/api/pos'
 import type { Variant } from '@/api/types'
-import { TextField } from '@/components/ui'
+import { IconSearch } from '@/components/icons'
+import { LABEL } from '@/components/ui'
 import { useDebounce } from '@/lib/useDebounce'
 
 /**
@@ -22,6 +23,7 @@ export function VariantPicker({
   label?: string
   disabled?: boolean
 }) {
+  const inputId = useId()
   const [text, setText] = useState('')
   const [message, setMessage] = useState('')
   const q = useDebounce(text.trim(), 300)
@@ -61,37 +63,44 @@ export function VariantPicker({
   }
 
   return (
-    <div className="relative flex flex-col gap-1">
-      <TextField
-        label={label}
-        value={text}
-        disabled={disabled}
-        autoComplete="off"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => void onKeyDown(e)}
-      />
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={inputId} className={LABEL}>
+        {label}
+      </label>
+      <div className="relative">
+        <IconSearch size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+        <input
+          id={inputId}
+          value={text}
+          disabled={disabled}
+          autoComplete="off"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => void onKeyDown(e)}
+          className="h-12 w-full rounded-md border border-field bg-surface pr-3 pl-10 text-base text-ink placeholder:text-muted focus:border-coat focus-visible:outline-offset-0 disabled:bg-paper disabled:text-muted"
+        />
+        {items.length > 0 && (
+          <ul
+            aria-label="Topilgan mahsulotlar"
+            className="absolute top-full z-10 mt-1 max-h-72 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-pop"
+          >
+            {items.map((v) => (
+              <li key={v.id}>
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-coat-soft focus-visible:bg-coat-soft focus-visible:outline-offset-[-2px]"
+                  onClick={() => pick(v)}
+                >
+                  <span className="font-medium text-ink">{v.name}</span>
+                  <span className="text-xs text-muted tabular-nums">{v.barcode ?? v.sku ?? ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted">
         {message}
       </p>
-      {items.length > 0 && (
-        <ul
-          aria-label="Topilgan mahsulotlar"
-          className="absolute top-[4.5rem] z-10 max-h-72 w-full overflow-auto rounded-md border border-line bg-surface shadow-pop"
-        >
-          {items.map((v) => (
-            <li key={v.id}>
-              <button
-                type="button"
-                className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-coat-soft focus-visible:bg-coat-soft focus-visible:outline-offset-[-2px]"
-                onClick={() => pick(v)}
-              >
-                <span>{v.name}</span>
-                <span className="text-muted">{v.barcode ?? v.sku ?? ''}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }

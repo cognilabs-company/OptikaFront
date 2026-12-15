@@ -5,7 +5,10 @@ import { errorMessage } from '@/api/errors'
 import { useAvailability } from '@/api/pos'
 import { lotQuantsQuery, useAdjust, useScrap, useStockLocations } from '@/api/stock'
 import type { Branch, Move, Quant, Variant } from '@/api/types'
-import { Alert, Button, PageSpinner } from '@/components/ui'
+import { IconBox, IconTrash } from '@/components/icons'
+import { Select } from '@/components/Select'
+import { Alert, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageSpinner } from '@/components/ui'
+import { confirmAction } from '@/lib/confirm'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { QTY, addQty, normalizeAmount, normalizeQty } from '@/lib/money'
 
@@ -16,6 +19,7 @@ import { defaultLocationId } from './locations'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { formatQty } from '@/lib/format'
 import { useUnsavedGuard } from '@/lib/unsaved'
+import { CELL_INPUT, ProductCell } from './styles'
 import { VariantPicker } from './VariantPicker'
 
 type Mode = 'adjust' | 'scrap'
@@ -109,7 +113,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
     setRows([])
     setNote('')
   }
-  const submit = () => {
+  const submit = async () => {
     if (!valid) return
     adjust.reset()
     scrap.reset()
@@ -130,7 +134,13 @@ function AdjustForm({ branch }: { branch: Branch }) {
         { onSuccess },
       )
     } else {
-      if (!window.confirm(`${rows.length} ta mahsulot hisobdan chiqarilsinmi (spisanie)?`)) return
+      const ok = await confirmAction({
+        title: 'Hisobdan chiqarilsinmi?',
+        message: `${rows.length} ta mahsulot hisobdan chiqarilsinmi (spisanie)?`,
+        confirmLabel: 'Hisobdan chiqarish',
+        tone: 'danger',
+      })
+      if (!ok) return
       scrap.mutate(
         {
           location_id: locationId,
@@ -143,53 +153,64 @@ function AdjustForm({ branch }: { branch: Branch }) {
   }
 
   if (locations.isPending) return <PageSpinner />
-  if (locations.isError) return <Alert>{errorMessage(locations.error)}</Alert>
-  if (locs.length === 0) return <Alert>Bu filialda ombor lokatsiyasi yo'q</Alert>
+  if (locations.isError) return <ErrorState message={errorMessage(locations.error)} onRetry={() => void locations.refetch()} />
+  if (locs.length === 0)
+    return (
+      <EmptyState icon={<IconBox size={22} />} title="Bu filialda ombor lokatsiyasi yo'q" hint="Avval lokatsiya qo'shing." />
+    )
+
+  const modeLabel = (m: Mode, text: string) => (
+    <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm text-ink has-[:checked]:border-coat has-[:checked]:bg-coat-soft has-[:checked]:font-medium has-[:checked]:text-coat-strong">
+      <input type="radio" name="mode" className="size-4 accent-coat" checked={mode === m} onChange={() => setMode(m)} />
+      {text}
+    </label>
+  )
 
   return (
-    <section aria-label="Kirim va spisanie" className="flex max-w-4xl flex-col gap-4">
-      <fieldset className="flex flex-wrap gap-4" disabled={pending}>
-        <legend className="sr-only">Amal turi</legend>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="radio" name="mode" checked={mode === 'adjust'} onChange={() => setMode('adjust')} />
-          Kirim / tuzatish
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="radio" name="mode" checked={mode === 'scrap'} onChange={() => setMode('scrap')} />
-          Spisanie (hisobdan chiqarish)
-        </label>
-      </fieldset>
+    <section aria-label="Kirim va spisanie" className="flex max-w-5xl flex-col gap-4">
+      <Card as="div" className="flex flex-col gap-4 p-4">
+        <fieldset className="flex flex-wrap gap-2" disabled={pending}>
+          <legend className="sr-only">Amal turi</legend>
+          {modeLabel('adjust', 'Kirim / tuzatish')}
+          {modeLabel('scrap', 'Spisanie (hisobdan chiqarish)')}
+        </fieldset>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <LocationSelect
-          id="adjust-location"
-          locations={locs}
-          value={locationId}
-          onChange={(id) => {
-            setLocChoice(id)
-            setRows((rs) => rs.map((r) => ({ ...r, lotId: '' }))) // lots belong to a location: choose again
-          }}
-        />
-        {mode === 'adjust' && (
-          <div className="flex flex-col gap-1">
-            <label htmlFor="adjust-reason" className="text-sm font-medium text-ink">
-              Sabab
-            </label>
-            <select
+        <div className="flex flex-wrap items-end gap-3">
+          <LocationSelect
+            id="adjust-location"
+            locations={locs}
+            value={locationId}
+            onChange={(id) => {
+              setLocChoice(id)
+              setRows((rs) => rs.map((r) => ({ ...r, lotId: '' }))) // lots belong to a location: choose again
+            }}
+          />
+          {mode === 'adjust' && (
+            <Select
               id="adjust-reason"
-              className="rounded-md border border-field px-3 py-2 text-sm bg-surface text-ink"
+              label="Sabab"
+              className="w-full sm:w-72"
               value={reason}
-              onChange={(e) => setReason(e.target.value as 'correction' | 'opening')}
-            >
-              <option value="correction">Tuzatish (ortiqcha / kamomad)</option>
-              <option value="opening">Boshlang'ich qoldiq</option>
-            </select>
-          </div>
-        )}
-      </div>
+              onChange={(v) => setReason(v as 'correction' | 'opening')}
+              options={[
+                { value: 'correction', label: 'Tuzatish (ortiqcha / kamomad)' },
+                { value: 'opening', label: "Boshlang'ich qoldiq" },
+              ]}
+            />
+          )}
+        </div>
 
-      <VariantPicker branchId={branch.id} onPick={add} disabled={pending} />
+        <VariantPicker branchId={branch.id} onPick={add} disabled={pending} />
+      </Card>
 
+      {rows.length === 0 && (
+        <EmptyState
+          compact
+          icon={<IconBox size={22} />}
+          title="Mahsulot qo'shilmagan"
+          hint="Shtrix-kodni skanerlang yoki mahsulot nomini yozing."
+        />
+      )}
       {rows.length > 0 && (
         <div className={WRAP}>
           <table className={TABLE}>
@@ -197,8 +218,8 @@ function AdjustForm({ branch }: { branch: Branch }) {
               <tr>
                 <th className={TH}>Mahsulot</th>
                 <th className={`${TH} ${NUM}`}>Filialda bor</th>
-                <th className={TH}>{mode === 'adjust' ? 'Soni (+ kirim, − chiqim)' : 'Chiqariladigan soni'}</th>
-                {mode === 'adjust' && <th className={TH}>Tannarx (1 dona, ixtiyoriy)</th>}
+                <th className={`${TH} ${NUM}`}>{mode === 'adjust' ? 'Soni (+ kirim, − chiqim)' : 'Chiqariladigan soni'}</th>
+                {mode === 'adjust' && <th className={`${TH} ${NUM}`}>Tannarx (1 dona, ixtiyoriy)</th>}
                 {(mode === 'scrap' || rows.some((r) => r.variant.track_lot)) && <th className={TH}>Partiya</th>}
                 <th className={TH}>
                   <span className="sr-only">Amallar</span>
@@ -213,28 +234,27 @@ function AdjustForm({ branch }: { branch: Branch }) {
                 return (
                   <tr key={r.variant.id}>
                     <td className={TD}>
-                      {r.variant.name}
-                      <span className="block text-xs text-muted">{r.variant.barcode ?? ''}</span>
+                      <ProductCell name={r.variant.name} sub={r.variant.barcode} />
                     </td>
                     <td className={`${TD} ${NUM}`}>{have != null ? formatQty(have) : '—'}</td>
-                    <td className={TD}>
+                    <td className={`${TD} ${NUM}`}>
                       <input
                         aria-label={`${r.variant.name}: soni`}
                         aria-invalid={badQty || undefined}
                         aria-describedby={badQty ? `qty-err-${r.variant.id}` : undefined}
                         inputMode="decimal"
-                        className="w-28 rounded-md border border-field px-2 py-1 aria-invalid:border-danger"
+                        className={`${CELL_INPUT} w-28`}
                         value={r.qty}
                         onChange={(e) => update(r.variant.id, { qty: e.target.value })}
                       />
                       {badQty && (
-                        <span id={`qty-err-${r.variant.id}`} className="block text-xs text-danger">
+                        <span id={`qty-err-${r.variant.id}`} className="block text-right text-xs text-danger">
                           {mode === 'adjust' ? "Noldan farqli son (masalan 2 yoki -1)" : "Musbat son"}
                         </span>
                       )}
                     </td>
                     {mode === 'adjust' && (
-                      <td className={TD}>
+                      <td className={`${TD} ${NUM}`}>
                         <input
                           aria-label={`${r.variant.name}: tannarx`}
                           aria-invalid={badCost || undefined}
@@ -242,12 +262,12 @@ function AdjustForm({ branch }: { branch: Branch }) {
                           inputMode="decimal"
                           placeholder="o'rtacha"
                           disabled={!incoming(r.qty)}
-                          className="w-32 rounded-md border border-field px-2 py-1 aria-invalid:border-danger"
+                          className={`${CELL_INPUT} w-36`}
                           value={r.cost}
                           onChange={(e) => update(r.variant.id, { cost: e.target.value })}
                         />
                         {badCost && (
-                          <span id={`cost-err-${r.variant.id}`} className="block text-xs text-danger">
+                          <span id={`cost-err-${r.variant.id}`} className="block text-right text-xs text-danger">
                             Musbat summa, ko'pi bilan 4 xona kasr
                           </span>
                         )}
@@ -281,14 +301,14 @@ function AdjustForm({ branch }: { branch: Branch }) {
                         />
                       </td>
                     )}
-                    <td className={TD}>
+                    <td className={`${TD} text-right`}>
                       <Button
                         variant="ghost"
+                        icon={<IconTrash size={16} />}
                         aria-label={`${r.variant.name}: o'chirish`}
+                        disabled={pending}
                         onClick={() => setRows((rs) => rs.filter((x) => x.variant.id !== r.variant.id))}
-                      >
-                        ✕
-                      </Button>
+                      />
                     </td>
                   </tr>
                 )
@@ -298,30 +318,41 @@ function AdjustForm({ branch }: { branch: Branch }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="adjust-note" className="text-sm font-medium text-ink">
-          Izoh {mode === 'scrap' && '(masalan: singan, muddati o\'tgan)'}
-        </label>
-        <textarea
-          id="adjust-note"
-          rows={2}
-          className="rounded-md border border-field px-3 py-2 text-sm"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </div>
+      <Card as="div" className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="adjust-note" className={LABEL}>
+            Izoh {mode === 'scrap' && "(masalan: singan, muddati o'tgan)"}
+          </label>
+          <textarea
+            id="adjust-note"
+            rows={2}
+            className={`${FIELD} h-auto py-2`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
 
-      {error && <Alert>{errorMessage(error)}</Alert>}
-      {done && (
-        <p role="status" className="rounded-md bg-ok-soft px-3 py-2 text-sm text-ok">
-          Saqlandi: {done.length} ta harakat ({done.map((m) => `${MOVE_TYPE_LABEL[m.move_type]}: ${m.variant_name} ${formatQty(m.qty)}`).join('; ')})
-        </p>
-      )}
-      <div>
-        <Button onClick={submit} disabled={!valid} loading={pending}>
-          {mode === 'adjust' ? 'Saqlash' : 'Hisobdan chiqarish'}
-        </Button>
-      </div>
+        {error && <Alert>{errorMessage(error)}</Alert>}
+        {done && (
+          <Alert tone="ok">
+            Saqlandi: {done.length} ta harakat (
+            {done.map((m) => `${MOVE_TYPE_LABEL[m.move_type]}: ${m.variant_name} ${formatQty(m.qty)}`).join('; ')})
+          </Alert>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant={mode === 'scrap' ? 'destructive' : 'primary'}
+            onClick={() => void submit()}
+            disabled={!valid}
+            loading={pending}
+          >
+            {mode === 'adjust' ? 'Saqlash' : 'Hisobdan chiqarish'}
+          </Button>
+          {rows.length > 0 && (
+            <span className="text-sm text-muted">Qatorlar: {rows.length}</span>
+          )}
+        </div>
+      </Card>
     </section>
   )
 }

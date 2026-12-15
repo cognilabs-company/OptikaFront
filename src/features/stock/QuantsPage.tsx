@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom'
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useQuants } from '@/api/stock'
+import { IconBox, IconSearch } from '@/components/icons'
 import { Pager } from '@/components/Pager'
-import { Alert, PageSpinner, TextField } from '@/components/ui'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Card, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
-
+import { formatDate, formatMoney, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useFlagParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
-import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { formatDate, formatMoney, formatQty } from '@/lib/format'
+import { CHECK, CHECK_LABEL, ProductCell } from './styles'
 
 export function QuantsPage() {
   const me = useMe().data
@@ -25,39 +26,56 @@ export function QuantsPage() {
   const page = quants.data
 
   return (
-    <section aria-label="Qoldiqlar" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="w-full max-w-sm">
-          <TextField
-            label="Qidirish: nom yoki shtrix-kod"
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+    <section aria-label="Qoldiqlar" className="flex flex-col gap-4">
+      <Card as="div" className="flex flex-wrap items-end gap-x-6 gap-y-3 p-4">
+        <div className="flex w-full flex-col gap-1.5 sm:max-w-sm sm:flex-1">
+          <label htmlFor="quants-search" className={LABEL}>
+            Qidirish: nom yoki shtrix-kod
+          </label>
+          <div className="relative">
+            <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <input
+              id="quants-search"
+              type="search"
+              className={`${FIELD} pl-9`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={includeZero} onChange={(e) => setIncludeZero(e.target.checked)} />
+        <label className={CHECK_LABEL}>
+          <input
+            type="checkbox"
+            className={CHECK}
+            checked={includeZero}
+            onChange={(e) => setIncludeZero(e.target.checked)}
+          />
           Nol qoldiqlarni ham ko'rsatish
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={transit} onChange={(e) => setTransit(e.target.checked)} />
+        <label className={CHECK_LABEL}>
+          <input type="checkbox" className={CHECK} checked={transit} onChange={(e) => setTransit(e.target.checked)} />
           Yo'ldagi (tranzit) tovarlar
         </label>
-      </div>
+      </Card>
 
-      {quants.isError && <Alert>{errorMessage(quants.error)}</Alert>}
-      {quants.isPending && <PageSpinner />}
-      {page && page.items.length === 0 && <p className="text-sm text-muted">Hech narsa topilmadi</p>}
+      {quants.isError && <ErrorState message={errorMessage(quants.error)} onRetry={() => void quants.refetch()} />}
+      {quants.isPending && <SkeletonRows />}
+      {page && page.items.length === 0 && (
+        <EmptyState
+          icon={<IconBox size={22} />}
+          title="Qoldiq topilmadi"
+          hint="Qidiruvni o'zgartiring yoki nol qoldiqlarni ko'rsatishni yoqing."
+        />
+      )}
       {page && page.items.length > 0 && (
         <div
-            className={`${WRAP} ${quants.isPlaceholderData ? 'opacity-60' : ''}`}
-            aria-busy={quants.isPlaceholderData || undefined}
-          >
+          className={`${WRAP} ${quants.isPlaceholderData ? 'opacity-60' : ''}`}
+          aria-busy={quants.isPlaceholderData || undefined}
+        >
           <table className={TABLE}>
             <thead>
               <tr>
                 <th className={TH}>Mahsulot</th>
-                <th className={TH}>Shtrix-kod</th>
                 <th className={TH}>Lokatsiya</th>
                 <th className={TH}>Partiya</th>
                 <th className={`${TH} ${NUM}`}>Soni</th>
@@ -70,20 +88,23 @@ export function QuantsPage() {
             <tbody>
               {page.items.map((r) => (
                 <tr key={`${r.location_id}|${r.variant_id}|${r.lot_id ?? ''}`}>
-                  <td className={TD}>{r.name}</td>
-                  <td className={TD}>{r.barcode ?? '—'}</td>
+                  <td className={TD}>
+                    <ProductCell name={r.name} sub={r.barcode} />
+                  </td>
                   <td className={TD}>{r.location}</td>
                   <td className={TD}>
                     {r.lot ?? '—'}
-                    {r.expiry_date && <span className="block text-xs text-muted">muddati {formatDate(r.expiry_date)}</span>}
+                    {r.expiry_date && (
+                      <span className="block text-xs text-muted">muddati {formatDate(r.expiry_date)}</span>
+                    )}
                   </td>
-                  <td className={`${TD} ${NUM} ${r.quantity.startsWith('-') ? 'text-danger' : ''}`}>
+                  <td className={`${TD} ${NUM} font-medium ${r.quantity.startsWith('-') ? 'text-danger' : ''}`}>
                     {formatQty(r.quantity)}
                   </td>
                   {showValue && <td className={`${TD} ${NUM}`}>{r.value != null ? formatMoney(r.value) : '—'}</td>}
-                  <td className={TD}>
+                  <td className={`${TD} text-right`}>
                     <Link
-                      className="text-coat underline"
+                      className="inline-flex min-h-10 items-center text-coat hover:underline"
                       to={`/stock/moves?variant=${r.variant_id}&name=${encodeURIComponent(r.name)}`}
                       aria-label={`${r.name}: harakatlar`}
                     >

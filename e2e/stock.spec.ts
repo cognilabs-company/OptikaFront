@@ -1,6 +1,18 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { adminApi, barcodeOf, cancelOpenCounts, login, logout, menu, setStock, stockQty } from './helpers'
+import {
+  adminApi,
+  answerConfirm,
+  barcodeOf,
+  cancelOpenCounts,
+  login,
+  logout,
+  menu,
+  pick as pickOption,
+  selectOptions,
+  setStock,
+  stockQty,
+} from './helpers'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -14,17 +26,8 @@ test.beforeAll(async ({ baseURL }) => {
   await cancelOpenCounts(url)
 })
 
-// one handler per page; a test that needs "Cancel" sets the answer (and can read the last message)
-let dialogAnswer: 'accept' | 'dismiss' = 'accept'
-let lastDialog = ''
-test.beforeEach(({ page }) => {
-  dialogAnswer = 'accept'
-  page.on('dialog', (d) => {
-    lastDialog = d.message()
-    void (dialogAnswer === 'accept' ? d.accept() : d.dismiss())
-  })
-})
-
+const crumbs = (page: Page) => page.getByRole('navigation', { name: "Sahifa yo'li" })
+const step = (page: Page) => page.getByRole('list', { name: "O'tkazma bosqichlari" }).locator('[aria-current="step"]')
 const tabs = (page: Page) => page.getByRole('navigation', { name: "Ombor bo'limlari" })
 
 async function openStock(page: Page, tab?: string) {
@@ -53,7 +56,7 @@ test("omborchi: bo'limlar, qoldiq tannarxsiz, mahsulot tarixiga o'tish", async (
   const row = page.getByRole('row', { name: new RegExp(BIO) })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('CHL/Stock')
-  await expect(row.getByRole('cell').nth(4)).toHaveText('30')
+  await expect(row.getByRole('cell').nth(3)).toHaveText('30')
   await expect(page.getByRole('columnheader', { name: /Qiymati/ })).toHaveCount(0) // no cost.view
 
   await row.getByRole('link', { name: `${BIO}: harakatlar` }).click()
@@ -61,7 +64,7 @@ test("omborchi: bo'limlar, qoldiq tannarxsiz, mahsulot tarixiga o'tish", async (
   await expect(page.getByText(`Mahsulot: ${BIO}`)).toBeVisible()
   const moves = page.getByRole('row').filter({ hasText: BIO })
   await expect(moves.first()).toBeVisible()
-  await page.getByLabel('Turi').selectOption({ label: 'Sotuv' })
+  await pickOption(page, 'Turi', 'Sotuv')
   await expect(page).toHaveURL(/type=sale/)
 })
 
@@ -86,7 +89,7 @@ test('Samarqand kassiri faqat o\'z filiali qoldig\'ini ko\'radi', async ({ page 
   await login(page, 'cashierSam')
   await openStock(page)
   await expect(page.getByText('Filial: Samarqand')).toBeVisible()
-  const locations = page.getByRole('row').filter({ has: page.getByRole('cell') }).getByRole('cell').nth(2)
+  const locations = page.getByRole('row').filter({ has: page.getByRole('cell') }).getByRole('cell').nth(1)
   await expect(locations.first()).toHaveText('SAM/Stock')
   await expect(page.getByRole('cell', { name: 'CHL/Stock' })).toHaveCount(0)
 })
@@ -119,16 +122,16 @@ test("saqlanmagan qatorlar bilan chiqishda so'raladi; filtrlar va sahifa URL'da 
   await openStock(page, 'Kirim / spisanie')
   await pick(page, 'Biotrue', BIO)
 
-  // "stay": the dialog is dismissed and the row is still there
-  dialogAnswer = 'dismiss'
+  // "stay": the modal is answered with "Sahifada qolish" and the row is still there
   await tabs(page).getByRole('link', { name: 'Qoldiqlar' }).click()
-  await expect.poll(() => lastDialog).toContain("Saqlanmagan o'zgarishlar bor")
+  await expect(page.getByRole('alertdialog')).toContainText("Saqlanmagan o'zgarishlar bor")
+  await answerConfirm(page, false)
   await expect(page).toHaveURL(/\/stock\/adjust/)
   await expect(page.getByLabel(`${BIO}: soni`)).toBeVisible()
 
   // "leave": the next page opens
-  dialogAnswer = 'accept'
   await tabs(page).getByRole('link', { name: 'Qoldiqlar' }).click()
+  await answerConfirm(page)
   await expect(page).toHaveURL((u) => u.pathname === '/stock')
 
   // stock list filters survive a reload
@@ -150,11 +153,12 @@ test('spisanie: hisobdan chiqadi va harakatlarda izohi bilan ko\'rinadi', async 
   await page.getByLabel(`${BIO}: soni`).fill('2')
   await page.getByLabel(/^Izoh/).fill('Singan qadoq')
   await page.getByRole('button', { name: 'Hisobdan chiqarish' }).click()
+  await answerConfirm(page)
   await expect(page.getByRole('status').filter({ hasText: 'Saqlandi' })).toContainText('Spisanie')
   expect(await stockQty(baseURL ?? '', 'CHL', 'Biotrue')).toBe(30)
 
   await tabs(page).getByRole('link', { name: 'Harakatlar' }).click()
-  await page.getByLabel('Turi').selectOption({ label: 'Spisanie' })
+  await pickOption(page, 'Turi', 'Spisanie')
   const first = page.getByRole('row').nth(1)
   await expect(first).toContainText(BIO)
   await expect(first).toContainText('Singan qadoq')
@@ -235,12 +239,12 @@ test('partiyali mahsulot: kirimda partiya va muddat, spisanieda aniq partiya tan
   // write-off of the later-expiring lot (FIFO would take L-B first)
   await page.getByLabel('Spisanie (hisobdan chiqarish)').check()
   await pick(page, 'partiyali', LOT_PRODUCT)
-  const lotSel = page.getByLabel(`${LOT_PRODUCT}: partiya`)
-  await expect(lotSel.locator('option')).toContainText(['Eng yaqin muddatdan (FIFO)'])
-  const optA = lotSel.locator('option', { hasText: A })
-  await lotSel.selectOption({ value: (await optA.getAttribute('value')) ?? '' })
+  const lotLabel = `${LOT_PRODUCT}: partiya`
+  expect(await selectOptions(page, lotLabel)).toContain('Eng yaqin muddatdan (FIFO)')
+  await pickOption(page, lotLabel, new RegExp(`^${A}`))
   await page.getByLabel(`${LOT_PRODUCT}: soni`).fill('2')
   await page.getByRole('button', { name: 'Hisobdan chiqarish' }).click()
+  await answerConfirm(page)
   await expect(page.getByRole('status').filter({ hasText: 'Saqlandi' })).toContainText('Spisanie')
   expect(await lotQty(url, vid, A)).toBe(3)
   expect(await lotQty(url, vid, B)).toBe(3)
@@ -253,10 +257,10 @@ test("inventarizatsiya: skaner +1, farq, qo'llash; ikkinchisi bloklanadi va beko
   const barcode = await barcodeOf(baseURL ?? '', 'Biotrue')
   await login(page, 'stock')
   await openStock(page, 'Inventarizatsiya')
-  await page.getByLabel('Kategoriya (ixtiyoriy)').selectOption({ label: 'Eritmalar' })
+  await pickOption(page, 'Kategoriya (ixtiyoriy)', 'Eritmalar')
   await page.getByRole('button', { name: 'Boshlash' }).click()
   await expect(page).toHaveURL(/\/stock\/counts\/[\w-]+$/)
-  await expect(page.getByText(/Sanalmoqda/)).toBeVisible()
+  await expect(page.getByText('Sanalmoqda', { exact: true })).toBeVisible()
   const row = page.getByRole('row', { name: new RegExp(BIO) })
   await expect(row.getByRole('cell').nth(2)).toHaveText('30') // expected
 
@@ -275,21 +279,23 @@ test("inventarizatsiya: skaner +1, farq, qo'llash; ikkinchisi bloklanadi va beko
   await expect(page.getByLabel(`${BIO}: sanaldi`)).toHaveValue('28') // came back from the server
 
   await page.getByRole('button', { name: /Qo'llash/ }).click()
-  await expect(page.getByText(/Qo'llangan · boshlangan/)).toBeVisible()
+  await answerConfirm(page)
+  await expect(page.getByText("Qo'llangan", { exact: true })).toBeVisible()
   await expect(page.getByLabel(`${BIO}: sanaldi`)).toHaveCount(0) // read-only now
   expect(await stockQty(baseURL ?? '', 'CHL', 'Biotrue')).toBe(28)
 
   // a second open count on the same location is refused until the first is closed
-  await page.getByRole('link', { name: '← Inventarizatsiyalar' }).click()
+  await crumbs(page).getByRole('link', { name: 'Inventarizatsiya' }).click()
   await page.getByRole('button', { name: 'Boshlash' }).click()
   await expect(page).toHaveURL(/\/stock\/counts\/[\w-]+$/)
   const openUrl = page.url()
-  await page.getByRole('link', { name: '← Inventarizatsiyalar' }).click()
+  await crumbs(page).getByRole('link', { name: 'Inventarizatsiya' }).click()
   await page.getByRole('button', { name: 'Boshlash' }).click()
   await expect(page.getByRole('alert')).toContainText('tugallanmagan inventarizatsiya bor')
   await page.goto(openUrl)
   await page.getByRole('button', { name: 'Bekor qilish' }).click()
-  await expect(page.getByText(/Bekor qilingan · boshlangan/)).toBeVisible()
+  await answerConfirm(page)
+  await expect(page.getByText('Bekor qilingan', { exact: true })).toBeVisible()
   expect(await stockQty(baseURL ?? '', 'CHL', 'Biotrue')).toBe(28) // cancelling changes nothing
 })
 
@@ -297,7 +303,7 @@ test("o'tkazma: Chilonzor → Samarqand, jo'natish, qisman qabul (kamomad)", asy
   const url = baseURL ?? ''
   await login(page, 'stock')
   await openStock(page, "O'tkazmalar")
-  await expect(page.getByLabel('Qaysi filialga')).toHaveValue(/.+/)
+  await expect(page.getByRole('combobox', { name: 'Qaysi filialga' })).toContainText(/.+/)
   await page.getByRole('button', { name: "O'tkazma yaratish" }).click()
   await expect(page.getByRole('heading', { name: /Chilonzor → Samarqand/ })).toBeVisible()
   const number = ((await page.getByRole('heading', { name: /Chilonzor → Samarqand/ }).textContent()) ?? '').split(':')[0]
@@ -308,17 +314,19 @@ test("o'tkazma: Chilonzor → Samarqand, jo'natish, qisman qabul (kamomad)", asy
   await page.getByRole('button', { name: 'Saqlash' }).click()
   await expect(page.getByRole('button', { name: "Jo'natish" })).toBeEnabled()
   await page.getByRole('button', { name: "Jo'natish" }).click()
-  await expect(page.getByText(/^Yo'lda · yaratilgan/)).toBeVisible()
+  await answerConfirm(page)
+  await expect(step(page)).toContainText("Jo'natildi")
   expect(await stockQty(url, 'CHL', 'Polaroid')).toBe(7)
 
   // the stock keeper also works in Samarqand: receives 2 of 3
   await page.getByLabel(`${POL}: keldi`).fill('2')
   await page.getByRole('button', { name: 'Qabul qilish' }).click()
-  await expect(page.getByText(/^Qabul qilindi · yaratilgan/)).toBeVisible()
+  await answerConfirm(page)
+  await expect(step(page)).toContainText('Qabul qilindi')
   await expect(page.getByRole('row', { name: new RegExp(POL) }).getByRole('cell').nth(2)).toHaveText('2')
   expect(await stockQty(url, 'SAM', 'Polaroid')).toBe(6)
 
-  await page.getByRole('link', { name: "← O'tkazmalar" }).click()
+  await crumbs(page).getByRole('link', { name: "O'tkazmalar" }).click()
   await expect(page.getByRole('row', { name: new RegExp(number) })).toContainText('Qabul qilindi')
 })
 
@@ -331,7 +339,8 @@ test("Samarqand kassiri yo'ldagi o'tkazmani ko'radi, lekin qabul qila olmaydi", 
   await pick(page, 'Polaroid', POL)
   await page.getByRole('button', { name: 'Saqlash' }).click()
   await page.getByRole('button', { name: "Jo'natish" }).click()
-  await expect(page.getByText(/^Yo'lda · yaratilgan/)).toBeVisible()
+  await answerConfirm(page)
+  await expect(step(page)).toContainText("Jo'natildi")
   const detail = page.url()
   await logout(page)
 
@@ -347,6 +356,7 @@ test("Samarqand kassiri yo'ldagi o'tkazmani ko'radi, lekin qabul qila olmaydi", 
   await login(page, 'stock')
   await page.goto(detail)
   await page.getByRole('button', { name: 'Bekor qilish' }).click()
-  await expect(page.getByText(/^Bekor qilingan · yaratilgan/)).toBeVisible()
+  await answerConfirm(page)
+  await expect(page.getByText('Bekor qilingan', { exact: true })).toBeVisible()
   expect(await stockQty(url, 'CHL', 'Polaroid')).toBe(before + 1)
 })

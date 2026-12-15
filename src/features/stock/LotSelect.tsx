@@ -1,4 +1,7 @@
 import type { Quant } from '@/api/types'
+import { DateField } from '@/components/DateField'
+import { Select } from '@/components/Select'
+import { FIELD } from '@/components/ui'
 import { formatDate, formatQty } from '@/lib/format'
 
 /** Which lot to write off. "" = the server picks the nearest expiry first (FIFO). */
@@ -15,20 +18,20 @@ export function LotSelect({
 }) {
   if (lots.length === 0) return <span className="text-muted">—</span>
   return (
-    <select
-      aria-label={label}
-      className="max-w-56 rounded-md border border-field bg-surface px-2 py-1 text-sm text-ink"
+    <Select
+      label={label}
+      hideLabel
+      className="w-56"
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">Eng yaqin muddatdan (FIFO)</option>
-      {lots.map((q) => (
-        <option key={q.lot_id} value={q.lot_id ?? ''}>
-          {q.lot}
-          {q.expiry_date ? `, muddati ${formatDate(q.expiry_date)}` : ''}, bor: {formatQty(q.quantity)}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={[
+        { value: '', label: 'Eng yaqin muddatdan (FIFO)' },
+        ...lots.map((q) => ({
+          value: q.lot_id ?? '',
+          label: `${q.lot}${q.expiry_date ? `, muddati ${formatDate(q.expiry_date)}` : ''}, bor: ${formatQty(q.quantity)}`,
+        })),
+      ]}
+    />
   )
 }
 
@@ -66,7 +69,7 @@ export function LotNameInput({
         list={listId}
         autoComplete="off"
         spellCheck={false}
-        className="w-40 rounded-md border border-field px-2 py-1 aria-invalid:border-danger"
+        className={`${FIELD} w-44`}
         value={lotName}
         onChange={(e) => onChange({ lotName: e.target.value })}
       />
@@ -83,13 +86,14 @@ export function LotNameInput({
         </span>
       )}
       {incoming && isNew && (
-        <input
-          type="date"
-          aria-label={`${name}: yaroqlilik muddati`}
-          title="Yangi partiyaning yaroqlilik muddati"
-          className="w-40 rounded-md border border-field px-2 py-1"
+        <DateField
+          label={`${name}: yaroqlilik muddati`}
+          ariaLabel={`${name}: yaroqlilik muddati`}
+          hideLabel
+          size="sm"
+          className="w-44"
           value={expiry}
-          onChange={(e) => onChange({ lotExpiry: e.target.value })}
+          onChange={(lotExpiry) => onChange({ lotExpiry })}
         />
       )}
     </div>
