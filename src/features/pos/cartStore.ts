@@ -1,0 +1,101 @@
+import { create } from 'zustand'
+
+import type { Customer, DiagnosisType, Order, Variant } from '@/api/types'
+import { onIdentityChange } from '@/lib/identity'
+import { addQty } from '@/lib/money'
+
+export interface CartLine {
+  key: string // variant id: one line per variant
+  variant: Pick<Variant, 'id' | 'name' | 'combination' | 'barcode' | 'price' | 'uom'>
+  qty: string
+  discountPct: string
+}
+
+/**
+ * The sale being rung up (UI state, not persisted: it survives switching screens, not a reload).
+ * `draft` is the server's draft order once the cashier went to payment; `draftOf` is the cart it was built from,
+ * so an edit after that is detected and the draft is rewritten (PATCH) instead of paying stale lines.
+ */
+interface CartState {
+  sessionId: string | null
+  lines: CartLine[]
+  customer: Customer | null
+  doctorId: string | null // referring doctor (commission)
+  diagnosis: DiagnosisType | null
+  examIds: string[] // the customer's prescriptions this sale is made by
+  draft: Order | null
+  draftOf: string | null
+  done: Order | null
+  saleNo: number // bumped on "Yangi sotuv": the search field takes focus for the next scan
+  bind: (sessionId: string) => void
+  add: (v: CartLine['variant']) => void
+  setQty: (key: string, qty: string) => void
+  setDiscount: (key: string, pct: string) => void
+  remove: (key: string) => void
+  setCustomer: (c: Customer | null) => void
+  setDoctor: (doctorId: string | null, diagnosis: DiagnosisType | null) => void
+  toggleExam: (examId: string, on: boolean) => void
+  setDraft: (o: Order, of: string) => void
+  dropDraft: () => void
+  finish: (o: Order) => void
+  reset: () => void
+}
+
+const empty = {
+  lines: [],
+  customer: null,
+  doctorId: null,
+  diagnosis: null,
+  examIds: [],
+  draft: null,
+  draftOf: null,
+  done: null,
+}
+
+export const useCart = create<CartState>()((set) => ({
+  sessionId: null,
+  saleNo: 0,
+  ...empty,
+  bind: (sessionId) => set((s) => (s.sessionId === sessionId ? s : { sessionId, ...empty })),
+  add: (variant) =>
+    set((s) => {
+      const existing = s.lines.find((l) => l.key === variant.id)
+      if (existing) {
+        const qty = addQty(existing.qty, 1)
+        if (qty === null) return s // invalid qty typed: leave it for the cashier to fix
+        return { lines: s.lines.map((l) => (l.key === variant.id ? { ...l, qty } : l)), done: null }
+      }
+      return { lines: [...s.lines, { key: variant.id, variant, qty: '1', discountPct: '0' }], done: null }
+    }),
+  setQty: (key, qty) => set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, qty } : l)) })),
+  setDiscount: (key, discountPct) =>
+    set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, discountPct } : l)) })),
+  remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key) })),
+  // exams belong to a customer: another customer means none of them is linked any more
+  setCustomer: (customer) =>
+    set((s) => ({ customer, examIds: customer?.id === s.customer?.id ? s.examIds : [] })),
+  // a referral always has a type: "retsept" unless said otherwise (the select never shows what isn't sent)
+  setDoctor: (doctorId, diagnosis) => set({ doctorId, diagnosis: doctorId ? (diagnosis ?? 'retsept') : null }),
+  toggleExam: (examId, on) =>
+    set((s) => ({ examIds: on ? [...new Set([...s.examIds, examId])] : s.examIds.filter((x) => x !== examId) })),
+  setDraft: (draft, draftOf) => set({ draft, draftOf }),
+  dropDraft: () => set({ draft: null, draftOf: null }),
+  finish: (done) => set({ ...empty, done }),
+  reset: () => set((s) => ({ ...empty, saleNo: s.saleNo + 1 })),
+}))
+
+/** What the server would get: compared with `draftOf` to know whether the draft is stale. */
+export function cartSignature(
+  s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'diagnosis' | 'examIds'>,
+): string {
+  return JSON.stringify([
+    s.customer?.id ?? null,
+    s.doctorId,
+    s.diagnosis,
+    [...s.examIds].sort(),
+    s.lines.map((l) => [l.key, l.qty, l.discountPct]),
+  ])
+}
+
+// cart and customer PII belong to the person ringing up the sale
+onIdentityChange(() => useCart.setState({ sessionId: null, ...empty }))

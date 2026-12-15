@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/*
+ * Optika ERP design tokens ("ko'rish jadvali": clean white, hyper-legible type, one big number).
+ * Components use only these names: Tailwind's default palette is switched off, so a raw colour
+ * such as bg-blue-500 simply does not exist.
+ */
+@theme {
+  --color-*: initial;
+
+  /* base */
+  --color-ink: #16222c; /* text */
+  --color-muted: #5b6873; /* secondary text (AA on white and paper) */
+  --color-paper: #f6f8f9; /* app background */
+  --color-surface: #ffffff; /* panels, tables, inputs */
+  --color-line: #d3dae0; /* borders, dividers */
+  --color-line-soft: #e8edf0; /* row dividers, bar tracks */
+  --color-field: #7e8b96; /* input borders (3:1 against white) */
+
+  /* action: the violet-blue sheen of an anti-reflective lens coating */
+  --color-coat: #3346b8;
+  --color-coat-strong: #26359a;
+  --color-coat-soft: #eceefb;
+  --color-coat-tint: #d6dbf6;
+  --color-on-coat: #ffffff;
+
+  /* states */
+  --color-ok: #1d7a4c;
+  --color-ok-soft: #e5f3ea;
+  --color-danger: #bf3328;
+  --color-danger-soft: #fbecea;
+  --color-danger-line: #efc3be;
+  --color-warn: #9a5b00;
+  --color-warn-soft: #fbf1e1;
+  --color-warn-line: #ecd5ac;
+
+  /* type: one hyper-legible family (1/l/I and 0/O never mix up in prices and barcodes) */
+  --font-sans: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 0.8125rem; /* 13 */
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem; /* 15 */
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.5rem; /* 24 */
+  --text-xl--line-height: 1.25;
+  --text-2xl: 2rem; /* 32 */
+  --text-2xl--line-height: 1.15;
+  --text-display: 3rem; /* 48: the sale total, the one big number */
+  --text-display--line-height: 1;
+
+  /* radius by hierarchy: controls 4px, panels 8px */
+  --radius-md: 4px;
+  --radius-lg: 8px;
+
+  /* the only shadow: popovers that float above content */
+  --shadow-pop: 0 6px 20px rgb(22 34 44 / 0.14);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    touch-action: manipulation;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  /* keyboard users (cashiers) always see where they are */
+  :focus-visible {
+    outline: 2px solid var(--color-coat);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}

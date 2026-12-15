@@ -1,0 +1,484 @@
+import { expect, type Page, test } from '@playwright/test'
+
+import { adminApi, login, logout, menu, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
+
+interface Variant {
+  id: string
+  name: string
+  barcode: string | null
+}
+
+async function variant(page: Page, q: string): Promise<Variant> {
+  const r = await page.request.get('/api/v1/catalog/variants', { params: { q } })
+  expect(r.ok()).toBeTruthy()
+  const v = ((await r.json()) as { items: Variant[] }).items[0]
+  if (!v) throw new Error(`variant not found: ${q}`)
+  return v
+}
+
+/** Kassa page with an open session (opens one with 100 000 if needed). */
+async function openPos(page: Page) {
+  await menu(page).getByRole('link', { name: 'Kassa' }).click()
+  const openBtn = page.getByRole('button', { name: 'Smenani ochish' })
+  const sale = page.getByRole('tab', { name: 'Sotuv' })
+  await expect(openBtn.or(sale)).toBeVisible()
+  if (await openBtn.isVisible()) {
+    await page.getByLabel("Boshlang'ich naqd (so'm)").fill('100 000')
+    await openBtn.click()
+  }
+  await expect(sale).toBeVisible()
+}
+
+const search = (page: Page) => page.getByLabel('Mahsulot: shtrix-kod (Enter) yoki nom')
+const cart = (page: Page) => page.getByRole('table')
+const row = (page: Page, name: RegExp) => cart(page).getByRole('row', { name })
+
+async function addByName(page: Page, q: string, name: RegExp) {
+  await search(page).fill(q)
+  await page.getByRole('listbox', { name: 'Topilgan mahsulotlar' }).getByRole('option', { name }).click()
+  await expect(row(page, name)).toBeVisible()
+}
+
+test.describe.configure({ mode: 'serial' })
+
+// known stock before the suite: repeatable runs, and an exact "not enough stock" case
+test.beforeAll(async ({ baseURL }) => {
+  await setStock(baseURL ?? '', 'CHL', {
+    'Ray-Ban': 20,
+    Biotrue: 50,
+    Kids: 20,
+    Polaroid: 20,
+    Silhouette: 2,
+    Acuvue: 20,
+  })
+  await setCreditHeadroom(baseURL ?? '', 'Timur', 1_000_000)
+  await setCreditHeadroom(baseURL ?? '', 'Akmal', 100_000)
+})
+
+test.beforeEach(async ({ page }) => {
+  await login(page, 'cashier')
+  await openPos(page)
+})
+
+test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', async ({ page }) => {
+  await search(page).fill('Ray-Ban')
+  await expect(page.getByRole('listbox', { name: 'Topilgan mahsulotlar' })).toContainText('qoldiq:')
+  await addByName(page, 'Ray-Ban', /Ray-Ban RB5154/)
+
+  const bio = await variant(page, 'Biotrue')
+  expect(bio.barcode).toBeTruthy()
+  for (let i = 0; i < 2; i++) {
+    await search(page).fill(bio.barcode ?? '')
+    await search(page).press('Enter')
+    await expect(page.getByText(`Savatga qo'shildi: ${bio.name}`)).toBeVisible()
+  }
+  await expect(page.getByLabel(`${bio.name}: soni`)).toHaveValue('2') // scanned twice = qty 2
+  await page.getByLabel(`${bio.name}: soni`).fill('3')
+
+  await search(page).fill('0000000000000')
+  await search(page).press('Enter')
+  await expect(page.getByRole('alert')).toContainText('topilmadi')
+
+  await page.getByLabel(/Ray-Ban RB5154: chegirma foizi/).fill('5')
+  // 1 250 000 × 0.95 + 95 000 × 3 = 1 472 500
+  await expect(cart(page).getByRole('row', { name: /Jami/ })).toContainText("1 472 500 so'm")
+
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  const due = page.getByText(/^To'lanadi/).locator('..')
+  await expect(due).toContainText("1 472 500 so'm") // the server's total equals the preview
+  await expect(page.getByText("Yana 1 472 500 so'm to'lanishi kerak")).toBeVisible()
+  await expect(page.getByRole('button', { name: "To'lash" })).toBeDisabled()
+
+  await page.getByLabel('Naqd', { exact: true }).fill('1 500 000')
+  await expect(page.getByText('Qaytim').locator('..')).toContainText("27 500 so'm")
+  await page.getByRole('button', { name: "To'lash" }).click()
+
+  const done = page.getByRole('status').filter({ hasText: "To'landi" })
+  await expect(done).toContainText("27 500 so'm")
+  const href = await page.getByRole('link', { name: 'Chekni chop etish' }).getAttribute('href')
+  const receipt = await page.request.get(href ?? '')
+  expect(receipt.status()).toBe(200)
+  expect(await receipt.text()).toContain('Ray-Ban')
+  expect(receipt.headers()['content-security-policy']).toContain("default-src 'none'")
+
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+  await expect(page.getByText("Savat bo'sh")).toBeVisible()
+  await expect(search(page)).toBeFocused() // ready for the next scan
+})
+
+test('nasiya mijozsiz bo\'lmaydi; aralash to\'lov: karta + nasiya', async ({ page }) => {
+  await addByName(page, 'Kids', /Kids-01/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Nasiya: qolgan summa' }).click()
+  await expect(page.getByText('Nasiya uchun mijoz tanlang')).toBeVisible()
+  await expect(page.getByRole('button', { name: "To'lash" })).toBeDisabled()
+
+  // choosing a customer changes the sale: the draft must be re-saved before paying
+  await page.getByLabel(/Mijoz \(ixtiyoriy\)/).fill('Timur')
+  await page.getByRole('list', { name: 'Topilgan mijozlar' }).getByRole('button', { name: /Timur Rasulov/ }).click()
+  await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeVisible()
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+
+  await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('150000')
+  await page.getByRole('button', { name: 'Nasiya: qolgan summa' }).click()
+  await expect(page.getByLabel('Nasiya', { exact: true })).toHaveValue('200000.00')
+  await page.getByRole('button', { name: "To'lash" }).click()
+  const done = page.getByRole('status').filter({ hasText: "To'landi" })
+  await expect(done.getByText('Nasiya').locator('..')).toContainText("200 000 so'm")
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test('karta bilan aniq to\'lov qaytimsiz o\'tadi; ortiqcha karta to\'lovi taqiqlanadi', async ({ page }) => {
+  await addByName(page, 'Polaroid', /Polaroid/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('900000')
+  await expect(page.getByText("Ortiqcha to'lov faqat naqd puldan qaytim bo'lishi mumkin")).toBeVisible()
+  await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('890 000')
+  await expect(page.getByText('Qaytim')).toHaveCount(0)
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test('chegirma limiti va noto\'g\'ri soni to\'lovga o\'tkazmaydi', async ({ page }) => {
+  await addByName(page, 'Silhouette', /Silhouette/)
+  await page.getByLabel(/Silhouette 5500: chegirma foizi/).fill('15') // register limit is 10%
+  await expect(page.getByText("Savatda noto'g'ri soni yoki chegirma bor")).toBeVisible()
+  await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeDisabled()
+  await page.getByLabel(/Silhouette 5500: chegirma foizi/).fill('10')
+  await page.getByLabel(/Silhouette 5500: soni/).fill('0')
+  await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeDisabled()
+  await page.getByLabel(/Silhouette 5500: soni/).fill('1')
+  await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeEnabled()
+  await page.getByRole('button', { name: /Silhouette 5500: o'chirish/ }).click()
+  await expect(page.getByText("Savat bo'sh")).toBeVisible()
+})
+
+test('qoldiq yetmasa: ogohlantirish, server sotuvni rad etadi', async ({ page }) => {
+  await addByName(page, 'Silhouette', /Silhouette/)
+  await page.getByLabel(/Silhouette 5500: soni/).fill('3') // only 2 in stock
+  await expect(row(page, /Silhouette/)).toContainText('Omborda faqat 2 ta bor')
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('alert')).toContainText('Qoldiq yetarli emas')
+  // the cashier fixes the qty: the stale draft is rewritten, then the sale goes through
+  await page.getByLabel(/Silhouette 5500: soni/).fill('2')
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("4 800 000 so'm")
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test('qoralamadan keyin savat o\'zgarsa, yangi summa bilan qayta saqlanadi', async ({ page }) => {
+  await addByName(page, 'Biotrue', /Biotrue/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await expect(page.getByText(/^To'lanadi/).locator('..')).toContainText("95 000 so'm")
+  await page.getByLabel(/Biotrue eritma 300 ml: soni/).fill('2')
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click() // PATCH of the same draft
+  await expect(page.getByText(/^To'lanadi/).locator('..')).toContainText("190 000 so'm")
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("190 000 so'm")
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test('xizmat (qoldiqsiz) sotiladi; sotuvdan keyin qoldiq kamayadi', async ({ page }) => {
+  const ray = await variant(page, 'Ray-Ban')
+  const before = await page.request.get('/api/v1/stock/availability', {
+    params: { branch_id: await chlId(page), variant_ids: ray.id },
+  })
+  const qtyBefore = Number(((await before.json()) as Record<string, string>)[ray.id])
+
+  await addByName(page, 'tekshiruvi', /Ko'z tekshiruvi/)
+  await addByName(page, 'Ray-Ban', /Ray-Ban RB5154/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("1 300 000 so'm")
+
+  const after = await page.request.get('/api/v1/stock/availability', {
+    params: { branch_id: await chlId(page), variant_ids: ray.id },
+  })
+  expect(Number(((await after.json()) as Record<string, string>)[ray.id])).toBe(qtyBefore - 1)
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test('PIN bilan kirgan sotuvchi buyurtmada sotuvchi bo\'lib yoziladi', async ({ page }) => {
+  await menu(page).getByRole('link', { name: 'Xodim (PIN)' }).click()
+  await page.getByRole('list', { name: 'Xodimlar' }).getByRole('button', { name: /Ulug'bek Saidov/ }).click()
+  await page.getByLabel("Ulug'bek Saidov: PIN").fill('2222')
+  await page.getByRole('button', { name: 'Kirish' }).click()
+  await expect(page).toHaveURL(/\/$/) // the PIN switch has finished (previous identity's cache dropped)
+  await openPos(page)
+  await addByName(page, 'sozlash', /Ramkani sozlash/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  const status = page.getByRole('status').filter({ hasText: "To'landi" })
+  const number = ((await status.textContent()) ?? '').match(/To'landi: ([A-Z]+-[A-Z]+-\d+)/)?.[1]
+
+  expect(number).toBeTruthy()
+  // with the PIN token the cashier screen sees this employee's own orders (no pos.order.read_all)
+  const orders = await page.request.get('/api/v1/pos/orders', { params: { q: number ?? '' } })
+  const order = ((await orders.json()) as { items: { number: string; seller_id: string }[] }).items.find(
+    (o) => o.number === number,
+  )
+  const emps = await page.request.get('/api/v1/employees', { params: { q: "Ulug'bek" } })
+  const ulugbek = ((await emps.json()) as { items: { id: string }[] }).items[0]
+  expect(order?.seller_id).toBe(ulugbek?.id)
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test('xaridor ketdi: sotuvni bekor qilish qoralamani ham bekor qiladi', async ({ page }) => {
+  await addByName(page, 'Acuvue', /Acuvue/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click() // a server draft now exists
+  await expect(page.getByText(/^To'lanadi/)).toBeVisible()
+  const number = ((await page.getByText(/^To'lanadi/).textContent()) ?? '').match(/\(([^)]+)\)/)?.[1]
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await expect(page.getByText("Savat bo'sh")).toBeVisible()
+
+  const r = await page.request.get('/api/v1/pos/orders', { params: { q: number ?? '' } })
+  const order = ((await r.json()) as { items: { number: string; status: string }[] }).items[0]
+  expect(order?.status).toBe('cancelled')
+})
+
+test("klaviatura: ↓/↑ natijalar bo'ylab yuradi, Enter tanlanganini qo'shadi", async ({ page }) => {
+  const box = search(page)
+  await box.fill('Ramka')
+  const list = page.getByRole('listbox', { name: 'Topilgan mahsulotlar' })
+  await expect(list.getByRole('option').nth(1)).toBeVisible() // at least two frames
+  await box.press('ArrowDown')
+  await box.press('ArrowDown')
+  await box.press('ArrowUp')
+  const first = list.getByRole('option').first()
+  await expect(first).toHaveAttribute('aria-selected', 'true')
+  await expect(box).toHaveAttribute('aria-activedescendant', (await first.getAttribute('id')) ?? '')
+  const name = (await first.locator('span').first().locator('span').first().textContent()) ?? ''
+  await box.press('Enter')
+  await expect(page.getByText(`Savatga qo'shildi: ${name}`)).toBeVisible()
+  await expect(cart(page).getByRole('row', { name: new RegExp(name) })).toHaveCount(1)
+  await expect(box).toBeFocused() // ready for the next scan
+  await expect(box).toHaveValue('')
+
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await expect(page.getByText("Savat bo'sh")).toBeVisible()
+})
+
+test("skaner: javobni kutmasdan ketma-ket kelgan kodlar yo'qolmaydi", async ({ page }) => {
+  const bio = await variant(page, 'Biotrue')
+  const box = search(page)
+  for (let i = 0; i < 3; i++) {
+    await box.fill(bio.barcode ?? '') // a scanner types the code and Enter at once, no waiting in between
+    await box.press('Enter')
+  }
+  await expect(page.getByLabel(`${bio.name}: soni`)).toHaveValue('3')
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await expect(page.getByText("Savat bo'sh")).toBeVisible()
+})
+
+const ordersTab = (page: Page) => page.getByRole('tab', { name: 'Buyurtmalar' })
+
+/** Opens an order in the "Buyurtmalar" tab by its number. */
+async function openOrder(page: Page, number: string) {
+  await ordersTab(page).click()
+  await page.getByLabel('Qidirish: raqam, mijoz yoki telefon').fill(number)
+  await page.getByRole('list', { name: 'Buyurtmalar' }).getByRole('button', { name: new RegExp(number) }).click()
+  await expect(page.getByRole('heading', { name: number })).toBeVisible()
+}
+
+async function pickCustomer(page: Page, q: string, name: RegExp) {
+  await page.getByLabel(/Mijoz \(ixtiyoriy\)/).fill(q)
+  await page.getByRole('list', { name: 'Topilgan mijozlar' }).getByRole('button', { name }).click()
+}
+
+test("oldindan buyurtma: depozit, tayyor, olib ketishda qolganini to'lash", async ({ page }) => {
+  await addByName(page, 'Polaroid', /Polaroid/)
+  await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await page.getByLabel('Oldindan buyurtma (depozit)').check()
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await expect(page.getByRole('button', { name: 'Depozitni olish' })).toBeDisabled() // nothing typed yet
+  await expect(page.getByText(/^Kamida/)).toBeVisible()
+  await page.getByRole('button', { name: 'Minimal' }).click()
+  await page.getByRole('button', { name: 'Depozitni olish' }).click()
+  const done = page.getByRole('status').filter({ hasText: 'Oldindan buyurtma qabul qilindi' })
+  await expect(done).toContainText("Olib ketishda to'lanadi")
+  const number = /qabul qilindi: (S-[A-Z]+-\d+)/.exec((await done.textContent()) ?? '')?.[1] ?? ''
+  expect(number).not.toBe('')
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+
+  await openOrder(page, number)
+  const detail = page.getByRole('article')
+  await expect(detail).toContainText('Oldindan buyurtma: kutilmoqda')
+  await detail.getByRole('button', { name: 'Tayyor', exact: true }).click()
+  await expect(detail.getByRole('status').filter({ hasText: 'Tayyor deb belgilandi' })).toBeVisible()
+  await expect(detail).toContainText('Oldindan buyurtma: tayyor')
+
+  await detail.getByRole('button', { name: "Qolganini to'lash va berish" }).click()
+  await detail.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await detail.getByRole('button', { name: "To'lash" }).click()
+  await expect(detail.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
+  await expect(detail).toContainText('Yakunlangan')
+})
+
+test("nasiya qarzini to'lash: mijoz tanlanganda qarz ko'rinadi va kamayadi", async ({ page }) => {
+  await pickCustomer(page, 'Timur', /Timur Rasulov/)
+  const debtLine = page.getByText(/^Nasiya qarzi:/)
+  await expect(debtLine).toBeVisible() // the earlier credit sale left a debt
+  const before = sum(await debtLine.locator('strong').textContent())
+  await page.getByRole('button', { name: "Qarz to'lovi" }).click()
+  const form = page.getByRole('form', { name: "Qarz to'lovi" })
+  await form.getByLabel("Summa (so'm)").fill(String(before + 1))
+  await expect(form.getByText("undan ko'p olib bo'lmaydi")).toBeVisible()
+  await form.getByLabel("Summa (so'm)").fill('50 000')
+  await form.getByRole('button', { name: 'Qabul qilish' }).click()
+  await expect(page.getByRole('status').filter({ hasText: "Qarz to'lovi qabul qilindi" })).toContainText('50 000')
+  await expect.poll(async () => sum(await debtLine.locator('strong').textContent())).toBe(before - 50000)
+  await page.getByRole('button', { name: 'Olib tashlash' }).click()
+})
+
+test("qaytarish: menejer sotuvni qisman qaytaradi, tovar omborga qaytadi", async ({ page, baseURL }) => {
+  await logout(page)
+  await login(page, 'manager')
+  await openPos(page)
+  const before = await stockQty(baseURL ?? '', 'CHL', 'Kids')
+  await addByName(page, 'Kids', /Kids-01/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  const paid = page.getByRole('status').filter({ hasText: "To'landi:" })
+  const number = /To'landi: (S-[A-Z]+-\d+)/.exec((await paid.textContent()) ?? '')?.[1] ?? ''
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+  expect(await stockQty(baseURL ?? '', 'CHL', 'Kids')).toBe(before - 1)
+
+  await openOrder(page, number)
+  const detail = page.getByRole('article')
+  await detail.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  const form = detail.getByRole('form', { name: 'Qaytarish' })
+  await form.getByRole('button', { name: 'Hammasini qaytarish' }).click()
+  await expect(form.getByRole('button', { name: 'Qaytarish', exact: true })).toBeDisabled() // reason required
+  await form.getByLabel('Sabab').fill("O'lcham mos kelmadi")
+  page.once('dialog', (d) => void d.accept())
+  await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await expect(detail.getByRole('status').filter({ hasText: /Qaytarish rasmiylashtirildi: R/ })).toBeVisible()
+  await expect(detail.getByRole('link', { name: 'Qaytarish cheki' })).toBeVisible()
+  await expect(detail).toContainText('Qaytarilgan: 1')
+  await expect(detail.getByRole('button', { name: 'Qaytarish', exact: true })).toHaveCount(0) // nothing left
+  expect(await stockQty(baseURL ?? '', 'CHL', 'Kids')).toBe(before)
+})
+
+/** A fresh confirmed exam for a customer (each run links its own: a linked exam is taken) and a doctor at CHL. */
+async function examAndDoctor(url: string, customerQ: string): Promise<{ exam: string; doctor: string }> {
+  const api = await adminApi(url)
+  const branches = (await (await api.get('/api/v1/branches')).json()) as { id: string; code: string }[]
+  const chl = branches.find((b) => b.code === 'CHL')?.id
+  const doctor = 'Dr. E2E Shifokor'
+  const docs = (await (await api.get('/api/v1/doctors', { params: { q: doctor } })).json()) as unknown[]
+  if (docs.length === 0) await api.post('/api/v1/doctors', { data: { full_name: doctor, branch_ids: [chl] } })
+  const cust = ((await (await api.get('/api/v1/customers', { params: { q: customerQ } })).json()) as {
+    items: { id: string }[]
+  }).items[0]
+  const r = await api.post('/api/v1/exams', {
+    data: {
+      customer_id: cust?.id,
+      branch_id: chl,
+      eyes: [
+        { eye: 'OD', sph: '-2.00', cyl: '-0.50', axis: 90, pd_far: '31' },
+        { eye: 'OS', sph: '-1.75', pd_far: '31' },
+      ],
+    },
+  })
+  expect(r.ok()).toBeTruthy()
+  const exam = (await r.json()) as { id: string; number: string }
+  expect((await api.post(`/api/v1/exams/${exam.id}/confirm`)).ok()).toBeTruthy()
+  await api.dispose()
+  return { exam: exam.number, doctor }
+}
+
+test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, baseURL }) => {
+  const { exam, doctor } = await examAndDoctor(baseURL ?? '', 'Gulnora')
+  await page.reload() // the till loaded its doctor list before this test added one
+  await expect(page.getByRole('tab', { name: 'Sotuv' })).toBeVisible()
+  await addByName(page, 'Kids', /Kids-01/)
+  const panel = page.getByRole('region', { name: /Shifokor va retsept/ })
+  await expect(panel).toContainText("Retseptni bog'lash uchun mijozni tanlang")
+  await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  const examBox = panel.getByRole('checkbox', { name: new RegExp(exam) })
+  await expect(panel.getByRole('table', { name: new RegExp(exam) })).toContainText('-2,00')
+  await examBox.check()
+  await panel.getByLabel("Yo'llagan shifokor").selectOption({ label: doctor })
+  await expect(panel.getByLabel("Yo'llanma turi")).toHaveValue('retsept')
+
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  const paid = page.getByRole('status').filter({ hasText: "To'landi:" })
+  const number = /To'landi: (S-[A-Z]+-\d+)/.exec((await paid.textContent()) ?? '')?.[1] ?? ''
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+
+  await openOrder(page, number)
+  const detail = page.getByRole('article')
+  await expect(detail).toContainText(doctor)
+  await expect(detail).toContainText("Retsept (ko'zoynak)")
+  await expect(detail.getByRole('link', { name: `${exam}: chop etish` })).toBeVisible()
+
+  // the exam is taken now: another sale for the same customer cannot link it again
+  await page.getByRole('tab', { name: 'Sotuv' }).click()
+  await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await expect(panel.getByRole('checkbox', { name: new RegExp(exam) })).toBeDisabled()
+  await expect(panel).toContainText("boshqa buyurtmaga bog'langan")
+  await page.getByRole('button', { name: 'Olib tashlash' }).click()
+})
+
+test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ page }) => {
+  await page.getByRole('tab', { name: /Smena/ }).click()
+  // drafts left by abandoned sales block closing: the list lets the cashier cancel them
+  const drafts = page.getByRole('list', { name: 'Qoralama buyurtmalar' })
+  await page.waitForLoadState('networkidle') // the drafts query has answered
+  while ((await drafts.getByRole('button', { name: 'Bekor qilish' }).count()) > 0) {
+    page.once('dialog', (d) => void d.accept())
+    const before = await drafts.getByRole('listitem').count()
+    await drafts.getByRole('button', { name: 'Bekor qilish' }).first().click()
+    await expect(drafts.getByRole('listitem')).toHaveCount(before - 1)
+  }
+  const x = page.getByRole('region', { name: /X-hisobot/ })
+  await expect(x.getByRole('row', { name: /Cheklar soni/ })).not.toContainText(/\b0$/)
+
+  const outRow = x.getByRole('row', { name: /Kassadan olindi/ }).getByRole('cell')
+  await expect(outRow).toBeVisible()
+  const outBefore = sum(await outRow.textContent())
+  await page.getByLabel('Olish (seyfga)').check()
+  await page.getByLabel("Summa (so'm)").fill('50000')
+  await page.getByLabel('Sabab').fill('Seyfga topshirildi')
+  await page.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(page.getByText('Saqlandi')).toBeVisible()
+  await expect.poll(async () => sum(await outRow.textContent())).toBe(outBefore + 50000)
+
+  const expected = sum(await x.getByRole('row', { name: /Kutilgan naqd/ }).getByRole('cell').textContent())
+  await page.getByLabel("Kassada sanalgan naqd (so'm)").fill(String(expected))
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Smenani yopish' }).click()
+
+  const z = page.getByRole('region', { name: /Smena yopildi/ })
+  await expect(z).toBeVisible()
+  await expect(z.getByRole('row', { name: /^Farq/ })).toContainText("0 so'm")
+  await page.getByRole('button', { name: 'Tushunarli' }).click()
+  await expect(page.getByRole('button', { name: 'Smenani ochish' })).toBeVisible()
+})
+
+test('Samarqand kassiri faqat o\'z filiali kassasini ko\'radi', async ({ page }) => {
+  await logout(page) // waits for the server to end the session
+  await login(page, 'cashierSam')
+  await menu(page).getByRole('link', { name: 'Kassa' }).click()
+  await expect(page.getByText(/Samarqand kassa 1/).first()).toBeVisible() // shown with or without an open shift
+  await expect(page.getByText(/Chilonzor kassa 1/)).toHaveCount(0)
+})
+
+async function chlId(page: Page): Promise<string> {
+  const r = await page.request.get('/api/v1/branches')
+  return ((await r.json()) as { id: string; code: string }[]).find((b) => b.code === 'CHL')?.id ?? ''
+}

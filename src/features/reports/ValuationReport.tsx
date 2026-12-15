@@ -1,0 +1,109 @@
+import { useMe } from '@/api/auth'
+import { errorMessage } from '@/api/errors'
+import { useValuation, valuationParams, xlsxUrl } from '@/api/reports'
+import type { ValuationBy } from '@/api/reports'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Alert, PageSpinner } from '@/components/ui'
+import { sumQtys } from '@/lib/money'
+import { hasPerm } from '@/lib/permissions'
+import { useChoiceParam } from '@/lib/urlParams'
+import { formatMoney, formatQty } from '@/lib/format'
+import { ShowMore } from '@/components/ShowMore'
+import { useShowMore } from '@/lib/useShowMore'
+
+import { BranchFilter, ExcelLink, Select, Stat } from './Filters'
+import { pctOf, sumMoney } from './totals'
+import { usePeriod } from './usePeriod'
+
+const BY: [ValuationBy, string][] = [
+  ['branch', 'Filial'],
+  ['category', 'Kategoriya'],
+  ['product', 'Mahsulot'],
+  ['location', 'Lokatsiya'],
+]
+
+export function ValuationReport() {
+  const me = useMe().data
+  const allowed = hasPerm(me, 'cost.view')
+  const [period, setPeriod] = usePeriod()
+  const [by, setBy] = useChoiceParam<ValuationBy>(
+    'vby',
+    BY.map(([k]) => k),
+    'branch',
+  )
+  const params = valuationParams(period.branchId, by)
+  const report = useValuation(params, allowed)
+  const rows = report.data ?? []
+  const [limit, showMore] = useShowMore(JSON.stringify(params))
+  const maxValue = Math.max(0, ...rows.map((r) => Number(r.value)))
+  const byLabel = BY.find(([k]) => k === by)?.[1] ?? ''
+
+  if (!allowed) return <Alert>Ombor qiymatini ko'rish uchun tannarxni ko'rish huquqi kerak</Alert>
+  return (
+    <section aria-label="Ombor qiymati" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <Select id="valuation-by" label="Guruhlash" value={by} onChange={(v) => setBy(v as ValuationBy)}>
+          {BY.map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </Select>
+        <BranchFilter value={period.branchId} onChange={(branch) => setPeriod({ branch })} />
+        <ExcelLink href={xlsxUrl('/reports/stock-valuation', params)} />
+      </div>
+      <p className="text-sm text-muted">Hozirgi qoldiq o'rtacha tannarxda (yo'ldagi tovarlar bilan birga).</p>
+      {report.isError && <Alert>{errorMessage(report.error)}</Alert>}
+      {report.isPending && <PageSpinner />}
+      {report.data && (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Jami qiymat" value={formatMoney(sumMoney(rows, (r) => r.value))} />
+            <Stat label="Jami miqdor" value={formatQty(sumQtys(rows.map((r) => r.qty)))} />
+          </dl>
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted">Omborda tovar yo'q</p>
+          ) : (
+            <>
+              <div
+                className={`${WRAP} ${report.isFetching ? 'opacity-60' : ''}`}
+                aria-busy={report.isFetching || undefined}
+              >
+                <table className={TABLE}>
+                  <caption className="sr-only">Ombor qiymati: {byLabel} bo'yicha</caption>
+                  <thead>
+                    <tr>
+                      <th className={TH}>{byLabel}</th>
+                      <th className={`${TH} ${NUM}`}>Mahsulot turlari</th>
+                      <th className={`${TH} ${NUM}`}>Miqdor</th>
+                      <th className={`${TH} ${NUM}`}>Qiymati</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(0, limit).map((r, i) => (
+                      <tr key={r.key ?? `${r.name}#${i}`}>
+                        <td className={TD}>
+                          {r.name}
+                          <span className="mt-1 block h-1.5 rounded bg-line-soft" aria-hidden>
+                            <span
+                              className="block h-1.5 rounded bg-coat"
+                              style={{ width: `${pctOf(r.value, maxValue)}%` }}
+                            />
+                          </span>
+                        </td>
+                        <td className={`${TD} ${NUM}`}>{formatQty(String(r.items))}</td>
+                        <td className={`${TD} ${NUM}`}>{formatQty(r.qty)}</td>
+                        <td className={`${TD} ${NUM}`}>{formatMoney(r.value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ShowMore shown={Math.min(limit, rows.length)} total={rows.length} onMore={showMore} />
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

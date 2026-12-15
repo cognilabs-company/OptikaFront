@@ -1,0 +1,461 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { api } from '@/api/client'
+import { UncertainResult, httpStatus } from '@/api/errors'
+import type {
+  CashMoveIn,
+  Customer,
+  Debt,
+  DiagnosisType,
+  Doctor,
+  Exam,
+  LineIn,
+  Order,
+  Page,
+  PayLine,
+  Payment,
+  Register,
+  Session,
+  SessionSummary,
+  Variant,
+} from '@/api/types'
+import { toMilli, toTiyin } from '@/lib/money'
+
+export const posKeys = {
+  registers: (branchId: string) => ['pos', 'registers', branchId] as const,
+  openSession: (registerId: string) => ['pos', 'session-open', registerId] as const,
+  summary: (sessionId: string) => ['pos', 'session-summary', sessionId] as const,
+  variants: (branchId: string, q: string) => ['pos', 'variants', branchId, q] as const,
+  availability: (branchId: string, ids: readonly string[]) => ['pos', 'availability', branchId, ids] as const,
+  customers: (q: string) => ['pos', 'customers', q] as const,
+  drafts: (sessionId: string) => ['pos', 'drafts', sessionId] as const,
+  orders: ['pos', 'orders'] as const,
+  orderList: (p: OrderFilter) => ['pos', 'orders', 'list', p] as const,
+  order: (id: string) => ['pos', 'orders', 'one', id] as const,
+  debt: (customerId: string) => ['pos', 'debt', customerId] as const,
+  doctors: (branchId: string) => ['pos', 'doctors', branchId] as const,
+  exams: (customerId: string) => ['pos', 'exams', customerId] as const,
+}
+
+export function useRegisters(branchId: string | undefined) {
+  return useQuery({
+    queryKey: posKeys.registers(branchId ?? ''),
+    queryFn: async () => (await api.get<Register[]>('/pos/registers', { params: { branch_id: branchId } })).data,
+    enabled: Boolean(branchId),
+    select: (rows) => rows.filter((r) => r.is_active),
+  })
+}
+
+/** The register's open session, or null. */
+export function useOpenSession(registerId: string | undefined) {
+  return useQuery({
+    queryKey: posKeys.openSession(registerId ?? ''),
+    queryFn: async () => {
+      const page = (
+        await api.get<Page<Session>>('/pos/sessions', {
+          params: { register_id: registerId, status: 'open', limit: 1 },
+        })
+      ).data
+      return page.items[0] ?? null
+    },
+    enabled: Boolean(registerId),
+  })
+}
+
+export function useSessionSummary(sessionId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: posKeys.summary(sessionId ?? ''),
+    queryFn: async () => (await api.get<SessionSummary>(`/pos/sessions/${sessionId}`)).data,
+    enabled: Boolean(sessionId) && enabled,
+  })
+}
+
+export function useOpenSessionMutation(registerId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (openingCash: string) =>
+      (await api.post<Session>('/pos/sessions', { register_id: registerId, opening_cash: openingCash })).data,
+    onSuccess: (s) => qc.setQueryData(posKeys.openSession(registerId), s),
+  })
+}
+
+export function useCashMove(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    // counter_account has a server default (5011 safe); openapi-typescript marks defaulted fields as required
+    mutationFn: (body: Omit<CashMoveIn, 'counter_account'> & { counter_account?: string }) =>
+      api.post(`/pos/sessions/${sessionId}/cash`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
+  })
+}
+
+/** The Z report is handed to `onClosed` BEFORE the open-session query refetches (which unmounts the form). */
+export function useCloseSession(registerId: string, sessionId: string, onClosed: (z: SessionSummary) => void) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { counted_cash: string; note?: string }) =>
+      (await api.post<SessionSummary>(`/pos/sessions/${sessionId}/close`, body)).data,
+    onSuccess: async (z) => {
+      onClosed(z)
+      await qc.invalidateQueries({ queryKey: posKeys.openSession(registerId) })
+    },
+  })
+}
+
+/** Name / SKU / barcode search with the branch price. */
+export function useVariantSearch(branchId: string | undefined, q: string) {
+  return useQuery({
+    queryKey: posKeys.variants(branchId ?? '', q),
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Page<Variant>>('/catalog/variants', {
+          params: { q, branch_id: branchId, limit: 20 },
+          signal,
+        })
+      ).data.items,
+    enabled: Boolean(branchId) && q.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  })
+}
+
+/** Scanner: an exact barcode, or null when unknown (404). */
+export async function variantByBarcode(code: string, branchId: string): Promise<Variant | null> {
+  try {
+    return (await api.get<Variant>(`/catalog/barcode/${encodeURIComponent(code)}`, { params: { branch_id: branchId } }))
+      .data
+  } catch (err) {
+    if (httpStatus(err) === 404) return null
+    throw err
+  }
+}
+
+/** On-hand quantity per variant in the branch (sellable internal locations). */
+export function useAvailability(branchId: string | undefined, variantIds: readonly string[], enabled = true) {
+  const ids = [...new Set(variantIds)].sort()
+  return useQuery({
+    queryKey: posKeys.availability(branchId ?? '', ids),
+    queryFn: async () =>
+      (
+        await api.get<Record<string, string>>('/stock/availability', {
+          params: { branch_id: branchId, variant_ids: ids },
+          paramsSerializer: { indexes: null }, // variant_ids=a&variant_ids=b (FastAPI list query)
+        })
+      ).data,
+    enabled: enabled && Boolean(branchId) && ids.length > 0,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useCustomerSearch(q: string) {
+  return useQuery({
+    queryKey: posKeys.customers(q),
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<Customer>>('/customers', { params: { q, limit: 10 }, signal })).data.items,
+    enabled: q.length >= 2,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export interface DraftInput {
+  sessionId: string
+  customerId: string | null
+  doctorId: string | null
+  diagnosisType: DiagnosisType | null
+  examIds: string[]
+  lines: LineIn[]
+}
+
+/** Save and pay share this key: while either runs, the sale screen is locked (useIsMutating). */
+export const checkoutKey = ['pos', 'checkout'] as const
+
+async function getOrder(orderId: string): Promise<Order> {
+  return (await api.get<Order>(`/pos/orders/${orderId}`)).data
+}
+
+/** Creates the draft order, or rewrites the existing draft's lines/customer (server prices are authoritative). */
+export function useSaveDraft(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: checkoutKey,
+    // after an error too: a 409 "exam linked elsewhere" must show which exam is taken now
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.orders }),
+        qc.invalidateQueries({ queryKey: ['pos', 'exams'] }),
+      ]),
+    mutationFn: async ({ draftId, input }: { draftId: string | null; input: DraftInput }) => {
+      // all fields every time: a PATCH must also clear a doctor or prescription the cashier removed
+      const body = {
+        customer_id: input.customerId,
+        doctor_id: input.doctorId,
+        diagnosis_type: input.diagnosisType,
+        exam_ids: input.examIds,
+        lines: input.lines,
+      }
+      if (draftId) return (await api.patch<Order>(`/pos/orders/${draftId}`, body)).data
+      return (await api.post<Order>('/pos/orders', { session_id: input.sessionId, ...body })).data
+    },
+  })
+}
+
+/**
+ * Pays the draft. If the request fails (timeout, dropped connection, 409), the order is re-read: when the server
+ * did commit the payment, that is a success. The cashier must never be asked to take the money twice.
+ */
+export function usePayOrder(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: checkoutKey,
+    mutationFn: async ({ orderId, payments }: { orderId: string; payments: PayLine[] }) => {
+      try {
+        return (await api.post<Order>(`/pos/orders/${orderId}/pay`, { session_id: sessionId, payments })).data
+      } catch (err) {
+        const s = httpStatus(err)
+        if (s === undefined || s === 409 || s >= 500) {
+          const order = await getOrder(orderId).catch(() => null)
+          if (order?.status === 'paid') return order
+        }
+        throw err
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: ['pos', 'availability'] }), // stock just changed
+        qc.invalidateQueries({ queryKey: posKeys.orders }), // a pre-order paid from the orders tab
+        qc.invalidateQueries({ queryKey: ['pos', 'debt'] }), // a nasiya sale raised the customer's debt
+        qc.invalidateQueries({ queryKey: ['pos', 'exams'] }), // the linked exam now belongs to this order
+      ])
+    },
+  })
+}
+
+/** After a failed draft save: the draft's real state (paid elsewhere / gone), or null when unknown. */
+export async function draftState(orderId: string): Promise<Order | null> {
+  return getOrder(orderId).catch(() => null)
+}
+
+export function receiptUrl(orderId: string): string {
+  return `/api/v1/pos/orders/${orderId}/receipt`
+}
+
+/** Unfinished (draft) orders of the session: they block closing it until paid or cancelled. */
+export function useSessionDrafts(sessionId: string) {
+  return useQuery({
+    queryKey: posKeys.drafts(sessionId),
+    queryFn: async () =>
+      (
+        await api.get<Page<Order>>('/pos/orders', {
+          params: { session_id: sessionId, status: 'draft', limit: 100 },
+        })
+      ).data,
+  })
+}
+
+/** Cancels an unpaid draft (a sale the customer walked away from). */
+export function useCancelDraft(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: checkoutKey,
+    mutationFn: async (orderId: string) => (await api.post<Order>(`/pos/orders/${orderId}/cancel`)).data,
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.orders }),
+        qc.invalidateQueries({ queryKey: ['pos', 'exams'] }), // cancelling frees its exams
+      ]),
+  })
+}
+
+// ---- orders after the sale: pre-orders, delivery, refunds, customer debt
+
+export interface OrderFilter {
+  branchId: string
+  q: string
+  view: 'all' | 'preorders'
+  offset: number
+}
+
+export const ORDERS_PAGE = 20
+
+/** Orders of the till's branch, newest first (a cashier without pos.order.read_all sees only their own). */
+export function useOrders(f: OrderFilter) {
+  return useQuery({
+    queryKey: posKeys.orderList(f),
+    placeholderData: keepPreviousData,
+    staleTime: 0, // another till may have just paid, delivered or refunded
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Page<Order>>('/pos/orders', {
+          signal,
+          params: {
+            branch_id: f.branchId,
+            q: f.q || undefined,
+            preorder: f.view === 'preorders' || undefined,
+            limit: ORDERS_PAGE,
+            offset: f.offset,
+          },
+        })
+      ).data,
+  })
+}
+
+export function useOrder(orderId: string | null) {
+  return useQuery({
+    queryKey: posKeys.order(orderId ?? ''),
+    queryFn: () => getOrder(orderId ?? ''),
+    enabled: orderId !== null,
+    staleTime: 0,
+  })
+}
+
+export type OrderAction =
+  | { kind: 'ready' }
+  | { kind: 'deliver' }
+  | { kind: 'deposit'; method_id: string; amount: string }
+  | { kind: 'cancel'; method_id?: string }
+  | { kind: 'refund'; method_id: string; reason: string; lines: { line_id: string; qty: string }[] }
+
+/** Body of each action; the server checks every rule again (status, limits, permissions). */
+function actionRequest(sessionId: string, a: OrderAction): [string, unknown] {
+  switch (a.kind) {
+    case 'ready':
+      return ['ready', undefined]
+    case 'deliver':
+      return ['deliver', { lines: [] }]
+    case 'deposit':
+      return ['deposit', { session_id: sessionId, method_id: a.method_id, amount: a.amount }]
+    case 'cancel':
+      return ['cancel', a.method_id ? { session_id: sessionId, method_id: a.method_id } : undefined]
+    case 'refund':
+      return ['refund', { session_id: sessionId, method_id: a.method_id, reason: a.reason || null, lines: a.lines }]
+  }
+}
+
+const ambiguous = (s: number | undefined) => s === undefined || s >= 500
+
+function returnedSoFar(o: Order): bigint {
+  return o.lines.reduce((sum, l) => sum + toMilli(l.qty_returned), 0n)
+}
+
+/**
+ * Did an action whose answer was lost land after all? Re-reads the order: a change that is there counts as success,
+ * no change means it is safe to try again, and an unreadable state is UncertainResult (never a blind retry).
+ */
+async function settle(before: Order, action: OrderAction, err: unknown): Promise<Order> {
+  const s = httpStatus(err)
+  const money = action.kind === 'deposit' || action.kind === 'cancel' || action.kind === 'refund'
+  if (!money || !(ambiguous(s) || (action.kind === 'cancel' && s === 409))) throw err
+  const now = await getOrder(before.id).catch(() => null)
+  if (now === null) throw new UncertainResult()
+  if (action.kind === 'deposit' && toTiyin(now.deposit_total) > toTiyin(before.deposit_total)) return now
+  if (action.kind === 'cancel' && now.status === 'cancelled') return now
+  if (action.kind === 'refund' && returnedSoFar(now) > returnedSoFar(before)) {
+    const ret = await api
+      .get<Page<Order>>('/pos/orders', { params: { return_of_id: before.id, limit: 1 } })
+      .then((r) => r.data.items[0] ?? null)
+      .catch(() => null)
+    if (ret) return ret
+    throw new UncertainResult()
+  }
+  throw err
+}
+
+/**
+ * Actions on an existing order. Returns the affected order (for a refund: the new return order). Lost answers of
+ * money actions are settled by re-reading, so the cashier is never led to pay out or take money twice.
+ */
+export function useOrderAction(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: checkoutKey,
+    mutationFn: async ({ order, action }: { order: Order; action: OrderAction }) => {
+      const [path, body] = actionRequest(sessionId, action)
+      try {
+        return (await api.post<Order>(`/pos/orders/${order.id}/${path}`, body)).data
+      } catch (err) {
+        return settle(order, action, err)
+      }
+    },
+    // also after an error: what the screen shows must be the server's state before anything is tried again
+    onSettled: async (_res, _err, { order }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.orders }),
+        qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: ['pos', 'availability'] }),
+        order.customer_id ? qc.invalidateQueries({ queryKey: posKeys.debt(order.customer_id) }) : null,
+      ])
+    },
+  })
+}
+
+async function getDebt(customerId: string): Promise<Debt> {
+  return (await api.get<Debt>(`/pos/customers/${customerId}/debt`)).data
+}
+
+export function useCustomerDebt(customerId: string | null) {
+  return useQuery({
+    queryKey: posKeys.debt(customerId ?? ''),
+    queryFn: () => getDebt(customerId ?? ''),
+    enabled: customerId !== null,
+    staleTime: 0, // read fresh whenever the customer is picked: money is taken against it
+  })
+}
+
+/** The customer pays off their nasiya debt (not tied to one order). A lost answer is settled by re-reading the debt. */
+export function usePayDebt(sessionId: string, customerId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { method_id: string; amount: string; owedBefore: bigint }) => {
+      try {
+        return (
+          await api.post<Payment>(`/pos/customers/${customerId}/pay-debt`, {
+            session_id: sessionId,
+            method_id: v.method_id,
+            amount: v.amount,
+          })
+        ).data
+      } catch (err) {
+        if (!ambiguous(httpStatus(err))) throw err
+        const now = await getDebt(customerId).catch(() => null)
+        if (now === null) throw new UncertainResult()
+        if (toTiyin(now.debt) <= v.owedBefore - toTiyin(v.amount)) return null // it did go through
+        throw err
+      }
+    },
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.debt(customerId) }),
+        qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
+      ]),
+  })
+}
+
+// ---- referring doctor and the customer's eye exams (prescriptions) for a glasses sale
+
+/** Active doctors who work with this branch. */
+export function useDoctors(branchId: string) {
+  return useQuery({
+    queryKey: posKeys.doctors(branchId),
+    queryFn: async () => (await api.get<Doctor[]>('/doctors', { params: { branch_id: branchId } })).data,
+  })
+}
+
+/** The customer's exams, newest first (cancelled ones left out: they are not a prescription). */
+export function useCustomerExams(customerId: string | null) {
+  return useQuery({
+    queryKey: posKeys.exams(customerId ?? ''),
+    queryFn: async () =>
+      (await api.get<Exam[]>(`/customers/${customerId}/exams`)).data.filter((e) => e.status !== 'cancelled'),
+    enabled: customerId !== null,
+    staleTime: 0, // another till may have just linked one
+  })
+}
+
+export function examPrintUrl(examId: string): string {
+  return `/api/v1/exams/${examId}/print`
+}

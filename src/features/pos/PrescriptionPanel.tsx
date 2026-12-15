@@ -1,0 +1,140 @@
+import { useId } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+
+import { errorMessage } from '@/api/errors'
+import { useCustomerExams, useDoctors } from '@/api/pos'
+import type { DiagnosisType, Exam, Register } from '@/api/types'
+import { Alert } from '@/components/ui'
+import { useCart } from '@/features/pos/cartStore'
+import { DIAGNOSIS } from '@/features/pos/clinicLabels'
+import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
+import { formatDate } from '@/lib/format'
+
+/**
+ * A glasses sale is made by a prescription: the cashier links the customer's eye exam to the order and names
+ * the referring doctor (it decides the doctor's commission). Both are optional for a plain sale.
+ */
+export function PrescriptionPanel({ register }: { register: Register }) {
+  const id = useId()
+  const { customer, doctorId, diagnosis, examIds, draftId } = useCart(
+    useShallow((s) => ({
+      customer: s.customer,
+      doctorId: s.doctorId,
+      diagnosis: s.diagnosis,
+      examIds: s.examIds,
+      draftId: s.draft?.id ?? null,
+    })),
+  )
+  const setDoctor = useCart((s) => s.setDoctor)
+  const toggleExam = useCart((s) => s.toggleExam)
+  const doctors = useDoctors(register.branch_id)
+  const exams = useCustomerExams(customer?.id ?? null)
+
+  const pickExam = (e: Exam, on: boolean) => {
+    toggleExam(e.id, on)
+    // the exam names who examined the customer: take it over unless the cashier chose a doctor already
+    // (only a doctor of this branch's list: the select must be able to show what is sent)
+    const known = doctors.data?.some((d) => d.id === e.doctor_id)
+    if (on && !doctorId && e.doctor_id && known) setDoctor(e.doctor_id, e.diagnosis_type)
+  }
+
+  return (
+    <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3 rounded-md border border-line bg-surface p-3">
+      <h2 id={`${id}-h`} className="text-sm font-medium text-ink">
+        Shifokor va retsept (ixtiyoriy)
+      </h2>
+      {doctors.isError && <Alert>{errorMessage(doctors.error)}</Alert>}
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-d`} className="text-xs text-muted">
+            Yo'llagan shifokor
+          </label>
+          <select
+            id={`${id}-d`}
+            name="doctor"
+            value={doctorId ?? ''}
+            onChange={(e) => setDoctor(e.target.value || null, diagnosis ?? 'retsept')}
+            className="rounded-md border border-field bg-surface px-2 py-1.5 text-sm text-ink"
+          >
+            <option value="">Shifokorsiz</option>
+            {(doctors.data ?? []).map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.full_name}
+                {d.clinic ? `, ${d.clinic}` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+        {doctorId && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-t`} className="text-xs text-muted">
+              Yo'llanma turi
+            </label>
+            <select
+              id={`${id}-t`}
+              name="diagnosis"
+              value={diagnosis ?? 'retsept'}
+              onChange={(e) => setDoctor(doctorId, e.target.value as DiagnosisType)}
+              className="rounded-md border border-field bg-surface px-2 py-1.5 text-sm text-ink"
+            >
+              {Object.entries(DIAGNOSIS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {!customer ? (
+        <p className="text-xs text-muted">Retseptni bog'lash uchun mijozni tanlang.</p>
+      ) : exams.isError ? (
+        <Alert>{errorMessage(exams.error)}</Alert>
+      ) : exams.isPending ? (
+        <p className="text-xs text-muted">Ko'riklar yuklanmoqda…</p>
+      ) : exams.data.length === 0 ? (
+        <p className="text-xs text-muted">Bu mijozning ko'rigi yo'q.</p>
+      ) : (
+        <ul aria-label="Mijozning ko'riklari" className="flex flex-col gap-2">
+          {exams.data
+            // the latest five, and any linked one wherever it is in the list
+            .filter((e, i) => i < 5 || examIds.includes(e.id))
+            .map((e) => {
+              const elsewhere = e.order_id !== null && e.order_id !== draftId
+              const checked = examIds.includes(e.id)
+              // only a confirmed exam is a prescription (the server refuses the rest); a checked one can be unchecked
+              const blocked = (elsewhere || e.status !== 'confirmed') && !checked
+              return (
+                <li key={e.id} className="rounded-md border border-line-soft p-2">
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={checked}
+                      disabled={blocked}
+                      onChange={(ev) => pickExam(e, ev.target.checked)}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                      <span className="font-medium text-ink">{e.number}</span>
+                      <span className="text-muted">{formatDate(e.exam_at)}</span>
+                      {e.status === 'draft' && <span className="text-xs text-warn">tasdiqlanmagan</span>}
+                      {elsewhere && <span className="text-xs text-muted">boshqa buyurtmaga bog'langan</span>}
+                    </span>
+                  </label>
+                  <div className="mt-1 pl-6">
+                    <PrescriptionTable exam={e} />
+                    {e.recommendation && <p className="mt-1 text-xs text-muted">{e.recommendation}</p>}
+                    <ExamPrintLink exam={e} />
+                  </div>
+                </li>
+              )
+            })}
+        </ul>
+      )}
+      {exams.data && exams.data.length > 5 && (
+        <p className="text-xs text-muted">Oxirgi 5 ta ko'rik ko'rsatilgan (jami {exams.data.length} ta).</p>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+
+import { login, logout, menu } from './helpers'
+
+test("optometrist: yangi mijoz, ko'rik qiymatlari tekshiriladi, saqlab tasdiqlanadi", async ({ page }) => {
+  const run = Date.now().toString().slice(-7)
+  const name = `E2E Mijoz ${run}`
+  await login(page, 'optometrist')
+  await menu(page).getByRole('link', { name: "Ko'riklar" }).click()
+  await expect(page.getByRole('heading', { name: "Ko'riklar" })).toBeVisible()
+  await page.getByRole('link', { name: "Yangi ko'rik" }).click()
+
+  // a new customer typed in on the spot
+  await page.getByLabel('Mijoz: ism yoki telefon').fill(name)
+  await page.getByRole('button', { name: 'Yangi mijoz' }).click()
+  const add = page.getByRole('form', { name: 'Yangi mijoz' })
+  await expect(add.getByLabel('F.I.Sh.')).toHaveValue(name)
+  await add.getByLabel('Telefon').fill(`+99893${run}`)
+  await add.getByRole('button', { name: "Mijozni qo'shish" }).click()
+  await expect(page.getByText(name)).toBeVisible()
+
+  // the server's rules are checked as the values are typed
+  await page.getByLabel('OD SPH').fill('-1,5')
+  await page.getByLabel('OD CYL').fill('-0,5')
+  await expect(page.getByText('CYL bor: AX kerak')).toBeVisible()
+  await page.getByLabel('OD AX').fill('90')
+  await page.getByLabel('OS SPH').fill('-1.3')
+  await expect(page.getByText('0,25 qadam')).toBeVisible()
+  await page.getByLabel('OS SPH').fill('-1.25')
+  await page.getByLabel('OD PD uzoq').fill('31')
+  await page.getByLabel('OS PD uzoq').fill('31,5')
+  await page.getByLabel('Tavsiya').fill("Uzoq masofa uchun ko'zoynak")
+  await expect(page.getByText("Saqlanmagan o'zgarishlar bor")).toBeVisible()
+
+  await page.getByRole('button', { name: 'Saqlash va tasdiqlash' }).click()
+  await expect(page).toHaveURL(/\/exams\/[\w-]+$/)
+  await expect(page.getByText('Tasdiqlangan', { exact: true })).toBeVisible()
+  const number = (await page.getByRole('heading', { level: 1 }).textContent()) ?? ''
+  expect(number).toMatch(/^EX-/)
+  const od = page.getByRole('row', { name: /^OD/ })
+  await expect(od).toContainText('-1,50')
+  await expect(od).toContainText('90°')
+  await expect(page.getByRole('row', { name: /^OS/ })).toContainText('31,5')
+  await expect(page.getByRole('button', { name: 'Qoralamaga qaytarish' })).toBeVisible()
+
+  // found in the list by the customer's name
+  await page.getByRole('navigation', { name: "Yo'l" }).getByRole('link', { name: "Ko'riklar" }).click()
+  await page.getByLabel('Qidirish: raqam, mijoz yoki telefon').fill(name)
+  await expect(page.getByRole('link', { name: number })).toBeVisible()
+  await expect(page.getByRole('row', { name: new RegExp(number) })).toContainText('Tasdiqlangan')
+})
+
+test("qoralama ko'rik: saqlanadi, keyin tahrirlanadi; kassir faqat ko'radi", async ({ page }) => {
+  await login(page, 'optometrist')
+  await page.goto('/exams/new')
+  await page.getByLabel('Mijoz: ism yoki telefon').fill('Timur')
+  await page
+    .getByRole('list', { name: 'Topilgan mijozlar' })
+    .getByRole('button', { name: /Timur Rasulov/ })
+    .click()
+  await page.getByLabel('OD SPH').fill('+0,75')
+  await page.getByRole('button', { name: "Ko'rikni saqlash" }).click()
+  await expect(page.getByText('Qoralama', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('OD SPH')).toHaveValue('0.75') // back from the server
+  await page.getByLabel('OS SPH').fill('1')
+  await page.getByRole('button', { name: 'Saqlash', exact: true }).click()
+  await expect(page.getByText("Saqlanmagan o'zgarishlar bor")).toHaveCount(0)
+  const url = page.url()
+
+  await logout(page)
+  await login(page, 'cashier')
+  await page.goto(url)
+  await expect(page.getByText('Qoralama', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('OD SPH')).toHaveCount(0) // read-only for a cashier
+  await expect(page.getByRole('row', { name: /^OS/ })).toContainText('+1,00')
+  await expect(page.getByRole('link', { name: "Yangi ko'rik" })).toHaveCount(0)
+})
