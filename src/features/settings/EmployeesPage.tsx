@@ -1,0 +1,208 @@
+import { useState } from 'react'
+
+import { useMe } from '@/api/auth'
+import { type Employee, type Position, useAllBranches, useEmployees, useSaveEmployee, useUsers } from '@/api/settings'
+import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
+import { Pager } from '@/components/Pager'
+import { Select } from '@/components/Select'
+import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { formatMoney, formatPercent } from '@/lib/format'
+import { hasPerm } from '@/lib/permissions'
+import { useChoiceParam, usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
+import { useSearchParams } from 'react-router-dom'
+
+import { FormModal, SectionBar } from './form'
+import { decimalOrNull, fieldErrors, orNull } from './formUtils'
+import { ListShell } from './ListShell'
+import { POSITION_LABEL } from './labels'
+
+const POSITIONS = Object.keys(POSITION_LABEL)
+const ACTIVE = ['', 'true', 'false'] as const
+
+export function EmployeesPage() {
+  const branches = useAllBranches()
+  const [params] = useSearchParams()
+  const setParams = useSetParams()
+  const branchId = params.get('branch') ?? ''
+  const [position, setPosition] = useChoiceParam<string>('position', POSITIONS, '')
+  const [active, setActive] = useChoiceParam<'' | 'true' | 'false'>('active', ACTIVE, '')
+  const [text, q, setQ] = useSearchParam('q')
+  const [offset, setOffset] = usePaging()
+  const list = useEmployees({ branchId, position, active, q, offset })
+  const [target, setTarget] = useState<Employee | 'new' | null>(null)
+  const canManage = hasPerm(useMe().data, 'org.employee.manage')
+  const page = list.data
+  const branchName = (id: string) => branches.data?.find((b) => b.id === id)?.name ?? '—'
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SectionBar
+        title="Xodimlar"
+        hint="PIN — kassada tez kirish uchun 4 xonali kod."
+        actions={
+          canManage && (
+            <Button icon={<IconPlus size={16} />} onClick={() => setTarget('new')}>
+              Yangi xodim
+            </Button>
+          )
+        }
+      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <TextField label="Qidirish" type="search" placeholder="Ism yoki telefon" value={text} onChange={(e) => setQ(e.target.value)} />
+        <Select
+          label="Filial"
+          value={branchId}
+          onChange={(v) => setParams({ branch: v })}
+          options={[{ value: '', label: 'Hammasi' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
+        />
+        <Select label="Lavozim" value={position} onChange={setPosition} options={[{ value: '', label: 'Hammasi' }, ...Object.entries(POSITION_LABEL).map(([v, l]) => ({ value: v, label: l }))]} />
+        <Select
+          label="Holat"
+          value={active}
+          onChange={(v) => setActive(v as '' | 'true' | 'false')}
+          options={[
+            { value: '', label: 'Hammasi' },
+            { value: 'true', label: 'Faol' },
+            { value: 'false', label: 'Nofaol' },
+          ]}
+        />
+      </div>
+      <ListShell
+        query={list}
+        isEmpty={page?.items.length === 0}
+        empty={{ icon: <IconUsers size={22} />, title: 'Xodim topilmadi', hint: "Filtrlarni o'zgartiring yoki yangi xodim qo'shing." }}
+      >
+        <div className={`${WRAP} ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+          <table className={TABLE}>
+            <thead>
+              <tr>
+                <th className={TH}>F.I.Sh.</th>
+                <th className={TH}>Lavozim</th>
+                <th className={TH}>Filial</th>
+                <th className={TH}>Telefon</th>
+                <th className={`${TH} ${NUM}`}>Komissiya</th>
+                <th className={`${TH} ${NUM}`}>Oylik reja</th>
+                <th className={TH}>PIN</th>
+                <th className={TH}>Holat</th>
+                <th className={TH}>
+                  <span className="sr-only">Amallar</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {page?.items.map((e) => (
+                <tr key={e.id} className={e.is_active ? '' : 'text-muted'}>
+                  <td className={`${TD} font-medium`}>{e.full_name}</td>
+                  <td className={TD}>{POSITION_LABEL[e.position] ?? e.position}</td>
+                  <td className={TD}>{branchName(e.branch_id)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{e.phone ?? '—'}</td>
+                  <td className={`${TD} ${NUM}`}>{formatPercent(e.seller_commission_pct)}</td>
+                  <td className={`${TD} ${NUM}`}>{formatMoney(e.kpi_monthly_target)}</td>
+                  <td className={TD}>{e.has_pin ? 'Bor' : '—'}</td>
+                  <td className={TD}>
+                    <Badge tone={e.is_active ? 'ok' : 'muted'}>{e.is_active ? 'Faol' : 'Nofaol'}</Badge>
+                  </td>
+                  <td className={`${TD} text-right`}>
+                    {canManage && (
+                      <Button variant="ghost" size="sm" icon={<IconEdit size={14} />} onClick={() => setTarget(e)} aria-label={`${e.full_name}ni tahrirlash`}>
+                        Tahrirlash
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </ListShell>
+      {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
+      {target && <EmployeeForm key={target === 'new' ? 'new' : target.id} employee={target === 'new' ? null : target} defaultBranch={branchId} onClose={() => setTarget(null)} />}
+    </div>
+  )
+}
+
+function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee | null; defaultBranch: string; onClose: () => void }) {
+  const save = useSaveEmployee()
+  const branches = useAllBranches()
+  const users = useUsers({ q: '', offset: 0, limit: 200 })
+  const init = {
+    full_name: employee?.full_name ?? '',
+    phone: employee?.phone ?? '',
+    position: (employee?.position ?? 'seller'),
+    branch_id: employee?.branch_id ?? defaultBranch,
+    pin: '',
+    seller_commission_pct: employee?.seller_commission_pct ?? '0',
+    kpi_monthly_target: employee?.kpi_monthly_target ?? '0',
+    user_id: employee?.user_id ?? '',
+    is_active: employee?.is_active ?? true,
+  }
+  const [v, setV] = useState(init)
+  const [local, setLocal] = useState<Record<string, string>>({})
+  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => setV((p) => ({ ...p, [k]: val }))
+  const dirty = JSON.stringify(v) !== JSON.stringify(init)
+  const fe = { ...fieldErrors(save.error), ...local }
+
+  const submit = () => {
+    const errs: Record<string, string> = {}
+    if (!v.full_name.trim()) errs.full_name = 'F.I.Sh. kiritilishi shart'
+    if (!v.branch_id) errs.branch_id = 'Filialni tanlang'
+    if (v.pin && !/^\d{4}$/.test(v.pin)) errs.pin = 'PIN aynan 4 ta raqam bo‘lsin'
+    const pct = decimalOrNull(v.seller_commission_pct)
+    const target = decimalOrNull(v.kpi_monthly_target)
+    if (pct === null || Number(pct) < 0 || Number(pct) > 100) errs.seller_commission_pct = '0 dan 100 gacha son kiriting'
+    if (target === null || Number(target) < 0) errs.kpi_monthly_target = "0 yoki undan katta son kiriting"
+    setLocal(errs)
+    if (Object.keys(errs).length || pct === null || target === null) return
+    const body = {
+      full_name: v.full_name.trim(),
+      phone: orNull(v.phone),
+      position: v.position,
+      branch_id: v.branch_id,
+      user_id: v.user_id || null,
+      seller_commission_pct: pct,
+      kpi_monthly_target: target,
+      pin: v.pin || null, // edit: sent only when typed (below)
+    }
+    if (employee) {
+      const { pin, ...rest } = body
+      save.mutate({ id: employee.id, body: { ...rest, ...(pin ? { pin } : {}), is_active: v.is_active } }, { onSuccess: onClose })
+    } else save.mutate({ body }, { onSuccess: onClose })
+  }
+
+  return (
+    <FormModal
+      title={employee ? `Xodim: ${employee.full_name}` : 'Yangi xodim'}
+      dirty={dirty}
+      pending={save.isPending}
+      error={save.error}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="F.I.Sh." value={v.full_name} onChange={(e) => set('full_name', e.target.value)} error={fe.full_name} />
+        <TextField label="Telefon" value={v.phone} onChange={(e) => set('phone', e.target.value)} error={fe.phone} inputMode="tel" />
+        <Select label="Lavozim" value={v.position} onChange={(x) => set('position', x as Position)} options={Object.entries(POSITION_LABEL).map(([k, l]) => ({ value: k, label: l }))} />
+        <Select label="Filial" value={v.branch_id} onChange={(x) => set('branch_id', x)} error={fe.branch_id} options={(branches.data ?? []).filter((b) => b.is_active || b.id === v.branch_id).map((b) => ({ value: b.id, label: b.name }))} />
+        <TextField
+          label="PIN"
+          value={v.pin}
+          onChange={(e) => set('pin', e.target.value.replace(/\D/g, '').slice(0, 4))}
+          error={fe.pin}
+          inputMode="numeric"
+          autoComplete="off"
+          hint={employee?.has_pin ? "PIN o'rnatilgan. Yangisini kiritsangiz, almashadi" : '4 xonali kod'}
+        />
+        <Select
+          label="Bog'langan foydalanuvchi"
+          value={v.user_id}
+          onChange={(x) => set('user_id', x)}
+          options={[{ value: '', label: "Bog'lanmagan" }, ...(users.data?.items ?? []).map((u) => ({ value: u.id, label: `${u.full_name} (${u.login})` }))]}
+        />
+        <TextField label="Sotuvchi komissiyasi, %" value={v.seller_commission_pct} onChange={(e) => set('seller_commission_pct', e.target.value)} error={fe.seller_commission_pct} inputMode="decimal" />
+        <TextField label="Oylik KPI rejasi, so'm" value={v.kpi_monthly_target} onChange={(e) => set('kpi_monthly_target', e.target.value)} error={fe.kpi_monthly_target} inputMode="decimal" />
+      </div>
+      {employee && <Checkbox label="Faol" checked={v.is_active} onChange={(e) => set('is_active', e.target.checked)} />}
+    </FormModal>
+  )
+}

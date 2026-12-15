@@ -1,9 +1,45 @@
+import { lazy } from 'react'
 import type { RouteObject } from 'react-router-dom'
 
 import { guard } from '@/app/guard'
-import { PageHeader } from '@/components/ui'
+import { SETTINGS_PERMS } from '@/layout/nav'
 
-// STUB from the lead: the helper owning this area replaces this whole file (keep the export name).
+import { SettingsLayout } from './SettingsLayout'
+
+const lazyPage = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(async () => ({ default: (await load())[name] }))
+
+const CompanyPage = lazyPage(() => import('./CompanyPage'), 'CompanyPage')
+const BranchesPage = lazyPage(() => import('./BranchesPage'), 'BranchesPage')
+const UsersPage = lazyPage(() => import('./UsersPage'), 'UsersPage')
+const RolesPage = lazyPage(() => import('./RolesPage'), 'RolesPage')
+const EmployeesPage = lazyPage(() => import('./EmployeesPage'), 'EmployeesPage')
+const RegistersPage = lazyPage(() => import('./RegistersPage'), 'RegistersPage')
+const MethodsPage = lazyPage(() => import('./MethodsPage'), 'MethodsPage')
+const LocationsPage = lazyPage(() => import('./LocationsPage'), 'LocationsPage')
+const RegionsPage = lazyPage(() => import('./RegionsPage'), 'RegionsPage')
+const GeneralPage = lazyPage(() => import('./GeneralPage'), 'GeneralPage')
+const JobsPage = lazyPage(() => import('./JobsPage'), 'JobsPage')
+const AuditPage = lazyPage(() => import('./AuditPage'), 'AuditPage')
+
 export const settingsRoutes: RouteObject[] = [
-  { path: 'settings', element: guard(['org.settings.manage', 'org.user.manage', 'org.branch.manage', 'org.employee.manage', 'pos.config.manage', 'audit.read'], <div className="p-4 sm:p-6"><PageHeader title="Sozlamalar" /></div>) },
+  {
+    path: 'settings',
+    element: guard(SETTINGS_PERMS, <SettingsLayout />),
+    children: [
+      { index: true, element: null }, // the layout redirects to the first tab the user may open
+      { path: 'company', element: guard(['org.settings.manage'], <CompanyPage />) },
+      { path: 'branches', element: guard(['org.branch.manage'], <BranchesPage />) },
+      { path: 'users', element: guard(['org.user.manage'], <UsersPage />) },
+      { path: 'roles', element: guard(['org.user.manage'], <RolesPage />) },
+      { path: 'employees', element: guard(['org.employee.manage'], <EmployeesPage />) },
+      { path: 'registers', element: guard(['pos.config.manage'], <RegistersPage />) },
+      { path: 'methods', element: guard(['pos.config.manage'], <MethodsPage />) },
+      { path: 'locations', element: guard(['org.branch.manage'], <LocationsPage />) },
+      { path: 'regions', element: guard(['org.settings.manage'], <RegionsPage />) },
+      { path: 'general', element: guard(['org.settings.manage'], <GeneralPage />) },
+      { path: 'jobs', element: guard(['org.settings.manage'], <JobsPage />) },
+      { path: 'audit', element: guard(['audit.read'], <AuditPage />) },
+    ],
+  },
 ]
