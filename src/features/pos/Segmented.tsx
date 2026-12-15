@@ -1,6 +1,6 @@
 /**
  * A segmented control made of real radio inputs (keyboard: arrows, accessible names from the labels).
- * The input is visually hidden; the label draws the segment.
+ * The input is transparent and covers its segment (clicks and tests hit the real radio); the label draws it.
  */
 export function Segmented<T extends string>({
   legend,
@@ -24,14 +24,14 @@ export function Segmented<T extends string>({
         {options.map((o) => (
           <label
             key={o.id}
-            className="flex h-8 cursor-pointer items-center rounded px-3 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55"
+            className="relative flex h-8 cursor-pointer items-center rounded px-3 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55"
           >
             <input
               type="radio"
               name={name}
               checked={value === o.id}
               onChange={() => onChange(o.id)}
-              className="sr-only"
+              className="absolute inset-0 cursor-pointer appearance-none rounded opacity-0 disabled:cursor-not-allowed"
             />
             {o.label}
           </label>
