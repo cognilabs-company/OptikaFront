@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
 
-import { IconAlert, IconCheck, IconChevronRight, IconInfo, IconRefresh } from '@/components/icons'
+import { IconAlert, IconCheck, IconChevronRight, IconInfo, IconRefresh, IconTrash } from '@/components/icons'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive'
 type Size = 'sm' | 'md' | 'lg'
@@ -158,9 +158,9 @@ export function SkeletonRows({ rows = 5, label = 'Yuklanmoqda…' }: { rows?: nu
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4 px-4 py-3.5" aria-hidden="true">
-          <div className="h-3 w-1/4 animate-pulse rounded bg-line-soft" />
-          <div className="h-3 w-1/3 animate-pulse rounded bg-line-soft" />
-          <div className="ml-auto h-3 w-20 animate-pulse rounded bg-line-soft" />
+          <div className="h-3 w-1/4 animate-pulse rounded-full bg-line-soft" />
+          <div className="h-3 w-1/3 animate-pulse rounded-full bg-line-soft" />
+          <div className="ml-auto h-3 w-20 animate-pulse rounded-full bg-line-soft" />
         </div>
       ))}
     </div>
@@ -179,7 +179,7 @@ export function Card({
   as?: 'section' | 'div' | 'article' | 'aside' | 'form'
 } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <As className={`rounded-lg border border-line bg-surface ${className}`} {...rest}>
+    <As className={`rounded-lg border border-line bg-surface shadow-card ${className}`} {...rest}>
       {children}
     </As>
   )
@@ -323,7 +323,7 @@ const dotTones: Record<BadgeTone, string> = {
 export function Badge({ tone = 'neutral', children }: { tone?: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap ${badgeTones[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap ${badgeTones[tone]}`}
     >
       <span className={`size-1.5 rounded-full ${dotTones[tone]}`} aria-hidden="true" />
       {children}
@@ -332,19 +332,22 @@ export function Badge({ tone = 'neutral', children }: { tone?: BadgeTone; childr
 }
 export type { BadgeTone }
 
-/** One KPI figure: label, the number, an optional line under it. */
+/** One KPI figure: label, the number, an optional line under it. With `to` the whole card opens that page
+ * (the only element that grows and tints on hover; table rows never do). */
 export function StatCard({
   label,
   value,
   hint,
   icon,
   tone = 'coat',
+  to,
 }: {
   label: string
   value: ReactNode
   hint?: ReactNode
   icon?: ReactNode
   tone?: 'coat' | 'ok' | 'warn' | 'danger'
+  to?: string
 }) {
   const iconTone = {
     coat: 'bg-coat-soft text-coat',
@@ -352,9 +355,9 @@ export function StatCard({
     warn: 'bg-warn-soft text-warn',
     danger: 'bg-danger-soft text-danger',
   }[tone]
-  return (
-    <div className="flex items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3.5">
-      {icon && <span className={`flex size-9 items-center justify-center rounded-md ${iconTone}`}>{icon}</span>}
+  const body = (
+    <>
+      {icon && <span className={`flex size-10 items-center justify-center rounded-md ${iconTone}`}>{icon}</span>}
       <div className="min-w-0">
         <dt className="text-xs text-muted">{label}</dt>
         <dd className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
@@ -362,6 +365,36 @@ export function StatCard({
           {hint && <span className="block text-xs font-normal text-muted">{hint}</span>}
         </dd>
       </div>
+    </>
+  )
+  const box = 'flex animate-rise items-start gap-3 rounded-lg border border-line bg-surface px-4 py-4 shadow-card'
+  if (!to) return <div className={box}>{body}</div>
+  // a stretched link keeps the <dt>/<dd> pair inside a plain <div> (valid <dl>), the whole card is the click target
+  return (
+    <div
+      className={`group/kpi relative ${box} transition-[transform,box-shadow,background-color,border-color] duration-200 hover:scale-[1.02] hover:border-coat-tint hover:bg-coat-soft/40 hover:shadow-hover has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-coat motion-reduce:hover:scale-100`}
+    >
+      {body}
+      <Link to={to} aria-label={label} className="absolute inset-0 rounded-lg focus-visible:outline-none" />
     </div>
+  )
+}
+
+/** The one delete / remove icon button: solid red everywhere (aria-label is required: it has no text). */
+export function DeleteButton({
+  'aria-label': ariaLabel,
+  className = '',
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { 'aria-label': string }) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-danger text-on-coat transition-colors hover:bg-danger/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      {...rest}
+    >
+      <IconTrash size={16} />
+    </button>
   )
 }

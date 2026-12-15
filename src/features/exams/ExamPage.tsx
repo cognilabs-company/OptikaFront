@@ -34,6 +34,7 @@ import {
   eyesText,
   normalizeRx,
 } from './rx'
+import { ScrollArea } from '@/components/ScrollArea'
 
 /** /exams/new and /exams/:id: a draft is edited here; a confirmed or cancelled exam is shown with its actions. */
 export function ExamPage() {
@@ -243,7 +244,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
             />
           </Card>
 
-          <div className={WRAP}>
+          <ScrollArea className={WRAP}>
             <table className="w-full min-w-[52rem] text-left text-sm tabular-nums">
               <caption className="border-b border-line-soft px-4 py-3 text-left text-sm font-semibold text-ink">
                 Natijalar: OD o'ng ko'z, OS chap ko'z (bo'sh qator saqlanmaydi)
@@ -296,7 +297,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
 
           <Card as="div" className="grid gap-4 p-4 sm:grid-cols-2">
             <SmallNumber
@@ -457,7 +458,7 @@ function ExamView({ exam }: { exam: Exam }) {
           )}
         </dl>
       </Card>
-      <div className={WRAP}>
+      <ScrollArea className={WRAP}>
         <table className="w-full min-w-[40rem] text-left text-sm tabular-nums">
           <caption className="sr-only">Natijalar</caption>
           <thead>
@@ -488,7 +489,7 @@ function ExamView({ exam }: { exam: Exam }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       {(exam.segment_height || exam.vertex_distance) && (
         <p className="text-sm text-muted">
           {exam.segment_height && <>Segment: {formatQty(exam.segment_height)} mm. </>}

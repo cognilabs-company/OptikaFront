@@ -88,7 +88,7 @@ export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggi
             role="menuitem"
             to="/pin"
             onClick={() => setOpen(false)}
-            className="mx-1 mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-ink hover:bg-line-soft focus-visible:bg-line-soft"
+            className="mx-1 mt-1 flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm text-ink hover:bg-line-soft focus-visible:bg-line-soft"
           >
             <IconUserSwitch size={16} className="text-muted" />
             Xodimni almashtirish
@@ -101,7 +101,7 @@ export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggi
               onLogout()
             }}
             disabled={loggingOut}
-            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
+            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
           >
             {loggingOut ? <Spinner className="size-4" /> : <IconLogout size={16} />}
             Chiqish

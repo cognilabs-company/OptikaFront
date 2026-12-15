@@ -13,6 +13,7 @@ import { useShowMore } from '@/lib/useShowMore'
 import { BranchFilter, ExcelLink, FilterCard, FilterSelect, STAT_GRID, Stat } from './Filters'
 import { sumMoney } from './totals'
 import { usePeriod } from './usePeriod'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const DAYS = [30, 60, 90, 180, 365]
 
@@ -66,7 +67,7 @@ export function DeadStockReport() {
             />
           ) : (
             <>
-              <div
+              <ScrollArea
                 className={`${WRAP} ${report.isFetching ? 'opacity-60' : ''}`}
                 aria-busy={report.isFetching || undefined}
               >
@@ -97,7 +98,7 @@ export function DeadStockReport() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
               <ShowMore shown={Math.min(limit, rows.length)} total={rows.length} onMore={showMore} />
             </>
           )}

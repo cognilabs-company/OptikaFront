@@ -17,7 +17,8 @@ import { usePaging, useSetParams } from '@/lib/urlParams'
 import { MOVE_TYPE_LABEL, MOVE_TYPE_TONE } from './labels'
 import { ProductCell } from './styles'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { formatDateTimeShort, formatMoney, formatQty } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -105,7 +106,7 @@ export function MovesPage() {
         />
       )}
       {page && page.items.length > 0 && (
-        <div
+        <ScrollArea
             className={`${WRAP} ${moves.isPlaceholderData ? 'opacity-60' : ''}`}
             aria-busy={moves.isPlaceholderData || undefined}
           >
@@ -124,7 +125,7 @@ export function MovesPage() {
             <tbody>
               {page.items.map((m) => (
                 <tr key={m.id}>
-                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(m.done_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(m.done_at)}</td>
                   <td className={TD}>
                     <Badge tone={MOVE_TYPE_TONE[m.move_type]}>{MOVE_TYPE_LABEL[m.move_type]}</Badge>
                   </td>
@@ -141,7 +142,7 @@ export function MovesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
     </section>

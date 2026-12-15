@@ -17,6 +17,7 @@ import { useShowMore } from '@/lib/useShowMore'
 import { BranchFilter, ExcelLink, FilterCard, FilterSelect, PeriodFields, STAT_GRID, Stat } from './Filters'
 import { pctOf, sumMoney } from './totals'
 import { usePeriod } from './usePeriod'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const BY: [SalesBy, string][] = [
   ['product', 'Mahsulot'],
@@ -135,7 +136,7 @@ export function SalesReport() {
             />
           ) : (
             <>
-              <div
+              <ScrollArea
                 className={`${WRAP} ${report.isFetching ? 'opacity-60' : ''}`}
                 aria-busy={report.isFetching || undefined}
               >
@@ -180,7 +181,7 @@ export function SalesReport() {
                           <span className="font-medium text-ink">{r.name}</span>
                           <span className="mt-1.5 block h-1.5 rounded-full bg-line-soft" aria-hidden>
                             <span
-                              className="block h-1.5 rounded-full bg-coat"
+                              className="block h-1.5 origin-left animate-grow-x rounded-full bg-coat"
                               style={{ width: `${pctOf(r.net_sales, maxNet)}%` }}
                             />
                           </span>
@@ -202,7 +203,7 @@ export function SalesReport() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
               <ShowMore shown={Math.min(limit, rows.length)} total={rows.length} onMore={showMore} />
             </>
           )}

@@ -11,6 +11,7 @@ import { useShowMore } from '@/lib/useShowMore'
 import { BranchFilter, ExcelLink, FilterCard, PeriodFields, Stat } from './Filters'
 import { sumMoney } from './totals'
 import { usePeriod } from './usePeriod'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const GROUP_HINT: Record<string, string> = {
   A: 'daromadning 80% i',
@@ -68,7 +69,7 @@ export function AbcReport() {
             />
           ) : (
             <>
-              <div
+              <ScrollArea
                 className={`${WRAP} ${report.isFetching ? 'opacity-60' : ''}`}
                 aria-busy={report.isFetching || undefined}
               >
@@ -99,7 +100,7 @@ export function AbcReport() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
               <ShowMore shown={Math.min(limit, rows.length)} total={rows.length} onMore={showMore} />
             </>
           )}

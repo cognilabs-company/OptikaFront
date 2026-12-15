@@ -11,7 +11,7 @@ import { Alert, Badge, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from
 import { OrderDetail } from '@/features/pos/OrderDetail'
 import { Segmented } from '@/features/pos/Segmented'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
-import { formatDateTime, formatMoney } from '@/lib/format'
+import { formatDateTimeShort, formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
 
 const VIEWS: { id: OrderFilter['view']; label: string }[] = [
@@ -109,7 +109,7 @@ export function OrdersView({ register, session }: { register: Register; session:
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="min-w-0 truncate text-muted">
-                      {o.customer_name ?? 'Mijozsiz'} · {formatDateTime(o.created_at)}
+                      {o.customer_name ?? 'Mijozsiz'} · {formatDateTimeShort(o.created_at)}
                     </span>
                     <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
                   </span>

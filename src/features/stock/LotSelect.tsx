@@ -1,7 +1,7 @@
 import type { Quant } from '@/api/types'
 import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
-import { FIELD } from '@/components/ui'
+import { SuggestInput } from '@/components/SuggestInput'
 import { formatDate, formatQty } from '@/lib/format'
 
 /** Which lot to write off. "" = the server picks the nearest expiry first (FIFO). */
@@ -62,24 +62,20 @@ export function LotNameInput({
   const isNew = lotName.trim() !== '' && !lots.some((q) => q.lot === lotName.trim())
   return (
     <div className="flex flex-col gap-1">
-      <input
+      <SuggestInput
         aria-label={`${name}: partiya`}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${listId}-err` : undefined}
-        list={listId}
-        autoComplete="off"
         spellCheck={false}
-        className={`${FIELD} w-44`}
+        className="w-44"
         value={lotName}
-        onChange={(e) => onChange({ lotName: e.target.value })}
+        onChange={(v) => onChange({ lotName: v })}
+        suggestions={lots.map((q) => ({
+          value: q.lot ?? '',
+          label: q.lot ?? '',
+          hint: `${q.expiry_date ? `muddati ${formatDate(q.expiry_date)}, ` : ''}bor: ${formatQty(q.quantity)}`,
+        }))}
       />
-      <datalist id={listId}>
-        {lots.map((q) => (
-          <option key={q.lot_id} value={q.lot ?? ''}>
-            {q.expiry_date ? `muddati ${formatDate(q.expiry_date)}, ` : ''}bor: {formatQty(q.quantity)}
-          </option>
-        ))}
-      </datalist>
       {error && (
         <span id={`${listId}-err`} className="text-xs text-danger">
           {error}

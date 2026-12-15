@@ -5,9 +5,9 @@ import { errorMessage } from '@/api/errors'
 import { useAvailability } from '@/api/pos'
 import { lotQuantsQuery, useAdjust, useScrap, useStockLocations } from '@/api/stock'
 import type { Branch, Move, Quant, Variant } from '@/api/types'
-import { IconBox, IconTrash } from '@/components/icons'
+import { IconBox } from '@/components/icons'
 import { Select } from '@/components/Select'
-import { Alert, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageSpinner } from '@/components/ui'
+import { Alert, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageSpinner, DeleteButton } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { QTY, addQty, normalizeAmount, normalizeQty } from '@/lib/money'
@@ -21,6 +21,7 @@ import { formatQty } from '@/lib/format'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { CELL_INPUT, ProductCell } from './styles'
 import { VariantPicker } from './VariantPicker'
+import { ScrollArea } from '@/components/ScrollArea'
 
 type Mode = 'adjust' | 'scrap'
 interface Row {
@@ -212,7 +213,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
         />
       )}
       {rows.length > 0 && (
-        <div className={WRAP}>
+        <ScrollArea className={WRAP}>
           <table className={TABLE}>
             <thead>
               <tr>
@@ -302,9 +303,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
                       </td>
                     )}
                     <td className={`${TD} text-right`}>
-                      <Button
-                        variant="ghost"
-                        icon={<IconTrash size={16} />}
+                      <DeleteButton
                         aria-label={`${r.variant.name}: o'chirish`}
                         disabled={pending}
                         onClick={() => setRows((rs) => rs.filter((x) => x.variant.id !== r.variant.id))}
@@ -315,7 +314,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
 
       <Card as="div" className="flex flex-col gap-4 p-4">

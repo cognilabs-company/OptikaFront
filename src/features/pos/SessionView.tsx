@@ -16,6 +16,7 @@ import { confirmAction } from '@/lib/confirm'
 import { isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { formatDateTime, formatMoney } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const amount = z
   .string()
@@ -106,7 +107,7 @@ export function SummaryTable({ s }: { s: SessionSummary }) {
   if (s.session.counted_cash !== null) rows.push(['Sanalgan naqd', formatMoney(s.session.counted_cash)])
   if (s.session.difference !== null) rows.push(['Farq', formatMoney(s.session.difference)])
   return (
-    <div className={`${WRAP} relative`}>
+    <ScrollArea className={`${WRAP} relative`}>
       <table className="w-full min-w-64 text-sm tabular-nums">
         <tbody className="[&>tr:last-child>*]:border-b-0">
           {rows.map(([k, v]) => (
@@ -119,7 +120,7 @@ export function SummaryTable({ s }: { s: SessionSummary }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   )
 }
 
@@ -143,7 +144,7 @@ function CashMoveForm({ sessionId }: { sessionId: string }) {
   }
 
   const seg =
-    'flex h-8 cursor-pointer items-center rounded px-3 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat'
+    'flex h-8 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat'
   return (
     <Card>
       <CardHeader title="Kassaga pul kiritish / olish" icon={<IconWallet size={16} />} />
@@ -152,7 +153,7 @@ function CashMoveForm({ sessionId }: { sessionId: string }) {
         {move.isSuccess && <Alert tone="ok">Saqlandi</Alert>}
         <fieldset>
           <legend className="sr-only">Yo'nalish</legend>
-          <div className="inline-flex gap-1 rounded-md border border-line bg-paper p-1">
+          <div className="inline-flex gap-1 rounded-full border border-line bg-paper p-1">
             <label className={seg}>
               <input type="radio" value="out" className="sr-only" {...register('direction')} /> Olish (seyfga)
             </label>

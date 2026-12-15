@@ -16,7 +16,8 @@ import { useChoiceParam, usePaging } from '@/lib/urlParams'
 
 import { TRANSFER_STATUS_LABEL, TRANSFER_STATUS_TONE } from './labels'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { formatDateTime, formatMoney } from '@/lib/format'
+import { formatDateTimeShort, formatMoney } from '@/lib/format'
+import { ScrollArea } from '@/components/ScrollArea'
 
 const TRANSFER_STATUSES = Object.keys(TRANSFER_STATUS_LABEL) as TransferStatus[]
 
@@ -62,7 +63,7 @@ export function TransfersPage() {
           />
         )}
         {page && page.items.length > 0 && (
-          <div
+          <ScrollArea
             className={`${WRAP} ${transfers.isPlaceholderData ? 'opacity-60' : ''}`}
             aria-busy={transfers.isPlaceholderData || undefined}
           >
@@ -96,7 +97,7 @@ export function TransfersPage() {
                         )}
                       </span>
                     </td>
-                    <td className={`${TD} whitespace-nowrap`}>{formatDateTime(t.created_at)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(t.created_at)}</td>
                     <td className={`${TD} ${NUM}`}>{t.lines.length}</td>
                     {showValue && (
                       <td className={`${TD} ${NUM}`}>{t.amount_at_cost != null ? formatMoney(t.amount_at_cost) : '—'}</td>
@@ -105,7 +106,7 @@ export function TransfersPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       </section>

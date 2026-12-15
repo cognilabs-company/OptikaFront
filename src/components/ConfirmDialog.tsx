@@ -35,7 +35,7 @@ export function ConfirmHost() {
         e.preventDefault() // Escape: answer "no" through the same path as the button
         settle(false)
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40"
     >
       {current && (
         <div className="flex flex-col gap-4 p-5">

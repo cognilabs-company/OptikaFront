@@ -1,6 +1,8 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { ScrollArea } from '@/components/ScrollArea'
+
 /**
  * A layer anchored under (or above, when there is no room) a trigger. Rendered in a portal with fixed
  * positioning, so a table's overflow or a card's border never clips it; follows scroll and resize.
@@ -60,10 +62,12 @@ export function Popover({
     <div
       {...rest}
       ref={panelRef}
-      className={`fixed z-50 overflow-auto rounded-lg border border-line bg-surface shadow-pop ${className}`}
-      style={{ top: pos.top, bottom: pos.bottom, left: pos.left, right: pos.right, minWidth: pos.width, maxHeight: pos.maxH }}
+      className="fixed z-50 animate-rise overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
+      style={{ top: pos.top, bottom: pos.bottom, left: pos.left, right: pos.right, minWidth: pos.width }}
     >
-      {children}
+      <ScrollArea className={`overflow-y-auto ${className}`} style={{ maxHeight: pos.maxH }}>
+        {children}
+      </ScrollArea>
     </div>,
     document.body,
   )
