@@ -45,7 +45,7 @@ export function ExamPage() {
   const editable = hasPerm(me, 'exam.manage') && (!e || e.status === 'draft')
 
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
+    <div className="flex max-w-5xl flex-col gap-4 p-4 sm:p-6">
       <nav aria-label="Yo'l">
         <Link to="/exams" className="text-sm text-coat-strong underline hover:text-coat">
           Ko'riklar
