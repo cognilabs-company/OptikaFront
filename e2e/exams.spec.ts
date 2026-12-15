@@ -8,7 +8,7 @@ test("optometrist: yangi mijoz, ko'rik qiymatlari tekshiriladi, saqlab tasdiqlan
   await login(page, 'optometrist')
   await menu(page).getByRole('link', { name: "Ko'riklar" }).click()
   await expect(page.getByRole('heading', { name: "Ko'riklar" })).toBeVisible()
-  await page.getByRole('link', { name: "Yangi ko'rik" }).click()
+  await page.getByRole('main').getByRole('link', { name: "Yangi ko'rik" }).click()
 
   // a new customer typed in on the spot
   await page.getByLabel('Mijoz: ism yoki telefon').fill(name)

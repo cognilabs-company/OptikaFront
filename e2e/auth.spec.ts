@@ -127,7 +127,11 @@ test('xodim PIN: noto\'g\'ri PIN chiqarib yubormaydi, to\'g\'risi xodimni almash
 test('sessiya tugasa (cookie o\'chsa) login\'ga qaytaradi', async ({ page, context }) => {
   await login(page, 'cashier')
   await context.clearCookies()
-  await menu(page).getByRole('link', { name: 'Kassa' }).click()
+  // the dashboard's own background requests may hit the 401 first and redirect before the click: both are correct
+  await menu(page)
+    .getByRole('link', { name: 'Kassa' })
+    .click({ timeout: 5_000 })
+    .catch(() => undefined)
   await expect(page).toHaveURL(/\/login/)
 })
 
