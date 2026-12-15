@@ -6,7 +6,6 @@ import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import {
   type POLine,
-  type POStatus,
   type PurchaseOrder,
   type Receipt,
   useCancelPO,
