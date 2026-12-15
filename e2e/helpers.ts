@@ -23,8 +23,32 @@ export async function login(page: Page, who: keyof typeof USERS) {
 }
 
 export async function logout(page: Page) {
-  await page.getByRole('button', { name: 'Chiqish' }).click()
+  await page.getByRole('button', { name: /^Foydalanuvchi menyusi/ }).click()
+  await page.getByRole('menuitem', { name: 'Chiqish' }).click()
   await expect(page).toHaveURL(/\/login$/)
+}
+
+/** Our Select (a combobox + listbox, not a native <select>): open it by its label and pick an option. */
+export async function pick(page: Page, label: string | RegExp, option: string | RegExp) {
+  await page.getByRole('combobox', { name: label }).click()
+  await page.getByRole('listbox').getByRole('option', { name: option, exact: typeof option === 'string' }).click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+}
+
+/** The option texts of our Select (opens and closes it). */
+export async function selectOptions(page: Page, label: string | RegExp): Promise<string[]> {
+  await page.getByRole('combobox', { name: label }).click()
+  const texts = await page.getByRole('listbox').getByRole('option').allInnerTexts()
+  await page.keyboard.press('Escape')
+  return texts.map((t) => t.trim())
+}
+
+/** Answers our confirm modal (the app never uses the browser's confirm()). */
+export async function answerConfirm(page: Page, accept = true) {
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button').nth(accept ? 1 : 0).click()
+  await expect(dialog).toBeHidden()
 }
 
 export function menu(page: Page) {

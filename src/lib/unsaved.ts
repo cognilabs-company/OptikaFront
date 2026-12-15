@@ -2,17 +2,24 @@
  * Unsaved work (a count sheet, transfer lines, stock rows) is never dropped silently: leaving the page in the app,
  * closing or reloading the tab, switching the branch or logging out asks first.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 
-const MESSAGE = "Saqlanmagan o'zgarishlar bor. Chiqsangiz, ular yo'qoladi. Davom etasizmi?"
+import { confirmAction } from '@/lib/confirm'
+
+const ASK = {
+  title: "Saqlanmagan o'zgarishlar bor",
+  message: "Chiqsangiz, ular yo'qoladi. Davom etasizmi?",
+  confirmLabel: 'Ha, chiqish',
+  cancelLabel: 'Sahifada qolish',
+} as const
 
 // screens with unsaved work right now (module state: read only by the confirm below, never rendered)
 const dirtyScreens = new Set<symbol>()
 
 /** For actions outside routing (branch switch, logout): true = go ahead. */
-export function confirmDiscard(): boolean {
-  return dirtyScreens.size === 0 || window.confirm(MESSAGE)
+export async function confirmDiscard(): Promise<boolean> {
+  return dirtyScreens.size === 0 || confirmAction(ASK)
 }
 
 /** One per page: React Router serves one blocker per navigation (two dirty guards would ask twice). */
@@ -39,9 +46,14 @@ export function useUnsavedGuard(dirty: boolean) {
     ({ currentLocation, nextLocation }) =>
       dirty && currentLocation.pathname !== nextLocation.pathname && nextLocation.pathname !== '/login',
   )
+  const asking = useRef(false) // the blocker object changes on re-render while the modal is open: ask once
   useEffect(() => {
-    if (blocker.state !== 'blocked') return
-    if (window.confirm(MESSAGE)) blocker.proceed()
-    else blocker.reset()
+    if (blocker.state !== 'blocked' || asking.current) return
+    asking.current = true
+    void confirmAction(ASK).then((ok) => {
+      asking.current = false
+      if (ok) blocker.proceed()
+      else blocker.reset()
+    })
   }, [blocker])
 }

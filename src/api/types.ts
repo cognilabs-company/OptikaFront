@@ -63,3 +63,6 @@ export type SalesRow = Schemas['SalesRow']
 export type AbcRow = Schemas['AbcRow']
 export type DeadStockRow = Schemas['DeadStockRow']
 export type ValuationRow = Schemas['ValuationRow']
+
+// ---- org
+export type Company = Schemas['CompanyOut']
