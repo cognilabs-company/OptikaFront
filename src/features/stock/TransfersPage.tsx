@@ -6,13 +6,15 @@ import { errorMessage } from '@/api/errors'
 import { useCreateTransfer, useTransferDestinations, useTransfers } from '@/api/stock'
 import type { Branch, TransferStatus } from '@/api/types'
 import { Pager } from '@/components/Pager'
-import { Alert, Button, PageSpinner } from '@/components/ui'
+import { IconPlus, IconTruck } from '@/components/icons'
+import { Select } from '@/components/Select'
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageSpinner, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging } from '@/lib/urlParams'
 
-import { TRANSFER_STATUS_LABEL } from './labels'
+import { TRANSFER_STATUS_LABEL, TRANSFER_STATUS_TONE } from './labels'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { formatDateTime, formatMoney } from '@/lib/format'
 
@@ -29,35 +31,36 @@ export function TransfersPage() {
   const showValue = hasPerm(me, 'cost.view')
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {hasPerm(me, 'transfer.manage') && <NewTransfer key={branch.id} branch={branch} />}
       <section aria-labelledby="transfers-title" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="transfers-title" className="font-semibold text-ink">
+          <h2 id="transfers-title" className="text-base font-semibold text-ink">
             O'tkazmalar (shu filialdan va shu filialga)
           </h2>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="transfer-status" className="text-sm font-medium text-ink">
-              Holat
-            </label>
-            <select
-              id="transfer-status"
-              className="rounded-md border border-field px-3 py-2 text-sm bg-surface text-ink"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as TransferStatus | '')}
-            >
-              <option value="">Hammasi</option>
-              {Object.entries(TRANSFER_STATUS_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            id="transfer-status"
+            label="Holat"
+            className="w-full sm:w-56"
+            value={status}
+            onChange={(v) => setStatus(v as TransferStatus | '')}
+            options={[
+              { value: '', label: 'Hammasi' },
+              ...Object.entries(TRANSFER_STATUS_LABEL).map(([k, v]) => ({ value: k, label: v })),
+            ]}
+          />
         </div>
-        {transfers.isError && <Alert>{errorMessage(transfers.error)}</Alert>}
-        {transfers.isPending && <PageSpinner compact />}
-        {page && page.items.length === 0 && <p className="text-sm text-muted">O'tkazma yo'q</p>}
+        {transfers.isError && (
+          <ErrorState message={errorMessage(transfers.error)} onRetry={() => void transfers.refetch()} />
+        )}
+        {transfers.isPending && <SkeletonRows />}
+        {page && page.items.length === 0 && (
+          <EmptyState
+            icon={<IconTruck size={22} />}
+            title="O'tkazma yo'q"
+            hint="Filiallar orasidagi o'tkazmalar shu yerda ko'rinadi."
+          />
+        )}
         {page && page.items.length > 0 && (
           <div
             className={`${WRAP} ${transfers.isPlaceholderData ? 'opacity-60' : ''}`}
@@ -78,7 +81,7 @@ export function TransfersPage() {
                 {page.items.map((t) => (
                   <tr key={t.id}>
                     <td className={TD}>
-                      <Link className="text-coat underline" to={`/stock/transfers/${t.id}`}>
+                      <Link className="font-medium text-coat hover:underline" to={`/stock/transfers/${t.id}`}>
                         {t.number}
                       </Link>
                     </td>
@@ -86,12 +89,14 @@ export function TransfersPage() {
                       {t.from_branch} → {t.to_branch}
                     </td>
                     <td className={TD}>
-                      {TRANSFER_STATUS_LABEL[t.status]}
-                      {t.status === 'sent' && t.to_branch_id === branch.id && (
-                        <span className="ml-2 rounded bg-warn-soft px-1.5 text-xs text-warn">qabul kutilmoqda</span>
-                      )}
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <Badge tone={TRANSFER_STATUS_TONE[t.status]}>{TRANSFER_STATUS_LABEL[t.status]}</Badge>
+                        {t.status === 'sent' && t.to_branch_id === branch.id && (
+                          <Badge tone="warn">qabul kutilmoqda</Badge>
+                        )}
+                      </span>
                     </td>
-                    <td className={TD}>{formatDateTime(t.created_at)}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{formatDateTime(t.created_at)}</td>
                     <td className={`${TD} ${NUM}`}>{t.lines.length}</td>
                     {showValue && (
                       <td className={`${TD} ${NUM}`}>{t.amount_at_cost != null ? formatMoney(t.amount_at_cost) : '—'}</td>
@@ -118,49 +123,41 @@ function NewTransfer({ branch }: { branch: Branch }) {
   const toId = targets.some((b) => b.id === toChoice) ? toChoice : (targets[0]?.id ?? '')
 
   return (
-    <section aria-labelledby="new-transfer-title" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-      <h2 id="new-transfer-title" className="font-semibold text-ink">
-        Yangi o'tkazma: {branch.name}dan
-      </h2>
-      {destinations.isPending ? (
-        <PageSpinner compact />
-      ) : destinations.isError ? (
-        <Alert>{errorMessage(destinations.error)}</Alert>
-      ) : targets.length === 0 ? (
-        <p className="text-sm text-muted">Boshqa faol filial yo'q: o'tkazma yaratib bo'lmaydi.</p>
-      ) : (
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="transfer-to" className="text-sm font-medium text-ink">
-              Qaysi filialga
-            </label>
-            <select
+    <Card aria-labelledby="new-transfer-title">
+      <CardHeader id="new-transfer-title" title={`Yangi o'tkazma: ${branch.name}dan`} icon={<IconTruck size={16} />} />
+      <div className="flex flex-col gap-3 p-4">
+        {destinations.isPending ? (
+          <PageSpinner compact />
+        ) : destinations.isError ? (
+          <ErrorState message={errorMessage(destinations.error)} onRetry={() => void destinations.refetch()} />
+        ) : targets.length === 0 ? (
+          <p className="text-sm text-muted">Boshqa faol filial yo'q: o'tkazma yaratib bo'lmaydi.</p>
+        ) : (
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
               id="transfer-to"
-              className="rounded-md border border-field px-3 py-2 text-sm bg-surface text-ink"
+              label="Qaysi filialga"
+              className="w-full sm:w-64"
               value={toId}
-              onChange={(e) => setToChoice(e.target.value)}
+              onChange={setToChoice}
+              options={targets.map((b) => ({ value: b.id, label: b.name }))}
+            />
+            <Button
+              icon={<IconPlus size={16} />}
+              loading={create.isPending}
+              onClick={() =>
+                create.mutate(
+                  { from_branch_id: branch.id, to_branch_id: toId, lines: [] },
+                  { onSuccess: (t) => void navigate(`/stock/transfers/${t.id}`) },
+                )
+              }
             >
-              {targets.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+              O'tkazma yaratish
+            </Button>
           </div>
-          <Button
-            loading={create.isPending}
-            onClick={() =>
-              create.mutate(
-                { from_branch_id: branch.id, to_branch_id: toId, lines: [] },
-                { onSuccess: (t) => void navigate(`/stock/transfers/${t.id}`) },
-              )
-            }
-          >
-            O'tkazma yaratish
-          </Button>
-        </div>
-      )}
-      {create.error && <Alert>{errorMessage(create.error)}</Alert>}
-    </section>
+        )}
+        {create.error && <Alert>{errorMessage(create.error)}</Alert>}
+      </div>
+    </Card>
   )
 }

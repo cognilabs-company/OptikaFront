@@ -1,21 +1,24 @@
 import { memo, useCallback, useDeferredValue, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useApplyCount, useCancelCount, useCount, useSaveCountLines } from '@/api/stock'
 import type { Count, CountLineSet, Variant } from '@/api/types'
 import { ShowMore } from '@/components/ShowMore'
-import { Alert, Button, PageSpinner, TextField } from '@/components/ui'
+import { IconCheck, IconSearch } from '@/components/icons'
+import { Alert, Badge, Button, Card, ErrorState, LABEL, PageSpinner, StatCard } from '@/components/ui'
+import { confirmAction } from '@/lib/confirm'
 import { QTY, addQty, normalizeQty } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 
-import { COUNT_STATUS_LABEL } from './labels'
+import { COUNT_STATUS_LABEL, COUNT_STATUS_TONE } from './labels'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { formatDateTime, formatQty, formatTime } from '@/lib/format'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { useSearchParam } from '@/lib/urlParams'
 import { useShowMore } from '@/lib/useShowMore'
+import { CELL_INPUT, CHECK, CHECK_LABEL, DetailHeader, ProductCell } from './styles'
 import { VariantPicker } from './VariantPicker'
 
 interface Row {
@@ -41,7 +44,7 @@ export function CountDetailPage() {
   const { id = '' } = useParams()
   const count = useCount(id)
   if (count.isPending) return <PageSpinner />
-  if (count.isError) return <Alert>{errorMessage(count.error)}</Alert>
+  if (count.isError) return <ErrorState message={errorMessage(count.error)} onRetry={() => void count.refetch()} />
   // a status change (applied / cancelled) starts a fresh sheet; saved lines merge in without losing typing
   return <CountSheet key={`${count.data.id}|${count.data.status}`} count={count.data} />
 }
@@ -132,58 +135,75 @@ function CountSheet({ count }: { count: Count }) {
       return { variant_id: r?.variantId ?? '', lot_id: r?.lotId ?? null, counted_qty: normalizeQty(v) }
     })
 
-  const onApply = () => {
+  const onApply = async () => {
     const msg = uncounted
       ? `${uncounted} ta qator sanalmagan va ular 0 deb hisoblanadi. Qoldiqlar tuzatilsinmi?`
       : 'Farqlar qoldiqqa tuzatish sifatida yoziladi. Davom etilsinmi?'
-    if ((uncounted && !uncountedAsZero) || !window.confirm(msg)) return
+    if (uncounted && !uncountedAsZero) return
+    const ok = await confirmAction({
+      title: uncounted ? 'Sanalmaganlar 0 deb hisoblansinmi?' : 'Qoldiqlar tuzatilsinmi?',
+      message: msg,
+      confirmLabel: "Qo'llash",
+      tone: uncounted ? 'danger' : 'primary',
+    })
+    if (!ok) return
     apply.mutate({ lines: lines(), uncountedAsZero })
   }
 
   return (
     <section aria-labelledby="count-title" className="flex flex-col gap-4">
-      <div>
-        <Link to="/stock/counts" className="text-sm text-coat underline">
-          ← Inventarizatsiyalar
-        </Link>
-        <h2 id="count-title" className="mt-1 text-lg font-semibold text-ink">
-          {count.number} · {count.location}
-        </h2>
-        <p className="text-sm text-muted">
-          {COUNT_STATUS_LABEL[count.status]} · boshlangan {formatDateTime(count.created_at)}
-          {count.done_at && ` · yakunlangan ${formatDateTime(count.done_at)}`}
-        </p>
-      </div>
+      <DetailHeader
+        crumbs={[{ label: 'Ombor', to: '/stock' }, { label: 'Inventarizatsiya', to: '/stock/counts' }, { label: count.number }]}
+        title={`${count.number} · ${count.location}`}
+        titleId="count-title"
+        badge={<Badge tone={COUNT_STATUS_TONE[count.status]}>{COUNT_STATUS_LABEL[count.status]}</Badge>}
+        meta={
+          <>
+            boshlangan {formatDateTime(count.created_at)}
+            {count.done_at && ` · yakunlangan ${formatDateTime(count.done_at)}`}
+          </>
+        }
+      />
 
       {open && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Card as="div" className="grid gap-4 p-4 sm:grid-cols-2">
           <VariantPicker
             branchId={count.branch_id ?? ''}
             onPick={onPick}
             label="Skanerlash: shtrix-kod (Enter) yoki nom (+1)"
             disabled={busy}
           />
-          <TextField
-            label="Qatorlarni qidirish"
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </div>
-      )}
-      {open && (
-        // always mounted, so the first scan is announced too
-        <p role="status" className="min-h-5 text-sm text-muted">
-          {notice}
-        </p>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="count-filter" className={LABEL}>
+              Qatorlarni qidirish
+            </label>
+            <div className="relative">
+              <IconSearch size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+              <input
+                id="count-filter"
+                type="search"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                className="h-12 w-full rounded-md border border-field bg-surface pr-3 pl-10 text-base text-ink focus:border-coat focus-visible:outline-offset-0"
+              />
+            </div>
+          </div>
+          {/* always mounted, so the first scan is announced too */}
+          <p role="status" className="min-h-5 text-sm text-muted sm:col-span-2">
+            {notice}
+          </p>
+        </Card>
       )}
 
-      <p className="text-sm text-muted">
-        Qatorlar: {rows.length} · sanalmagan: {uncounted}
+      <div className="flex flex-wrap items-center gap-3">
+        <dl className="grid flex-1 grid-cols-2 gap-3 sm:max-w-md">
+          <StatCard label="Qatorlar" value={rows.length} />
+          <StatCard label="Sanalmagan" value={uncounted} tone={uncounted > 0 ? 'warn' : 'ok'} />
+        </dl>
         <span aria-live="polite">
-          {dirty && <strong className="ml-2 text-warn">Saqlanmagan o'zgarishlar bor</strong>}
+          {dirty && <Badge tone="warn">Saqlanmagan o'zgarishlar bor</Badge>}
         </span>
-      </p>
+      </div>
 
       <div className={WRAP}>
         <table className={TABLE}>
@@ -192,7 +212,7 @@ function CountSheet({ count }: { count: Count }) {
               <th className={TH}>Mahsulot</th>
               <th className={TH}>Partiya</th>
               <th className={`${TH} ${NUM}`}>Kutilgan</th>
-              <th className={TH}>Sanaldi</th>
+              <th className={`${TH} ${NUM}`}>Sanaldi</th>
               <th className={`${TH} ${NUM}`}>Farq</th>
             </tr>
           </thead>
@@ -234,57 +254,70 @@ function CountSheet({ count }: { count: Count }) {
       )}
       {error && <Alert>{errorMessage(error)}</Alert>}
       {open && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="secondary"
-            disabled={!dirty || invalid}
-            aria-describedby={invalid ? 'count-invalid' : undefined}
-            loading={save.isPending}
-            onClick={() =>
-              save.mutate(lines(), {
-                onSuccess: () => {
-                  setEdits({})
-                  setExtra([])
-                },
-              })
-            }
-          >
-            Saqlash
-          </Button>
-          {canApply && (
-            <>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={uncountedAsZero}
-                  onChange={(e) => setUncountedAsZero(e.target.checked)}
-                />
-                Sanalmaganlar = 0
-              </label>
-              <Button
-                disabled={invalid || busy || (uncounted > 0 && !uncountedAsZero)}
-                aria-describedby={invalid ? 'count-invalid' : undefined}
-                loading={apply.isPending}
-                onClick={onApply}
-              >
-                Qo'llash (qoldiqni tuzatish)
-              </Button>
-            </>
+        <Card as="div" className="flex flex-col gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              disabled={!dirty || invalid}
+              aria-describedby={invalid ? 'count-invalid' : undefined}
+              loading={save.isPending}
+              onClick={() =>
+                save.mutate(lines(), {
+                  onSuccess: () => {
+                    setEdits({})
+                    setExtra([])
+                  },
+                })
+              }
+            >
+              Saqlash
+            </Button>
+            {canApply && (
+              <>
+                <label className={CHECK_LABEL}>
+                  <input
+                    type="checkbox"
+                    className={CHECK}
+                    checked={uncountedAsZero}
+                    onChange={(e) => setUncountedAsZero(e.target.checked)}
+                  />
+                  Sanalmaganlar = 0
+                </label>
+                <Button
+                  icon={<IconCheck size={16} />}
+                  disabled={invalid || busy || (uncounted > 0 && !uncountedAsZero)}
+                  aria-describedby={invalid ? 'count-invalid' : undefined}
+                  loading={apply.isPending}
+                  onClick={() => void onApply()}
+                >
+                  Qo'llash (qoldiqni tuzatish)
+                </Button>
+              </>
+            )}
+            <Button
+              variant="danger"
+              className="sm:ml-auto"
+              disabled={busy}
+              loading={cancel.isPending}
+              onClick={async () => {
+                const ok = await confirmAction({
+                  title: 'Inventarizatsiya bekor qilinsinmi?',
+                  message: "Qoldiqlar o'zgarmaydi.",
+                  confirmLabel: 'Ha, bekor qilish',
+                  tone: 'danger',
+                })
+                if (ok) cancel.mutate()
+              }}
+            >
+              Bekor qilish
+            </Button>
+          </div>
+          {uncounted > 0 && canApply && !uncountedAsZero && (
+            <p className="text-xs text-muted">
+              Qo'llash uchun hamma qatorni sanang yoki "Sanalmaganlar = 0" ni belgilang.
+            </p>
           )}
-          <Button
-            variant="ghost"
-            disabled={busy}
-            loading={cancel.isPending}
-            onClick={() =>
-              window.confirm("Inventarizatsiya bekor qilinsinmi? Qoldiqlar o'zgarmaydi.") && cancel.mutate()
-            }
-          >
-            Bekor qilish
-          </Button>
-        </div>
-      )}
-      {open && uncounted > 0 && canApply && !uncountedAsZero && (
-        <p className="text-xs text-muted">Qo'llash uchun hamma qatorni sanang yoki "Sanalmaganlar = 0" ni belgilang.</p>
+        </Card>
       )}
     </section>
   )
@@ -318,12 +351,11 @@ const CountRow = memo(function CountRow({
   return (
     <tr>
       <td className={TD}>
-        {name}
-        <span className="block text-xs text-muted">{barcode ?? ''}</span>
+        <ProductCell name={name} sub={barcode} />
       </td>
       <td className={TD}>{lot ?? '—'}</td>
       <td className={`${TD} ${NUM}`}>{formatQty(expected)}</td>
-      <td className={TD}>
+      <td className={`${TD} ${NUM}`}>
         {open ? (
           <>
             <input
@@ -332,7 +364,7 @@ const CountRow = memo(function CountRow({
               aria-describedby={bad ? errId : undefined}
               inputMode="decimal"
               disabled={busy}
-              className="w-24 rounded-md border border-field px-2 py-1 aria-invalid:border-danger"
+              className={`${CELL_INPUT} w-28`}
               value={v}
               onChange={(e) => onEdit(key, e.target.value)}
             />
@@ -348,7 +380,7 @@ const CountRow = memo(function CountRow({
           formatQty(v)
         )}
       </td>
-      <td className={`${TD} ${NUM} ${d.startsWith('-') ? 'text-danger' : d.startsWith('+') ? 'text-ok' : ''}`}>
+      <td className={`${TD} ${NUM} font-medium ${d.startsWith('-') ? 'text-danger' : d.startsWith('+') ? 'text-ok' : ''}`}>
         {d === '0' ? '' : d}
       </td>
     </tr>

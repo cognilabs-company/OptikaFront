@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
@@ -13,14 +13,17 @@ import {
   useTransfer,
 } from '@/api/stock'
 import type { Me, Transfer, Variant } from '@/api/types'
-import { Alert, Button, PageSpinner } from '@/components/ui'
+import { IconCheck, IconTrash, IconTruck } from '@/components/icons'
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageSpinner } from '@/components/ui'
+import { confirmAction } from '@/lib/confirm'
 import { QTY, addQty, normalizeQty } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 
-import { TRANSFER_STATUS_LABEL } from './labels'
+import { TRANSFER_STATUS_LABEL, TRANSFER_STATUS_TONE } from './labels'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { useUnsavedGuard } from '@/lib/unsaved'
+import { CELL_INPUT, DetailHeader, ProductCell } from './styles'
 import { VariantPicker } from './VariantPicker'
 
 const canAccess = (me: Me | null | undefined, branchId: string) =>
@@ -30,24 +33,25 @@ export function TransferDetailPage() {
   const { id = '' } = useParams()
   const transfer = useTransfer(id)
   if (transfer.isPending) return <PageSpinner />
-  if (transfer.isError) return <Alert>{errorMessage(transfer.error)}</Alert>
+  if (transfer.isError) return <ErrorState message={errorMessage(transfer.error)} onRetry={() => void transfer.refetch()} />
   const t = transfer.data
   return (
     <section aria-labelledby="transfer-title" className="flex flex-col gap-4">
-      <div>
-        <Link to="/stock/transfers" className="text-sm text-coat underline">
-          ← O'tkazmalar
-        </Link>
-        <h2 id="transfer-title" className="mt-1 text-lg font-semibold text-ink">
-          {t.number}: {t.from_branch} → {t.to_branch}
-        </h2>
-        <p className="text-sm text-muted">
-          {TRANSFER_STATUS_LABEL[t.status]} · yaratilgan {formatDateTime(t.created_at)}
-          {t.sent_at && ` · jo'natilgan ${formatDateTime(t.sent_at)}`}
-          {t.received_at && ` · qabul qilingan ${formatDateTime(t.received_at)}`}
-          {t.amount_at_cost != null && ` · tannarxda ${formatMoney(t.amount_at_cost)}`}
-        </p>
-      </div>
+      <DetailHeader
+        crumbs={[{ label: 'Ombor', to: '/stock' }, { label: "O'tkazmalar", to: '/stock/transfers' }, { label: t.number }]}
+        title={`${t.number}: ${t.from_branch} → ${t.to_branch}`}
+        titleId="transfer-title"
+        badge={<Badge tone={TRANSFER_STATUS_TONE[t.status]}>{TRANSFER_STATUS_LABEL[t.status]}</Badge>}
+        meta={
+          <>
+            yaratilgan {formatDateTime(t.created_at)}
+            {t.sent_at && ` · jo'natilgan ${formatDateTime(t.sent_at)}`}
+            {t.received_at && ` · qabul qilingan ${formatDateTime(t.received_at)}`}
+            {t.amount_at_cost != null && ` · tannarxda ${formatMoney(t.amount_at_cost)}`}
+          </>
+        }
+      />
+      {t.status !== 'cancelled' && <Stepper status={t.status} />}
       {t.status === 'draft' ? (
         <DraftLines key={t.id} t={t} />
       ) : t.status === 'sent' ? (
@@ -56,6 +60,45 @@ export function TransferDetailPage() {
         <ClosedLines t={t} />
       )}
     </section>
+  )
+}
+
+const STEPS: { status: 'draft' | 'sent' | 'received'; label: string }[] = [
+  { status: 'draft', label: 'Qoralama' },
+  { status: 'sent', label: "Jo'natildi" },
+  { status: 'received', label: 'Qabul qilindi' },
+]
+
+/** Where the transfer is: draft → sent → received (done steps are ticked, the current one is highlighted). */
+function Stepper({ status }: { status: Transfer['status'] }) {
+  const at = STEPS.findIndex((x) => x.status === status)
+  return (
+    <ol aria-label="O'tkazma bosqichlari" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {STEPS.map((st, i) => {
+        const done = i < at || (i === at && st.status === 'received')
+        const current = i === at
+        return (
+          <li
+            key={st.status}
+            aria-current={current ? 'step' : undefined}
+            className={`flex items-center gap-2 rounded-md px-2.5 py-1 ${
+              current ? 'bg-coat-soft font-semibold text-coat-strong' : done ? 'text-ok' : 'text-muted'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex size-5 items-center justify-center rounded-full text-xs ${
+                current ? 'bg-coat text-on-coat' : done ? 'bg-ok-soft text-ok' : 'bg-line-soft text-muted'
+              }`}
+            >
+              {done && !current ? <IconCheck size={12} /> : current && st.status === 'received' ? <IconCheck size={12} /> : i + 1}
+            </span>
+            {st.label}
+            {i < STEPS.length - 1 && <span aria-hidden="true" className="ml-1 text-line">→</span>}
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -128,7 +171,12 @@ function DraftLines({ t }: { t: Transfer }) {
       )}
       {canManage && <VariantPicker branchId={t.from_branch_id} onPick={add} disabled={busy} />}
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">Hali mahsulot qo'shilmagan</p>
+        <EmptyState
+          compact
+          icon={<IconTruck size={22} />}
+          title="Hali mahsulot qo'shilmagan"
+          hint={canManage ? "Shtrix-kodni skanerlang yoki mahsulot nomini yozing." : undefined}
+        />
       ) : (
         <div className={WRAP}>
           <table className={TABLE}>
@@ -136,7 +184,7 @@ function DraftLines({ t }: { t: Transfer }) {
               <tr>
                 <th className={TH}>Mahsulot</th>
                 <th className={`${TH} ${NUM}`}>{t.from_branch}da bor</th>
-                <th className={TH}>Jo'natiladi</th>
+                <th className={`${TH} ${NUM}`}>Jo'natiladi</th>
                 <th className={TH}>
                   <span className="sr-only">Amallar</span>
                 </th>
@@ -150,11 +198,10 @@ function DraftLines({ t }: { t: Transfer }) {
                 return (
                   <tr key={r.variantId}>
                     <td className={TD}>
-                      {r.name}
-                      <span className="block text-xs text-muted">{r.barcode ?? ''}</span>
+                      <ProductCell name={r.name} sub={r.barcode} />
                     </td>
                     <td className={`${TD} ${NUM}`}>{have != null ? formatQty(have) : '—'}</td>
-                    <td className={TD}>
+                    <td className={`${TD} ${NUM}`}>
                       {canManage ? (
                         <input
                           aria-label={`${r.name}: soni`}
@@ -162,7 +209,7 @@ function DraftLines({ t }: { t: Transfer }) {
                           aria-describedby={bad ? `err-${r.variantId}` : undefined}
                           inputMode="decimal"
                           disabled={busy}
-                          className="w-24 rounded-md border border-field px-2 py-1 aria-invalid:border-danger"
+                          className={`${CELL_INPUT} w-28`}
                           value={r.qty}
                           onChange={(e) =>
                             setRows((rs) =>
@@ -174,22 +221,21 @@ function DraftLines({ t }: { t: Transfer }) {
                         formatQty(r.qty)
                       )}
                       {bad && (
-                        <span id={`err-${r.variantId}`} className="block text-xs text-danger">
+                        <span id={`err-${r.variantId}`} className="block text-right text-xs text-danger">
                           Musbat son
                         </span>
                       )}
-                      {short && <span className="block text-xs text-warn">Qoldiqdan ko'p</span>}
+                      {short && <span className="block text-right text-xs text-warn">Qoldiqdan ko'p</span>}
                     </td>
-                    <td className={TD}>
+                    <td className={`${TD} text-right`}>
                       {canManage && (
                         <Button
                           variant="ghost"
+                          icon={<IconTrash size={16} />}
                           aria-label={`${r.name}: o'chirish`}
                           disabled={busy}
                           onClick={() => setRows((rs) => rs.filter((x) => x.variantId !== r.variantId))}
-                        >
-                          ✕
-                        </Button>
+                        />
                       )}
                     </td>
                   </tr>
@@ -202,7 +248,7 @@ function DraftLines({ t }: { t: Transfer }) {
 
       {error && <Alert>{errorMessage(error)}</Alert>}
       {canManage && (
-        <div className="flex flex-wrap items-center gap-3">
+        <Card as="div" className="flex flex-wrap items-center gap-3 p-4">
           <Button
             variant="secondary"
             disabled={!dirty || !valid || busy}
@@ -220,32 +266,50 @@ function DraftLines({ t }: { t: Transfer }) {
             variant="secondary"
             disabled={dirty || busy}
             loading={fill.isPending}
-            onClick={() =>
-              window.confirm(`${t.from_branch}dagi barcha qoldiq o'tkazmaga qo'shilsinmi?`) && fill.mutate(undefined)
-            }
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: "Hammasi qo'shilsinmi?",
+                message: `${t.from_branch}dagi barcha qoldiq o'tkazmaga qo'shilsinmi?`,
+                confirmLabel: "Ha, qo'shish",
+              })
+              if (ok) fill.mutate(undefined)
+            }}
           >
             Ombordagi hammasini qo'shish
           </Button>
           <Button
+            icon={<IconTruck size={16} />}
             disabled={dirty || busy || rows.length === 0}
             loading={send.isPending}
-            onClick={() =>
-              window.confirm(`Tovarlar ${t.from_branch}dan chiqib, yo'lga (tranzit) o'tadi. Jo'natilsinmi?`) &&
-              send.mutate(undefined)
-            }
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: "O'tkazma jo'natilsinmi?",
+                message: `Tovarlar ${t.from_branch}dan chiqib, yo'lga (tranzit) o'tadi. Jo'natilsinmi?`,
+                confirmLabel: "Ha, jo'natish",
+              })
+              if (ok) send.mutate(undefined)
+            }}
           >
             Jo'natish
           </Button>
           <Button
-            variant="ghost"
+            variant="danger"
+            className="sm:ml-auto"
             disabled={busy}
             loading={cancel.isPending}
-            onClick={() => window.confirm("O'tkazma bekor qilinsinmi?") && cancel.mutate(undefined)}
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: "O'tkazma bekor qilinsinmi?",
+                confirmLabel: 'Ha, bekor qilish',
+                tone: 'danger',
+              })
+              if (ok) cancel.mutate(undefined)
+            }}
           >
             Bekor qilish
           </Button>
           {dirty && <span className="text-sm text-warn">Jo'natishdan oldin saqlang</span>}
-        </div>
+        </Card>
       )}
     </div>
   )
@@ -266,11 +330,17 @@ function SentTransfer({ t }: { t: Transfer }) {
   const valid = t.lines.every((l) => QTY.test(val(l.id)) && Number(val(l.id)) <= Number(l.qty))
   const short = t.lines.filter((l) => Number(val(l.id)) < Number(l.qty))
 
-  const onReceive = () => {
+  const onReceive = async () => {
     const msg = short.length
       ? `${short.length} ta qatorda kam keldi: kamomad yo'qotish sifatida yoziladi. Qabul qilinsinmi?`
       : "Hamma tovar to'liq qabul qilinsinmi?"
-    if (!window.confirm(msg)) return
+    const ok = await confirmAction({
+      title: 'Qabul qilinsinmi?',
+      message: msg,
+      confirmLabel: 'Ha, qabul qilish',
+      tone: short.length ? 'danger' : 'primary',
+    })
+    if (!ok) return
     receive.mutate({ lines: t.lines.map((l) => ({ line_id: l.id, qty_received: val(l.id) || '0' })) })
   }
 
@@ -282,7 +352,7 @@ function SentTransfer({ t }: { t: Transfer }) {
             <tr>
               <th className={TH}>Mahsulot</th>
               <th className={`${TH} ${NUM}`}>Jo'natilgan</th>
-              {canReceive && <th className={TH}>Keldi</th>}
+              {canReceive && <th className={`${TH} ${NUM}`}>Keldi</th>}
             </tr>
           </thead>
           <tbody>
@@ -292,24 +362,23 @@ function SentTransfer({ t }: { t: Transfer }) {
               return (
                 <tr key={l.id}>
                   <td className={TD}>
-                    {l.variant_name}
-                    <span className="block text-xs text-muted">{l.barcode ?? ''}</span>
+                    <ProductCell name={l.variant_name} sub={l.barcode} />
                   </td>
                   <td className={`${TD} ${NUM}`}>{formatQty(l.qty)}</td>
                   {canReceive && (
-                    <td className={TD}>
+                    <td className={`${TD} ${NUM}`}>
                       <input
                         aria-label={`${l.variant_name}: keldi`}
                         aria-invalid={bad || undefined}
                         aria-describedby={bad ? `err-${l.id}` : undefined}
                         inputMode="decimal"
                         disabled={busy}
-                        className="w-24 rounded-md border border-field px-2 py-1 aria-invalid:border-danger"
+                        className={`${CELL_INPUT} w-28`}
                         value={v}
                         onChange={(e) => setGot((g) => ({ ...g, [l.id]: e.target.value }))}
                       />
                       {bad && (
-                        <span id={`err-${l.id}`} className="block text-xs text-danger">
+                        <span id={`err-${l.id}`} className="block text-right text-xs text-danger">
                           0 dan {formatQty(l.qty)} gacha
                         </span>
                       )}
@@ -321,27 +390,41 @@ function SentTransfer({ t }: { t: Transfer }) {
           </tbody>
         </table>
       </div>
-      {!canReceive && <p className="text-sm text-muted">Tovar yo'lda: {t.to_branch} qabul qilishi kutilmoqda.</p>}
+      {!canReceive && <Alert tone="info">Tovar yo'lda: {t.to_branch} qabul qilishi kutilmoqda.</Alert>}
       {error && <Alert>{errorMessage(error)}</Alert>}
-      <div className="flex flex-wrap gap-3">
-        {canReceive && (
-          <Button disabled={!valid || busy} loading={receive.isPending} onClick={onReceive}>
-            Qabul qilish
-          </Button>
-        )}
-        {canCancel && (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            loading={cancel.isPending}
-            onClick={() =>
-              window.confirm(`O'tkazma bekor qilinsinmi? Tovar ${t.from_branch}ga qaytadi.`) && cancel.mutate(undefined)
-            }
-          >
-            Bekor qilish
-          </Button>
-        )}
-      </div>
+      {(canReceive || canCancel) && (
+        <Card as="div" className="flex flex-wrap items-center gap-3 p-4">
+          {canReceive && (
+            <Button
+              icon={<IconCheck size={16} />}
+              disabled={!valid || busy}
+              loading={receive.isPending}
+              onClick={() => void onReceive()}
+            >
+              Qabul qilish
+            </Button>
+          )}
+          {canCancel && (
+            <Button
+              variant="danger"
+              className="sm:ml-auto"
+              disabled={busy}
+              loading={cancel.isPending}
+              onClick={async () => {
+                const ok = await confirmAction({
+                  title: "O'tkazma bekor qilinsinmi?",
+                  message: `Tovar ${t.from_branch}ga qaytadi.`,
+                  confirmLabel: 'Ha, bekor qilish',
+                  tone: 'danger',
+                })
+                if (ok) cancel.mutate(undefined)
+              }}
+            >
+              Bekor qilish
+            </Button>
+          )}
+        </Card>
+      )}
     </div>
   )
 }
@@ -355,6 +438,7 @@ function ClosedLines({ t }: { t: Transfer }) {
             <th className={TH}>Mahsulot</th>
             <th className={`${TH} ${NUM}`}>Jo'natilgan</th>
             <th className={`${TH} ${NUM}`}>Qabul qilingan</th>
+            <th className={`${TH} ${NUM}`}>Kamomad</th>
           </tr>
         </thead>
         <tbody>
@@ -362,10 +446,15 @@ function ClosedLines({ t }: { t: Transfer }) {
             const lost = l.qty_received != null && Number(l.qty_received) < Number(l.qty)
             return (
               <tr key={l.id}>
-                <td className={TD}>{l.variant_name}</td>
+                <td className={TD}>
+                  <ProductCell name={l.variant_name} sub={l.barcode} />
+                </td>
                 <td className={`${TD} ${NUM}`}>{formatQty(l.qty)}</td>
-                <td className={`${TD} ${NUM} ${lost ? 'text-danger' : ''}`}>
+                <td className={`${TD} ${NUM} ${lost ? 'font-medium text-danger' : ''}`}>
                   {l.qty_received != null ? formatQty(l.qty_received) : '—'}
+                </td>
+                <td className={`${TD} ${NUM} font-medium ${lost ? 'text-danger' : 'text-muted'}`}>
+                  {lost && l.qty_received != null ? `−${formatQty((Number(l.qty) - Number(l.qty_received)).toFixed(3))}` : '—'}
                 </td>
               </tr>
             )

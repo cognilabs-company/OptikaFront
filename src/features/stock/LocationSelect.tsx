@@ -1,4 +1,5 @@
 import type { Location } from '@/api/types'
+import { Select } from '@/components/Select'
 
 export function LocationSelect({
   id,
@@ -12,22 +13,13 @@ export function LocationSelect({
   onChange: (id: string) => void
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        Ombor lokatsiyasi
-      </label>
-      <select
-        id={id}
-        className="rounded-md border border-field px-3 py-2 text-sm bg-surface text-ink"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {locations.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.full_name}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Select
+      id={id}
+      label="Ombor lokatsiyasi"
+      className="w-full sm:w-64"
+      value={value}
+      onChange={onChange}
+      options={locations.map((l) => ({ value: l.id, label: l.full_name }))}
+    />
   )
 }

@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@/components/ui'
 import type { CountStatus, MoveType, TransferStatus } from '@/api/types'
 
 export const MOVE_TYPE_LABEL: Record<MoveType, string> = {
@@ -27,3 +28,30 @@ export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
   cancelled: 'Bekor qilingan',
 }
 
+
+export const MOVE_TYPE_TONE: Record<MoveType, BadgeTone> = {
+  purchase: 'ok',
+  purchase_return: 'warn',
+  sale: 'coat',
+  sale_return: 'warn',
+  transfer_out: 'coat',
+  transfer_in: 'ok',
+  transfer_loss: 'danger',
+  adjust: 'neutral',
+  opening: 'neutral',
+  scrap: 'danger',
+  internal: 'muted',
+}
+
+export const COUNT_STATUS_TONE: Record<CountStatus, BadgeTone> = {
+  in_progress: 'warn',
+  done: 'ok',
+  cancelled: 'muted',
+}
+
+export const TRANSFER_STATUS_TONE: Record<TransferStatus, BadgeTone> = {
+  draft: 'neutral',
+  sent: 'warn',
+  received: 'ok',
+  cancelled: 'muted',
+}
