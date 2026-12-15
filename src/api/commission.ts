@@ -1,0 +1,119 @@
+/**
+ * Commission API. `GET /commission/history` has no response model in the OpenAPI schema (spec §0); it is validated
+ * at runtime with the same zod shape as the partner statement (positive amounts mean "we owe the person").
+ * KPI hooks live in api/kpi.ts.
+ */
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { statementSchema } from '@/api/accounting'
+import { api } from '@/api/client'
+import type { Page, Schemas } from '@/api/types'
+import { clean } from '@/features/accounting/helpers'
+
+export type CommissionRole = Schemas['CommissionRole']
+export type CommissionBase = Schemas['CommissionBase']
+export type Rule = Schemas['RuleOut']
+export type RuleIn = Schemas['RuleIn']
+export type RuleChange = Schemas['RuleChange']
+export type RunSummary = Schemas['RunListOut']
+export type RunResult = Schemas['RunOut']
+export type Accrual = Schemas['AccrualOut']
+export type CommissionBalance = Schemas['BalanceOut']
+export type Payout = Schemas['PayoutOut']
+export type PayoutIn = Schemas['PayoutIn']
+
+export const commissionKeys = { all: ['commission'] as const }
+
+export const useRules = (role: string) =>
+  useQuery({
+    queryKey: ['commission', 'rules', role],
+    // the backend caps a page at 200 rules; every version of a rule is a row
+    queryFn: async ({ signal }) => (await api.get<Page<Rule>>('/commission/rules', { signal, params: clean({ role, limit: 200 }) })).data,
+  })
+
+export function useCreateRule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: RuleIn) => (await api.post<Rule>('/commission/rules', body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: commissionKeys.all }),
+  })
+}
+
+export function useChangeRule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: RuleChange }) => (await api.post<Rule>(`/commission/rules/${id}/change`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: commissionKeys.all }),
+  })
+}
+
+export const useRuns = (offset: number) =>
+  useQuery({
+    queryKey: ['commission', 'runs', offset],
+    queryFn: async ({ signal }) => (await api.get<Page<RunSummary>>('/commission/runs', { signal, params: { limit: 50, offset } })).data,
+    placeholderData: keepPreviousData,
+  })
+
+/** dry_run=true only previews (nothing is written); false writes the accruals. */
+export function useRunCommission() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { date_to: string; dry_run: boolean }) => (await api.post<RunResult>('/commission/runs', body)).data,
+    onSuccess: (r) => (r.dry_run ? undefined : qc.invalidateQueries({ queryKey: commissionKeys.all })),
+  })
+}
+
+export interface AccrualFilters {
+  role: string
+  dateFrom: string
+  dateTo: string
+  offset: number
+}
+export const useAccruals = (f: AccrualFilters) =>
+  useQuery({
+    queryKey: ['commission', 'accruals', f],
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<Accrual>>('/commission/accruals', { signal, params: clean({ role: f.role, date_from: f.dateFrom, date_to: f.dateTo, limit: 50, offset: f.offset }) })).data,
+    placeholderData: keepPreviousData,
+  })
+
+export const useCommissionBalances = (p: { beneficiaryType: string; branchId: string }) =>
+  useQuery({
+    queryKey: ['commission', 'balances', p],
+    queryFn: async ({ signal }) =>
+      (await api.get<CommissionBalance[]>('/commission/balances', { signal, params: clean({ beneficiary_type: p.beneficiaryType, branch_id: p.branchId }) })).data,
+  })
+
+export const usePayouts = (offset: number) =>
+  useQuery({
+    queryKey: ['commission', 'payouts', offset],
+    queryFn: async ({ signal }) => (await api.get<Page<Payout>>('/commission/payouts', { signal, params: { limit: 50, offset } })).data,
+    placeholderData: keepPreviousData,
+  })
+
+export function usePay() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: PayoutIn) => (await api.post<Payout>('/commission/payouts', body)).data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: commissionKeys.all })
+      await qc.invalidateQueries({ queryKey: ['treasury'] })
+      await qc.invalidateQueries({ queryKey: ['accounting'] })
+    },
+  })
+}
+
+export interface HistoryParams {
+  beneficiaryType: string
+  beneficiaryId: string
+  dateFrom: string
+  dateTo: string
+}
+export const historyApiParams = (p: HistoryParams) => ({ beneficiary_type: p.beneficiaryType, beneficiary_id: p.beneficiaryId, date_from: p.dateFrom, date_to: p.dateTo })
+
+export const useCommissionHistory = (p: HistoryParams, enabled: boolean) =>
+  useQuery({
+    queryKey: ['commission', 'history', p],
+    queryFn: async ({ signal }) => statementSchema.parse((await api.get('/commission/history', { signal, params: historyApiParams(p) })).data),
+    enabled,
+  })
