@@ -51,9 +51,17 @@ export function AccountsPage() {
                   </div>
                   {!a.is_active && <Badge tone="muted">Nofaol</Badge>}
                 </div>
-                <p className="text-2xl font-semibold text-ink tabular-nums">
-                  {a.balance != null ? moneyIn(a.balance, a.balance_currency ?? a.currency) : '—'}
-                </p>
+                <div>
+                  <p className="text-2xl font-semibold text-ink tabular-nums">
+                    {a.balance == null
+                      ? '—'
+                      : a.currency !== 'UZS' && a.balance_currency != null
+                        ? moneyIn(a.balance_currency, a.currency)
+                        : moneyIn(a.balance, 'UZS')}
+                  </p>
+                  {/* balance = so'mdagi qiymat; balance_currency = hisob o'z valyutasidagi summa (API shunday qaytaradi) */}
+                  {a.balance != null && a.currency !== 'UZS' && <p className="text-xs text-muted">so'mda: {moneyIn(a.balance, 'UZS')}</p>}
+                </div>
                 <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
                   <Link className="font-medium text-coat hover:underline" to={`/treasury/statement?account=${a.id}`}>
                     Kassa kitobi
