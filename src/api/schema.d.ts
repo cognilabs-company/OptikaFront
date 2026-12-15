@@ -564,6 +564,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/uoms/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Uom */
+        put: operations["update_uom_api_v1_catalog_uoms__uid__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/brands": {
         parameters: {
             query?: never;
@@ -576,6 +593,23 @@ export interface paths {
         put?: never;
         /** Create Brand */
         post: operations["create_brand_api_v1_catalog_brands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/brands/{bid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Brand */
+        put: operations["update_brand_api_v1_catalog_brands__bid__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -722,6 +756,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/variants/{vid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Variant: bittasi (id bo'yicha) */
+        get: operations["get_variant_api_v1_catalog_variants__vid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Variant */
+        patch: operations["update_variant_api_v1_catalog_variants__vid__patch"];
+        trace?: never;
+    };
     "/api/v1/catalog/barcode/{code}": {
         parameters: {
             query?: never;
@@ -737,23 +789,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/catalog/variants/{vid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Variant */
-        patch: operations["update_variant_api_v1_catalog_variants__vid__patch"];
         trace?: never;
     };
     "/api/v1/catalog/pricelists": {
@@ -4292,6 +4327,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Order Number */
+            order_number?: string | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Customer Phone */
+            customer_phone?: string | null;
         };
         /**
          * JobStatus
@@ -4768,6 +4809,8 @@ export interface components {
             doctor_id: string | null;
             /** Doctor Name */
             doctor_name?: string | null;
+            /** Seller Name */
+            seller_name?: string | null;
             diagnosis_type: components["schemas"]["DiagnosisType"] | null;
             doctor_status: components["schemas"]["DoctorStatus"];
             /**
@@ -7720,6 +7763,7 @@ export interface operations {
                 position?: string | null;
                 active?: boolean | null;
                 q?: string | null;
+                include_inactive?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -8229,6 +8273,7 @@ export interface operations {
                 branch_id?: string | null;
                 q?: string | null;
                 active?: boolean | null;
+                include_inactive?: boolean;
             };
             header?: never;
             path?: never;
@@ -8638,6 +8683,41 @@ export interface operations {
             };
         };
     };
+    update_uom_api_v1_catalog_uoms__uid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UomIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UomOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     brands_api_v1_catalog_brands_get: {
         parameters: {
             query?: never;
@@ -8691,10 +8771,46 @@ export interface operations {
             };
         };
     };
+    update_brand_api_v1_catalog_brands__bid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     categories_api_v1_catalog_categories_get: {
         parameters: {
             query?: {
                 pos_only?: boolean;
+                include_inactive?: boolean;
             };
             header?: never;
             path?: never;
@@ -8885,6 +9001,7 @@ export interface operations {
                 category_id?: string | null;
                 type?: components["schemas"]["ProductType"] | null;
                 active?: boolean | null;
+                include_inactive?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -9042,6 +9159,7 @@ export interface operations {
                 category_id?: string | null;
                 branch_id?: string | null;
                 active?: boolean | null;
+                include_inactive?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -9071,14 +9189,14 @@ export interface operations {
             };
         };
     };
-    by_barcode_api_v1_catalog_barcode__code__get: {
+    get_variant_api_v1_catalog_variants__vid__get: {
         parameters: {
             query?: {
                 branch_id?: string | null;
             };
             header?: never;
             path: {
-                code: string;
+                vid: string;
             };
             cookie?: never;
         };
@@ -9118,6 +9236,39 @@ export interface operations {
                 "application/json": components["schemas"]["VariantUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_barcode_api_v1_catalog_barcode__code__get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -10484,6 +10635,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 active?: boolean | null;
+                include_inactive?: boolean;
                 limit?: number;
                 offset?: number;
             };

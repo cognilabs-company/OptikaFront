@@ -30,7 +30,7 @@ export interface ProductFilter {
   q: string
   categoryId: string
   type: ProductType | ''
-  active: 'yes' | 'no'
+  active: 'yes' | 'no' | 'all'
   offset: number
 }
 
@@ -58,7 +58,8 @@ export function useProducts(f: ProductFilter) {
             q: f.q || undefined,
             category_id: f.categoryId || undefined,
             type: f.type || undefined,
-            active: f.active === 'yes', // omitted = active only: the API has no "all"
+            active: f.active === 'all' ? undefined : f.active === 'yes',
+            include_inactive: f.active === 'all' || undefined, // active and inactive together
             limit: PRODUCTS_PAGE,
             offset: f.offset,
           },
@@ -116,10 +117,16 @@ export function useUpdateVariant(productId: string) {
 }
 
 /** Every category (flat, with its full path name); the tree is built from `parent_id`. */
-export function useCategoryList() {
+/** Active categories; `includeInactive` also lists switched-off ones (to find and re-enable them). */
+export function useCategoryList(includeInactive = false) {
   return useQuery({
-    queryKey: catalogKeys.categories,
-    queryFn: async () => (await api.get<CategoryRow[]>('/catalog/categories')).data,
+    queryKey: includeInactive ? [...catalogKeys.categories, 'all'] : catalogKeys.categories,
+    queryFn: async () =>
+      (
+        await api.get<CategoryRow[]>('/catalog/categories', {
+          params: includeInactive ? { include_inactive: true } : undefined,
+        })
+      ).data,
     staleTime: 5 * 60_000,
   })
 }
@@ -148,6 +155,24 @@ export function useCreateBrand() {
   return useMutation({
     mutationFn: async (name: string) => (await api.post<Brand>('/catalog/brands', { name })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: catalogKeys.brands }),
+  })
+}
+
+export function useUpdateBrand() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) =>
+      (await api.put<Brand>(`/catalog/brands/${id}`, { name })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: catalogKeys.brands }),
+  })
+}
+
+export function useUpdateUom() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: Schemas['UomIn'] }) =>
+      (await api.put<Uom>(`/catalog/uoms/${id}`, body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: catalogKeys.uoms }),
   })
 }
 

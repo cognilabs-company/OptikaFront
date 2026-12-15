@@ -58,15 +58,21 @@ function descendants(rows: CategoryRow[], id: string): Set<string> {
 
 export function CategoriesPage() {
   const me = useMe().data
-  const list = useCategoryList()
   const canManage = hasPerm(me, 'catalog.manage')
+  const [showInactive, setShowInactive] = useState(false)
+  const list = useCategoryList(canManage && showInactive)
   const [editing, setEditing] = useState<CategoryRow | 'new' | null>(null)
   const tree = useMemo(() => flatten(list.data ?? []), [list.data])
 
   return (
     <div className="flex flex-col gap-4">
       {canManage && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Checkbox
+            label="Nofaol kategoriyalarni ham ko'rsatish"
+            checked={showInactive}
+            onChange={(e) => setShowInactive(e.target.checked)}
+          />
           <Button icon={<IconPlus size={16} />} onClick={() => setEditing('new')}>
             Yangi kategoriya
           </Button>
@@ -100,6 +106,7 @@ export function CategoriesPage() {
                     <span style={{ paddingLeft: `${depth * 1.25}rem` }} className="inline-flex items-center gap-2">
                       {depth > 0 && <span aria-hidden="true" className="text-muted">└</span>}
                       <span className={depth === 0 ? 'font-semibold' : ''}>{cat.name}</span>
+                      {!cat.is_active && <Badge tone="muted">Nofaol</Badge>}
                     </span>
                   </td>
                   <td className={TD}>{KIND_LABEL[cat.kind ?? 'other']}</td>

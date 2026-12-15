@@ -1,5 +1,5 @@
 import { useBranches } from '@/api/branches'
-import { type Job, JOB_FLOW, type JobStatus, useJobExam } from '@/api/workshop'
+import { type Job, JOB_FLOW, type JobStatus } from '@/api/workshop'
 import { Badge, Button } from '@/components/ui'
 import { todayIso } from '@/lib/dates'
 import { formatDate } from '@/lib/format'
@@ -27,7 +27,6 @@ export function JobCard({
   onOpen: () => void
   onMove: (to: JobStatus) => void
 }) {
-  const exam = useJobExam(job.exam_id)
   const branches = useBranches().data
   const overdue = isOverdue(job.status, job.due_date, todayIso())
   const moves = JOB_FLOW[job.status]
@@ -45,7 +44,12 @@ export function JobCard({
           <span className="text-base font-semibold text-ink">{job.number}</span>
           {overdue && <Badge tone="danger">Kechikmoqda</Badge>}
         </span>
-        {exam.data?.customer_name && <span className="text-sm text-ink">{exam.data.customer_name}</span>}
+        {(job.customer_name || job.order_number) && (
+          <span className="text-sm text-ink">
+            {job.customer_name ?? 'Mijozsiz'}
+            {job.order_number && <span className="text-xs text-muted tabular-nums"> · {job.order_number}</span>}
+          </span>
+        )}
         <span className="text-xs text-muted">
           {job.due_date ? `Muddat: ${formatDate(job.due_date)}` : "Muddat belgilanmagan"}
         </span>

@@ -43,7 +43,7 @@ export function ProductsPage() {
   const brands = useBrands()
   const [text, q, setQ] = useSearchParam('q')
   const [type, setType] = useChoiceParam<ProductType | ''>('type', TYPES, '')
-  const [active, setActive] = useChoiceParam<'yes' | 'no'>('active', ['yes', 'no'], 'yes')
+  const [active, setActive] = useChoiceParam<'yes' | 'no' | 'all'>('active', ['yes', 'no', 'all'], 'yes')
   const catIds = (categories.data ?? []).map((c) => c.id)
   const [categoryId, setCategoryId] = useChoiceParam<string>('category', ['', ...catIds], '')
   const [offset, setOffset] = usePaging()
@@ -54,7 +54,7 @@ export function ProductsPage() {
   const showCost = hasPerm(me, 'cost.view')
   const categoryName = (id: string) => categories.data?.find((c) => c.id === id)?.full_name ?? '—'
   const brandName = (id: string | null) => (id ? (brands.data?.find((b) => b.id === id)?.name ?? '—') : '—')
-  const filtered = Boolean(q || categoryId || type || active === 'no')
+  const filtered = Boolean(q || categoryId || type || active !== 'yes')
 
   const makeBarcodes = async () => {
     const ok = await confirmAction({
@@ -103,10 +103,11 @@ export function ProductsPage() {
           label="Holat"
           className="w-full sm:w-40"
           value={active}
-          onChange={(v) => setActive(v as 'yes' | 'no')}
+          onChange={(v) => setActive(v as 'yes' | 'no' | 'all')}
           options={[
             { value: 'yes', label: 'Faol' },
             { value: 'no', label: 'Nofaol' },
+            { value: 'all', label: 'Hammasi' },
           ]}
         />
         {canManage && (

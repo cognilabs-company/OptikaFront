@@ -7,6 +7,8 @@ import {
   useBrands,
   useCreateBrand,
   useCreateUom,
+  useUpdateBrand,
+  useUpdateUom,
   useSaveAttribute,
   useUoms,
 } from '@/api/catalog'
@@ -20,7 +22,7 @@ import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 import { ScrollArea } from '@/components/ScrollArea'
 
-/** Reference lists: brands, units and attributes with their values. Brands and units can only be added. */
+/** Reference lists: brands, units and attributes with their values (managers click a brand or unit to rename it). */
 export function RefsPage() {
   const me = useMe().data
   const canManage = hasPerm(me, 'catalog.manage')
@@ -38,6 +40,8 @@ export function RefsPage() {
 function BrandsCard({ canManage }: { canManage: boolean }) {
   const brands = useBrands()
   const create = useCreateBrand()
+  const update = useUpdateBrand()
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [name, setName] = useState('')
   const fail = formFail(create.error)
   return (
@@ -70,12 +74,29 @@ function BrandsCard({ canManage }: { canManage: boolean }) {
               .sort((a, b) => a.name.localeCompare(b.name))
               .map((b) => (
                 <li key={b.id}>
-                  <Badge tone="neutral">{b.name}</Badge>
+                  {canManage ? (
+                    <RefChip label={b.name} onClick={() => setEditing({ id: b.id, name: b.name })} />
+                  ) : (
+                    <Badge tone="neutral">{b.name}</Badge>
+                  )}
                 </li>
               ))}
           </ul>
         )}
       </div>
+      {editing && (
+        <RefEditModal
+          title="Brendni tahrirlash"
+          initial={{ name: editing.name }}
+          pending={update.isPending}
+          error={update.error}
+          onClose={() => {
+            update.reset()
+            setEditing(null)
+          }}
+          onSave={(v) => update.mutate({ id: editing.id, name: v.name }, { onSuccess: () => setEditing(null) })}
+        />
+      )}
     </Card>
   )
 }
@@ -83,6 +104,8 @@ function BrandsCard({ canManage }: { canManage: boolean }) {
 function UomsCard({ canManage }: { canManage: boolean }) {
   const uoms = useUoms()
   const create = useCreateUom()
+  const update = useUpdateUom()
+  const [editing, setEditing] = useState<{ id: string; name: string; code: string } | null>(null)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const fail = formFail(create.error)
@@ -126,13 +149,108 @@ function UomsCard({ canManage }: { canManage: boolean }) {
           <ul className="flex flex-wrap gap-2">
             {uoms.data.map((u) => (
               <li key={u.id}>
-                <Badge tone="neutral">{u.uz_unit_code ? `${u.name} (${u.uz_unit_code})` : u.name}</Badge>
+                {canManage ? (
+                  <RefChip
+                    label={u.uz_unit_code ? `${u.name} (${u.uz_unit_code})` : u.name}
+                    onClick={() => setEditing({ id: u.id, name: u.name, code: u.uz_unit_code ?? '' })}
+                  />
+                ) : (
+                  <Badge tone="neutral">{u.uz_unit_code ? `${u.name} (${u.uz_unit_code})` : u.name}</Badge>
+                )}
               </li>
             ))}
           </ul>
         )}
       </div>
+      {editing && (
+        <RefEditModal
+          title="O'lchov birligini tahrirlash"
+          initial={{ name: editing.name, code: editing.code }}
+          withCode
+          pending={update.isPending}
+          error={update.error}
+          onClose={() => {
+            update.reset()
+            setEditing(null)
+          }}
+          onSave={(v) =>
+            update.mutate(
+              { id: editing.id, body: { name: v.name, uz_unit_code: v.code.trim() || null } },
+              { onSuccess: () => setEditing(null) },
+            )
+          }
+        />
+      )}
     </Card>
+  )
+}
+
+/** A brand / unit name a manager can click to edit. */
+function RefChip({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Tahrirlash"
+      className="inline-flex items-center gap-1.5 rounded-sm bg-line-soft px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:bg-coat-soft hover:text-coat-strong"
+    >
+      {label}
+      <IconEdit size={12} className="text-muted" />
+    </button>
+  )
+}
+
+function RefEditModal({
+  title,
+  initial,
+  withCode = false,
+  pending,
+  error,
+  onClose,
+  onSave,
+}: {
+  title: string
+  initial: { name: string; code?: string }
+  withCode?: boolean
+  pending: boolean
+  error: unknown
+  onClose: () => void
+  onSave: (v: { name: string; code: string }) => void
+}) {
+  const [name, setName] = useState(initial.name)
+  const [code, setCode] = useState(initial.code ?? '')
+  const fail = formFail(error)
+  const valid = name.trim() !== ''
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title={title}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Bekor qilish
+          </Button>
+          <Button type="submit" form="ref-edit" loading={pending} disabled={!valid}>
+            Saqlash
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="ref-edit"
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid) onSave({ name: name.trim(), code })
+        }}
+      >
+        <TextField label="Nomi" value={name} onChange={(e) => setName(e.target.value)} error={fail?.fields.name} />
+        {withCode && <TextField label="Soliq kodi" value={code} onChange={(e) => setCode(e.target.value)} hint="Ixtiyoriy" />}
+        {Boolean(error) && !fail?.fields.name && <Alert>{errorMessage(error)}</Alert>}
+      </form>
+    </Modal>
   )
 }
 

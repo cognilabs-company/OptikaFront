@@ -32,7 +32,7 @@ export const customerKeys = {
   calls: (id: string, offset: number) => ['customers', 'calls', id, offset] as const,
   regions: ['customers', 'regions'] as const,
   districts: ['customers', 'districts'] as const,
-  doctors: (f: { q: string; active: boolean }) => ['customers', 'doctors', f] as const,
+  doctors: (f: { q: string; active: boolean | null }) => ['customers', 'doctors', f] as const,
 }
 
 export function useCustomerList(f: CustomerFilter) {
@@ -143,14 +143,15 @@ export function useCustomerCalls(id: string | undefined, offset: number, enabled
 
 // ---- doctors (referring, external)
 
-export function useDoctorList(f: { q: string; active: boolean }) {
+/** active: true / false, or null = both (include_inactive). */
+export function useDoctorList(f: { q: string; active: boolean | null }) {
   return useQuery({
     queryKey: customerKeys.doctors(f),
     queryFn: async ({ signal }) =>
       (
         await api.get<DoctorRow[]>('/doctors', {
           signal,
-          params: { q: f.q || undefined, active: f.active },
+          params: { q: f.q || undefined, active: f.active ?? undefined, include_inactive: f.active === null || undefined },
         })
       ).data,
   })

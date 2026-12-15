@@ -29,16 +29,15 @@ import { useChoiceParam, useSearchParam } from '@/lib/urlParams'
 import { formFail, orNull } from './formErrors'
 import { ScrollArea } from '@/components/ScrollArea'
 
-type ActiveFilter = 'yes' | 'no'
+type ActiveFilter = 'yes' | 'no' | 'all'
 
 export function DoctorsPage() {
   const me = useMe().data
   const canManage = hasPerm(me, 'doctor.manage')
   const branches = useBranches().data ?? []
   const [text, q, setQ] = useSearchParam('q')
-  // the API lists only active doctors unless active=false is sent: there is no "all", so the choice is two-way
-  const [active, setActive] = useChoiceParam<ActiveFilter>('active', ['yes', 'no'], 'yes')
-  const list = useDoctorList({ q, active: active === 'yes' })
+  const [active, setActive] = useChoiceParam<ActiveFilter>('active', ['yes', 'no', 'all'], 'yes')
+  const list = useDoctorList({ q, active: active === 'all' ? null : active === 'yes' })
   const [editing, setEditing] = useState<DoctorRow | 'new' | null>(null)
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name
 
@@ -70,6 +69,7 @@ export function DoctorsPage() {
           options={[
             { value: 'yes', label: 'Faol' },
             { value: 'no', label: 'Nofaol' },
+            { value: 'all', label: 'Hammasi' },
           ]}
         />
         {canManage && (

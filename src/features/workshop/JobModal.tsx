@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import { useBranches } from '@/api/branches'
-import { useOrder } from '@/api/pos'
 import { type Job, JOB_FLOW, type JobStatus, useJobExam, useMasters, useSetJobStatus } from '@/api/workshop'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
@@ -18,16 +17,13 @@ import { confirmMove } from './confirmMove'
 export function JobModal({
   job,
   canUpdate,
-  canOrder,
   onClose,
 }: {
   job: Job
   canUpdate: boolean
-  canOrder: boolean
   onClose: () => void
 }) {
   const exam = useJobExam(job.exam_id)
-  const order = useOrder(canOrder ? job.order_id : null)
   const masters = useMasters(job.branch_id)
   const branches = useBranches().data
   const set = useSetJobStatus()
@@ -57,11 +53,17 @@ export function JobModal({
         </div>
         <DefinitionList
           items={[
-            { label: 'Mijoz', value: exam.data?.customer_name ?? (job.exam_id ? '…' : null) },
+            // JobOut carries the order number and customer (backend fills them; no pos.sell needed)
+            { label: 'Mijoz', value: job.customer_name },
             {
-              label: 'Buyurtma',
-              value: canOrder ? (order.data ? order.data.number : order.isPending ? '…' : null) : null,
+              label: 'Telefon',
+              value: job.customer_phone ? (
+                <a href={`tel:${job.customer_phone}`} className="text-coat tabular-nums hover:underline">
+                  {job.customer_phone}
+                </a>
+              ) : null,
             },
+            { label: 'Buyurtma', value: job.order_number },
             { label: 'Filial', value: branches?.find((b) => b.id === job.branch_id)?.name },
             { label: 'Muddat', value: job.due_date ? formatDate(job.due_date) : null },
             { label: 'Yaratilgan', value: formatDateTime(job.created_at) },

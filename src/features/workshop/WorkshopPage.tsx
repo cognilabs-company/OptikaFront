@@ -146,7 +146,7 @@ export function WorkshopPage() {
       </div></ScrollArea>
 
       {openJob && (
-        <JobModal job={openJob} canUpdate={canUpdate} canOrder={hasPerm(me, 'pos.sell')} onClose={() => setOpenId(null)} />
+        <JobModal job={openJob} canUpdate={canUpdate} onClose={() => setOpenId(null)} />
       )}
     </div>
   )

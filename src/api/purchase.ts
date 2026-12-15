@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
+import { httpStatus } from '@/api/errors'
 import type { Page, Schemas, Variant } from '@/api/types'
 import { clean } from '@/features/accounting/helpers'
 
@@ -62,7 +63,14 @@ export function useSuppliers(f: { q: string; active: string; offset: number }, l
       (
         await api.get<Page<Supplier>>('/suppliers', {
           signal,
-          params: clean({ q: f.q, active: f.active === '' ? undefined : f.active === '1', limit, offset: f.offset }),
+          // '' = all: the API defaults to active only, include_inactive lists both
+          params: clean({
+            q: f.q,
+            active: f.active === '' ? undefined : f.active === '1',
+            include_inactive: f.active === '' ? true : undefined,
+            limit,
+            offset: f.offset,
+          }),
         })
       ).data,
     placeholderData: keepPreviousData,
@@ -167,22 +175,29 @@ export function useConfirmDecl() {
 }
 
 /**
- * Names for variant ids. The API has no "variant by id" and PO lines carry only the id, so the catalog list is read
- * page by page (200 each) until every wanted id is found (at most 10 pages). Reported to the lead as an API gap.
+ * Variants by id (PO, customs and price-list lines store only the id): GET /catalog/variants/{vid}, one request per
+ * distinct id, cached; also finds inactive variants. Returns a Map id -> variant once all have answered.
  */
 export function useVariantNames(ids: string[]) {
   const key = [...new Set(ids)].sort()
   return useQuery({
-    queryKey: ['purchase', 'variant-names', key],
+    queryKey: ['catalog', 'variants-by-id', key],
     enabled: key.length > 0,
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => {
       const found = new Map<string, Variant>()
-      for (let offset = 0; offset < 2000 && found.size < key.length; offset += 200) {
-        const page = (await api.get<Page<Variant>>('/catalog/variants', { signal, params: { limit: 200, offset } })).data
-        for (const v of page.items) if (key.includes(v.id)) found.set(v.id, v)
-        if (offset + 200 >= page.total) break
-      }
+      const got = await Promise.all(
+        key.map((id) =>
+          api
+            .get<Variant>(`/catalog/variants/${id}`, { signal })
+            .then((r) => r.data)
+            .catch((e: unknown) => {
+              if (httpStatus(e) === 404) return null // deleted ids simply have no name
+              throw e
+            }),
+        ),
+      )
+      for (const v of got) if (v) found.set(v.id, v)
       return found
     },
   })
