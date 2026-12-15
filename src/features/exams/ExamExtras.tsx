@@ -75,7 +75,7 @@ export function ContactLensSection({
                     return (
                       <td key={f} className={TD}>
                         <input
-                          aria-label={`Linza ${n} ${CL_LABEL[f]}`}
+                          aria-label={`Kontakt linza (${n}): ${CL_LABEL[f]}`}
                           aria-invalid={err ? true : undefined}
                           aria-describedby={err ? `${id}-${n}-${f}` : undefined}
                           inputMode={f === 'axis' ? 'numeric' : 'decimal'}
