@@ -35,11 +35,11 @@ import {
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, StatCard } from '@/components/ui'
 import { sumMoney } from '@/features/reports/totals'
-import { NAV } from '@/layout/nav'
+import { NAV, navVisible } from '@/layout/nav'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { monthStart, todayIso } from '@/lib/dates'
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
-import { hasAnyPerm, hasPerm } from '@/lib/permissions'
+import { canReadKpi, hasPerm } from '@/lib/permissions'
 
 /**
  * Bosh sahifa: what needs attention today in the chosen branch, by role. Every figure is a live API value;
@@ -55,8 +55,8 @@ export function HomePage() {
   const canLenses = hasPerm(me, 'crm.reminder.read')
   const canTreasury = hasPerm(me, 'treasury.read')
   const kpiAll = hasPerm(me, 'kpi.read_all')
-  const canKpi = kpiAll || hasPerm(me, 'kpi.read_own')
-  const shortcuts = NAV.filter((n) => n.to !== '/' && hasAnyPerm(me, n.perms))
+  const canKpi = canReadKpi(me)
+  const shortcuts = NAV.filter((n) => n.to !== '/' && navVisible(me, n))
 
   // Calm by design: at most six blocks, ordered by what the role cares about first (a manager: money and people;
   // a cashier or master: the till, ready orders, the workshop)

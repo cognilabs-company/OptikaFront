@@ -115,6 +115,8 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
     const errs: Record<string, string> = {}
     if (!user && !v.login.trim()) errs.login = 'Login kiritilishi shart'
     if (!v.full_name.trim()) errs.full_name = 'F.I.Sh. kiritilishi shart'
+    if (v.default_branch_id && v.branch_ids.length > 0 && !v.branch_ids.includes(v.default_branch_id))
+      errs.default_branch_id = "Standart filial foydalanuvchi filiallari ichida bo'lsin"
     if (!user && !v.password) errs.password = 'Parol kiritilishi shart'
     setLocal(errs)
     if (Object.keys(errs).length) return
@@ -178,6 +180,7 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
         label="Standart filial"
         value={v.default_branch_id}
         onChange={(x) => set('default_branch_id', x)}
+        error={fe.default_branch_id}
         options={[{ value: '', label: 'Tanlanmagan' }, ...branchOptions.map((b) => ({ value: b.id, label: b.name }))]}
       />
       <div className="flex flex-col gap-2">

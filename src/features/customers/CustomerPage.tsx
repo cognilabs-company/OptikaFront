@@ -142,7 +142,8 @@ function InfoTab({ customer, canEdit }: { customer: CustomerFull; canEdit: boole
             setSaved(false)
           }}
           onSubmit={(v) =>
-            update.mutate(v, {
+            // the limit has its own tab (customer.credit): never send it from here, it would reset it to 0
+            update.mutate({ ...v, credit_limit: undefined }, {
               onSuccess: () => {
                 setDirty(false)
                 setSaved(true)

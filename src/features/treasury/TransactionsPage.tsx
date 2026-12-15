@@ -202,15 +202,17 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
   const typed = categories.filter((c) => c.type === type)
   const cat = (id: string) => categories.find((c) => c.id === id)
   const needPartner = lines.map((l) => cat(l.categoryId)?.partner_type).find((p) => p)
-  const ptype = needPartner ? (partnerType || needPartner) : ''
+  // a partner chosen for another category's partner type no longer counts
+  const ptype = needPartner ? (partnerType === needPartner ? partnerType : needPartner) : ''
+  const partnerOk = partnerId !== '' && partnerType === needPartner
   const amountOk = (s: string) => isDecimal(normalizeAmount(s)) && toTiyin(normalizeAmount(s)) > 0n
   const total = lines.reduce((s, l) => s + (amountOk(l.amount) ? toTiyin(normalizeAmount(l.amount)) : 0n), 0n)
   const valid =
     accountId !== '' &&
     lines.length > 0 &&
     lines.every((l) => l.categoryId !== '' && amountOk(l.amount)) &&
-    (!needPartner || partnerId !== '') &&
-    (rate === '' || isDecimal(normalizeAmount(rate)))
+    (!needPartner || partnerOk) &&
+    (!account || account.currency === 'UZS' || rate === '' || (isDecimal(normalizeAmount(rate)) && toTiyin(normalizeAmount(rate)) > 0n))
   const patch = (key: number, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)))
 
   const submit = () =>

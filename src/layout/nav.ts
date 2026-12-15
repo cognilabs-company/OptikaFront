@@ -17,13 +17,17 @@ import {
   IconUserSwitch,
   IconWrench,
 } from '@/components/icons'
+import type { Me } from '@/api/types'
 import { STOCK_PERMS } from '@/features/stock/tabs'
+import { canReadKpi, hasAnyPerm, hasPerm } from '@/lib/permissions'
 
 export interface NavItem {
   to: string
   label: string
   perms: readonly string[] // any one of them (like backend `require`)
   icon: ComponentType<{ size?: number; className?: string }>
+  /** extra condition on top of perms (e.g. KPI-only users need an employee card) */
+  visible?: (me: Me | null | undefined) => boolean
 }
 
 export interface NavGroup {
@@ -74,6 +78,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: '/commission',
         label: 'Komissiya va KPI',
         perms: ['commission.read', 'kpi.read_all', 'kpi.read_own'],
+        visible: (me) => hasPerm(me, 'commission.read') || canReadKpi(me),
         icon: IconPercent,
       },
       { to: '/reports', label: 'Hisobotlar', perms: ['report.read'], icon: IconChart },
@@ -90,3 +95,8 @@ export const NAV_FOOTER: readonly NavItem[] = [
 
 /** Flat list (home page shortcuts). */
 export const NAV: readonly NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER]
+
+/** The menu items this user sees (permissions + the item's extra condition). */
+export function navVisible(me: Me | null | undefined, n: NavItem): boolean {
+  return hasAnyPerm(me, n.perms) && (n.visible?.(me) ?? true)
+}

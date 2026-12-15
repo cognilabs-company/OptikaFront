@@ -7,9 +7,8 @@ import { errorMessage } from '@/api/errors'
 import { IconClose, IconLens, IconMenu, IconSidebar } from '@/components/icons'
 import { Alert, PageSpinner } from '@/components/ui'
 import { BranchSelect } from '@/layout/BranchSelect'
-import { NAV_FOOTER, NAV_GROUPS, type NavItem } from '@/layout/nav'
+import { NAV_FOOTER, NAV_GROUPS, type NavItem, navVisible } from '@/layout/nav'
 import { UserMenu } from '@/layout/UserMenu'
-import { hasAnyPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useUi } from '@/stores/ui'
 
@@ -28,10 +27,10 @@ export function AppLayout() {
   const collapsed = useUi((s) => s.navCollapsed)
   const toggleNav = useUi((s) => s.toggleNav)
   const firstLink = useRef<HTMLAnchorElement>(null)
-  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => hasAnyPerm(me, n.perms)) })).filter(
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => navVisible(me, n)) })).filter(
     (g) => g.items.length > 0,
   )
-  const footer = NAV_FOOTER.filter((n) => hasAnyPerm(me, n.perms))
+  const footer = NAV_FOOTER.filter((n) => navVisible(me, n))
 
   // mobile menu: focus moves into it on open, Escape closes it
   useEffect(() => {

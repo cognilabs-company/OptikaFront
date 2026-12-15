@@ -16,3 +16,11 @@ export function hasPerm(me: Me | null | undefined, perm: string): boolean {
 export function hasAnyPerm(me: Me | null | undefined, perms: readonly string[]): boolean {
   return perms.length === 0 || perms.some((p) => hasPerm(me, p))
 }
+
+/**
+ * KPI is readable with kpi.read_all, or with kpi.read_own when the login is linked to an employee card
+ * (the backend answers 403 for kpi.read_own without an employee: there is no "own" row to show).
+ */
+export function canReadKpi(me: Me | null | undefined): boolean {
+  return hasPerm(me, 'kpi.read_all') || (hasPerm(me, 'kpi.read_own') && Boolean(me?.employee_id))
+}

@@ -52,7 +52,7 @@ export function RunsPage() {
               <Button variant="secondary" icon={<IconEye size={16} />} loading={run.isPending && run.variables?.dry_run} disabled={dateTo === '' || run.isPending} onClick={doPreview}>
                 Ko'rib chiqish
               </Button>
-              <Button icon={<IconCheck size={16} />} loading={run.isPending && run.variables?.dry_run === false} disabled={dateTo === '' || run.isPending || !preview} onClick={() => void doRun()}>
+              <Button icon={<IconCheck size={16} />} loading={run.isPending && run.variables?.dry_run === false} disabled={dateTo === '' || run.isPending || !preview?.dry_run} onClick={() => void doRun()}>
                 Haqiqatda hisoblash
               </Button>
             </div>

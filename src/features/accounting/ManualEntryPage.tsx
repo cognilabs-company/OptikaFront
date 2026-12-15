@@ -11,7 +11,7 @@ import { CELL_INPUT } from '@/features/stock/styles'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
-import { fromTiyin, isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
+import { fromTiyin, normalizeAmount, toTiyin } from '@/lib/money'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { ErrorAlert } from './common'
@@ -29,8 +29,9 @@ interface Line {
 let seq = 0
 const blank = (): Line => ({ key: ++seq, account: '', debit: '', credit: '', branchId: '', partnerType: '', partnerId: '' })
 
-const amount = (s: string): bigint => (s.trim() !== '' && isDecimal(normalizeAmount(s)) ? toTiyin(normalizeAmount(s)) : 0n)
-const badAmount = (s: string) => s.trim() !== '' && !isDecimal(normalizeAmount(s))
+const MONEY2 = /^\d+(\.\d{1,2})?$/ // so'm with at most 2 decimals: the balance check is exact in tiyin
+const amount = (s: string): bigint => (s.trim() !== '' && MONEY2.test(normalizeAmount(s)) ? toTiyin(normalizeAmount(s)) : 0n)
+const badAmount = (s: string) => s.trim() !== '' && !MONEY2.test(normalizeAmount(s))
 
 export function ManualEntryPage() {
   const accounts = useGlAccounts().data ?? []

@@ -158,6 +158,10 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
   const submit = () => {
     const onSuccess = (saved: PurchaseOrder) => {
       setDirty(false)
+      // the refetched order now holds these lines: drop the local edits or they would show (and save) twice
+      setAdded([])
+      setEdited({})
+      setRemoved([])
       void navigate(`/purchase/${saved.id}`, { replace: !po })
     }
     if (po) {
@@ -446,9 +450,10 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
   const bad = (l: POLine) => !QTY.test(q(l)) || toMilli(q(l)) > toMilli(remaining(l))
   const chosen = open.filter((l) => !bad(l) && toMilli(q(l)) > 0n)
   const lotMissing = (l: POLine) => names?.get(l.variant_id)?.track_lot && !(lot[l.id]?.name ?? '').trim()
-  const valid = chosen.length > 0 && open.every((l) => !bad(l)) && chosen.every((l) => !lotMissing(l)) && (rate === '' || isDecimal(normalizeAmount(rate)))
+  const valid = chosen.length > 0 && open.every((l) => !bad(l)) && chosen.every((l) => !lotMissing(l)) && (rate === '' || isDecimal(normalizeAmount(rate))) && names !== undefined // lot tracking known
 
-  const submit = () =>
+  const submit = async () => {
+    if (!(await confirmAction({ title: `${po.number}: tovarni qabul qilish`, message: "Qabul qilingan tovar omborga kirim bo'ladi va provodka yoziladi.", confirmLabel: 'Qabul qilish' }))) return
     receive.mutate(
       {
         date,
@@ -463,10 +468,11 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
       },
       { onSuccess: onClose },
     )
+  }
 
   return (
     <Modal open onClose={onClose} size="xl" title={`Qabul qilish: ${po.number}`} footer={<FormFooter formId="receive-form" onCancel={onClose} loading={receive.isPending} disabled={!valid} label="Qabul qilish" />}>
-      <form id="receive-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) submit() }}>
+      <form id="receive-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) void submit() }}>
         <div className="grid gap-3 sm:grid-cols-3">
           <DateField label="Qabul sanasi" value={date} onChange={setDate} />
           {po.currency !== 'UZS' && <TextField label="Kurs" hint={`Bo'sh = buyurtma kursi (${formatQty(po.rate)})`} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
@@ -532,11 +538,13 @@ function ReturnModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }
   const bad = (l: POLine) => q(l) !== '' && (!QTY.test(q(l)) || toMilli(q(l)) > toMilli(returnable(l)))
   const chosen = back.filter((l) => q(l) !== '' && !bad(l) && toMilli(q(l)) > 0n)
   const valid = chosen.length > 0 && back.every((l) => !bad(l))
-  const submit = () =>
+  const submit = async () => {
+    if (!(await confirmAction({ title: `${po.number}: yetkazib beruvchiga qaytarish`, message: "Tovar ombordan chiqadi va provodka yoziladi. Buni qaytarib bo'lmaydi.", confirmLabel: 'Qaytarish', tone: 'danger' }))) return
     ret.mutate({ note: note.trim() || null, lines: chosen.map((l) => ({ po_line_id: l.id, qty: q(l) })) }, { onSuccess: onClose })
+  }
   return (
     <Modal open onClose={onClose} size="lg" title={`Yetkazib beruvchiga qaytarish: ${po.number}`} footer={<FormFooter formId="return-form" onCancel={onClose} loading={ret.isPending} disabled={!valid} label="Qaytarish" />}>
-      <form id="return-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) submit() }}>
+      <form id="return-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) void submit() }}>
         <div className={WRAP}>
           <table className={TABLE}>
             <thead>
