@@ -1,0 +1,199 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { api } from '@/api/client'
+import type { Page, Schemas, Variant } from '@/api/types'
+import { clean } from '@/features/accounting/helpers'
+
+export type Supplier = Schemas['SupplierOut']
+export type SupplierIn = Schemas['SupplierIn']
+export type SupplierBalance = Schemas['SupplierBalance']
+export type PurchaseOrder = Schemas['POOut']
+export type POStatus = Schemas['POStatus']
+export type POIn = Schemas['POIn']
+export type POUpdate = Schemas['POUpdate']
+export type POLine = Schemas['POLineOut']
+export type ReceiveIn = Schemas['app__modules__purchase__schemas__ReceiveIn']
+export type ReturnIn = Schemas['ReturnIn']
+export type Receipt = Schemas['ReceiptOut']
+export type Decl = Schemas['DeclOut']
+export type DeclIn = Schemas['DeclIn']
+
+export const purchaseKeys = { all: ['purchase'] as const }
+
+export interface PoFilters {
+  status: string
+  supplierId: string
+  branchId: string
+  offset: number
+}
+
+export function usePurchaseOrders(f: PoFilters) {
+  return useQuery({
+    queryKey: ['purchase', 'orders', f],
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Page<PurchaseOrder>>('/purchase-orders', {
+          signal,
+          params: clean({ status: f.status, supplier_id: f.supplierId, branch_id: f.branchId, limit: 50, offset: f.offset }),
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const usePurchaseOrder = (id: string | undefined) =>
+  useQuery({
+    queryKey: ['purchase', 'order', id],
+    queryFn: async ({ signal }) => (await api.get<PurchaseOrder>(`/purchase-orders/${id}`, { signal })).data,
+    enabled: Boolean(id),
+  })
+
+export const usePOReceipts = (id: string | undefined) =>
+  useQuery({
+    queryKey: ['purchase', 'receipts', id],
+    queryFn: async ({ signal }) => (await api.get<Receipt[]>(`/purchase-orders/${id}/receipts`, { signal })).data,
+    enabled: Boolean(id),
+  })
+
+export function useSuppliers(f: { q: string; active: string; offset: number }, limit = 50) {
+  return useQuery({
+    queryKey: ['purchase', 'suppliers', f, limit],
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Page<Supplier>>('/suppliers', {
+          signal,
+          params: clean({ q: f.q, active: f.active === '' ? undefined : f.active === '1', limit, offset: f.offset }),
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Every supplier for a Select (the backend caps a page at 200). */
+export const useSupplierOptions = (enabled = true) =>
+  useQuery({
+    queryKey: ['purchase', 'suppliers', 'options'],
+    queryFn: async ({ signal }) => (await api.get<Page<Supplier>>('/suppliers', { signal, params: { limit: 200 } })).data.items,
+    enabled,
+    staleTime: 60_000,
+  })
+
+export const useSupplierBalances = (branchId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['purchase', 'supplier-balances', branchId],
+    queryFn: async ({ signal }) =>
+      (await api.get<SupplierBalance[]>('/suppliers-balances', { signal, params: clean({ branch_id: branchId }) })).data,
+    enabled,
+  })
+
+export function useSaveSupplier() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, body }: { id?: string; body: SupplierIn }) =>
+      (id ? await api.put<Supplier>(`/suppliers/${id}`, body) : await api.post<Supplier>('/suppliers', body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: purchaseKeys.all }),
+  })
+}
+
+export function useSavePO() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, create, update }: { id?: string; create?: POIn; update?: POUpdate }) =>
+      (id
+        ? await api.patch<PurchaseOrder>(`/purchase-orders/${id}`, update)
+        : await api.post<PurchaseOrder>('/purchase-orders', create)
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: purchaseKeys.all }),
+  })
+}
+
+function usePoAction(action: 'confirm' | 'cancel') {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => (await api.post<PurchaseOrder>(`/purchase-orders/${id}/${action}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: purchaseKeys.all }),
+  })
+}
+export const useConfirmPO = () => usePoAction('confirm')
+export const useCancelPO = () => usePoAction('cancel')
+
+export function useReceivePO(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: ReceiveIn) => (await api.post<Receipt>(`/purchase-orders/${id}/receive`, body)).data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: purchaseKeys.all })
+      await qc.invalidateQueries({ queryKey: ['stock'] })
+    },
+  })
+}
+
+export function useReturnPO(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: ReturnIn) => (await api.post<Receipt>(`/purchase-orders/${id}/return`, body)).data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: purchaseKeys.all })
+      await qc.invalidateQueries({ queryKey: ['stock'] })
+    },
+  })
+}
+
+export const useCustoms = (offset: number, poId = '') =>
+  useQuery({
+    queryKey: ['purchase', 'customs', poId, offset],
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<Decl>>('/customs', { signal, params: clean({ po_id: poId, limit: 50, offset }) })).data,
+    placeholderData: keepPreviousData,
+  })
+
+export function useCreateDecl() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: DeclIn) => (await api.post<Decl>('/customs', body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: purchaseKeys.all }),
+  })
+}
+
+export function useConfirmDecl() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => (await api.post<Decl>(`/customs/${id}/confirm`)).data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: purchaseKeys.all })
+      await qc.invalidateQueries({ queryKey: ['stock'] })
+    },
+  })
+}
+
+/**
+ * Names for variant ids. The API has no "variant by id" and PO lines carry only the id, so the catalog list is read
+ * page by page (200 each) until every wanted id is found (at most 10 pages). Reported to the lead as an API gap.
+ */
+export function useVariantNames(ids: string[]) {
+  const key = [...new Set(ids)].sort()
+  return useQuery({
+    queryKey: ['purchase', 'variant-names', key],
+    enabled: key.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const found = new Map<string, Variant>()
+      for (let offset = 0; offset < 2000 && found.size < key.length; offset += 200) {
+        const page = (await api.get<Page<Variant>>('/catalog/variants', { signal, params: { limit: 200, offset } })).data
+        for (const v of page.items) if (key.includes(v.id)) found.set(v.id, v)
+        if (offset + 200 >= page.total) break
+      }
+      return found
+    },
+  })
+}
+
+/** Up to 200 recent purchase orders for a Select (customs declaration form). */
+export const usePoOptions = (enabled = true) =>
+  useQuery({
+    queryKey: ['purchase', 'orders', 'options'],
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<PurchaseOrder>>('/purchase-orders', { signal, params: { limit: 200 } })).data.items,
+    enabled,
+    staleTime: 30_000,
+  })
