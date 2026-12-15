@@ -64,7 +64,6 @@ export function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="text-xs opacity-80">Ko'z Nuri Optika</p>
       </aside>
       <div className="flex items-center justify-center p-4">
         <form
