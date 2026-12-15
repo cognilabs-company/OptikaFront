@@ -86,3 +86,11 @@ export function sumQtys(values: string[]): string {
   const s = `${a / 1000n}.${(a % 1000n).toString().padStart(3, '0')}`.replace(/\.?0+$/, '')
   return `${neg ? '-' : ''}${s}`
 }
+
+/** An API decimal shown in an input: "10.000" -> "10", "12.50" -> "12,5", null -> fallback. Reading it back:
+ * normalizeAmount / decimalOrNull accept the comma. Display only; no arithmetic. */
+export function toInputDecimal(v: string | null | undefined, fallback = ''): string {
+  if (v == null || !/^-?\d+(\.\d+)?$/.test(v.trim())) return v ?? fallback
+  const t = v.trim().includes('.') ? v.trim().replace(/0+$/, '').replace(/\.$/, '') : v.trim()
+  return t.replace('.', ',')
+}

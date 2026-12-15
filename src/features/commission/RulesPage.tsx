@@ -107,7 +107,7 @@ export function RulesPage() {
                         {g.versions.length > 1 && <span className="ml-2 text-xs text-muted">({g.versions.length} versiya)</span>}
                       </td>
                       <td className={`${TD} text-right`}>
-                        {canEdit && !cur.valid_to && (
+                        {canEdit && (!cur.valid_to || cur.valid_to >= today) && (
                           <Button variant="secondary" size="sm" onClick={() => setChanging(cur)}>
                             Foizni o'zgartirish
                           </Button>
@@ -189,7 +189,10 @@ function ChangeModal({ rule, onClose }: { rule: Rule; onClose: () => void }) {
   const [pct, setPct] = useState('')
   const [base, setBase] = useState<CommissionBase>(rule.base)
   const [from, setFrom] = useState(todayIso())
-  const valid = pctOk(pct) && from !== ''
+  // backend (commission/service.change_rule): the new version starts after the current one and before it closes
+  const afterStart = rule.valid_from ? from > rule.valid_from : true
+  const beforeEnd = !rule.valid_to || from <= rule.valid_to
+  const valid = pctOk(pct) && from !== '' && afterStart && beforeEnd
   return (
     <Modal open onClose={onClose} size="sm" title="Foizni o'zgartirish" description={`${ROLE_LABEL[rule.role]}: hozir ${formatPercent(rule.pct)}. Yangi versiya yaratiladi, eski sotuvlar eski foizda qoladi.`} footer={<FormFooter formId="change-form" onCancel={onClose} loading={change.isPending} disabled={!valid} />}>
       <form
@@ -202,7 +205,13 @@ function ChangeModal({ rule, onClose }: { rule: Rule; onClose: () => void }) {
       >
         <TextField label="Yangi foiz (%)" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} error={pct !== '' && !pctOk(pct) ? "0 dan 100 gacha son kiriting" : undefined} required />
         <Select label="Baza" value={base} onChange={(v) => setBase(v as CommissionBase)} options={Object.entries(BASE_LABEL).map(([value, label]) => ({ value, label }))} />
-        <DateField label="Amal qilish boshlanishi" value={from} onChange={setFrom} />
+        <DateField
+          label="Amal qilish boshlanishi"
+          value={from}
+          onChange={setFrom}
+          max={rule.valid_to ?? undefined}
+          error={from && !afterStart ? "Yangi versiya joriy versiya boshlanganidan keyin boshlanishi kerak" : undefined}
+        />
         <ErrorAlert error={change.error} />
       </form>
     </Modal>

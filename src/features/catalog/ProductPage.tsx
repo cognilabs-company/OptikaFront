@@ -34,7 +34,7 @@ import {
 } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { hasPerm } from '@/lib/permissions'
-import { isDecimal, normalizeAmount } from '@/lib/money'
+import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { DESIGN_LABEL, TYPE_LABEL } from './labels'
@@ -76,8 +76,8 @@ function toDraft(p: ProductFull | undefined): Draft {
     brand_id: p?.brand_id ?? '',
     uom_id: p?.uom_id ?? '',
     type: p?.type ?? 'stock',
-    sale_price: p?.sale_price ?? '0',
-    label_discount_price: p?.label_discount_price ?? '',
+    sale_price: toInputDecimal(p?.sale_price, '0'),
+    label_discount_price: toInputDecimal(p?.label_discount_price),
     mxik_code: p?.mxik_code ?? '',
     package_code: p?.package_code ?? '',
     marking: p?.marking ?? '',

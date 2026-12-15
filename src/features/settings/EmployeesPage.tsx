@@ -17,6 +17,7 @@ import { decimalOrNull, fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
 import { POSITION_LABEL } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { toInputDecimal } from '@/lib/money'
 
 const POSITIONS = Object.keys(POSITION_LABEL)
 const ACTIVE = ['', 'true', 'false'] as const
@@ -133,8 +134,8 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
     position: (employee?.position ?? 'seller'),
     branch_id: employee?.branch_id ?? defaultBranch,
     pin: '',
-    seller_commission_pct: employee?.seller_commission_pct ?? '0',
-    kpi_monthly_target: employee?.kpi_monthly_target ?? '0',
+    seller_commission_pct: toInputDecimal(employee?.seller_commission_pct, '0'),
+    kpi_monthly_target: toInputDecimal(employee?.kpi_monthly_target, '0'),
     user_id: employee?.user_id ?? '',
     is_active: employee?.is_active ?? true,
   }

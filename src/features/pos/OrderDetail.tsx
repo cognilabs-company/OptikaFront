@@ -2,6 +2,7 @@ import { useIsMutating } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 
 import { useMe } from '@/api/auth'
+import { useBranchEmployees } from '@/api/branches'
 import { UncertainResult, errorMessage } from '@/api/errors'
 import { checkoutKey, receiptUrl, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
@@ -124,6 +125,7 @@ export function OrderDetail({
             <dd className="tabular-nums">{formatDate(o.expected_date)}</dd>
           </>
         )}
+        {o.seller_id && <SellerRow branchId={o.branch_id} sellerId={o.seller_id} />}
         {o.doctor_name && (
           <>
             <dt className="text-muted">Shifokor</dt>
@@ -374,6 +376,19 @@ export function OrderDetail({
         </PanelBox>
       )}
     </Card>
+  )
+}
+
+/** OrderOut carries only seller_id: the name comes from the branch's employees (GET /employees, org.branch.read). */
+function SellerRow({ branchId, sellerId }: { branchId: string; sellerId: string }) {
+  const employees = useBranchEmployees(branchId)
+  const name = employees.data?.items.find((e) => e.id === sellerId)?.full_name
+  if (!name) return null
+  return (
+    <>
+      <dt className="text-muted">Sotuvchi</dt>
+      <dd>{name}</dd>
+    </>
   )
 }
 

@@ -135,7 +135,7 @@ function TransferModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: 
   const [date, setDate] = useState(todayIso())
   const [settle, setSettle] = useState(false)
   const [note, setNote] = useState('')
-  const [now, setNow] = useState(false)
+  const [now, setNow] = useState(canConfirm) // backend default for transfers: confirm=true (when allowed)
   const a = accounts.find((x) => x.id === from)
   const b = accounts.find((x) => x.id === to)
   const exchange = Boolean(a && b && a.currency !== b.currency)

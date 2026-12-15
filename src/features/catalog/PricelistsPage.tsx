@@ -25,6 +25,7 @@ import { confirmDiscard } from '@/lib/unsaved'
 
 import { VariantFinder } from './VariantFinder'
 import { ScrollArea } from '@/components/ScrollArea'
+import { useVariantNames } from '@/api/purchase'
 
 type Kind = 'variant' | 'product' | 'category'
 
@@ -294,14 +295,21 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
   )
 }
 
+function VariantName({ id }: { id: string }) {
+  const names = useVariantNames([id])
+  const v = names.data?.get(id)
+  if (names.isPending) return <>…</>
+  return <>{v ? (v.combination ? `${v.name} (${v.combination})` : v.name) : 'Nofaol variant'}</>
+}
+
 function TargetName({ kind, id, label }: { kind: Kind; id: string; label: string }) {
   const categories = useCategoryList().data
   const product = useProduct(kind === 'product' && !label ? id : undefined)
   if (label) return <>{label}</>
   if (kind === 'category') return <>{categories?.find((c) => c.id === id)?.full_name ?? '—'}</>
   if (kind === 'product') return <>{product.data?.name ?? '…'}</>
-  // the API returns only the variant id here and has no lookup by id: the name is known just right after picking
-  return <span title={id}>Variant …{id.slice(-6)}</span>
+  // the API returns only the variant id here and has no lookup by id: the catalog list is searched for it
+  return <VariantName id={id} />
 }
 
 function ItemEditor({

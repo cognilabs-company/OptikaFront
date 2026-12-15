@@ -6,7 +6,7 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { formatMoney } from '@/lib/format'
-import { isDecimal, normalizeAmount } from '@/lib/money'
+import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const CELL = 'h-9 w-full min-w-28 rounded-md border border-field bg-surface px-2 text-sm text-ink focus:border-coat aria-invalid:border-danger'
@@ -64,10 +64,10 @@ function VariantRowEditor({
   const update = useUpdateVariant(productId)
   const [barcode, setBarcode] = useState(v.barcode ?? '')
   const [sku, setSku] = useState(v.sku ?? '')
-  const [extra, setExtra] = useState(v.price_extra)
+  const [extra, setExtra] = useState(toInputDecimal(v.price_extra))
   const [active, setActive] = useState(v.is_active)
   const extraOk = /^-?\d+(\.\d{1,2})?$/.test(normalizeAmount(extra)) && isDecimal(normalizeAmount(extra))
-  const dirty = barcode !== (v.barcode ?? '') || sku !== (v.sku ?? '') || extra !== v.price_extra || active !== v.is_active
+  const dirty = barcode !== (v.barcode ?? '') || sku !== (v.sku ?? '') || extra !== toInputDecimal(v.price_extra) || active !== v.is_active
   const fail = formFail(update.error)
   const name = v.combination || 'Asosiy'
 

@@ -40,6 +40,7 @@ export function EntriesPage() {
   const reverse = useEntryAction('reverse')
   const [open, setOpen] = useState<string | null>(null)
   const page = entries.data
+  const reversedIds = new Set((page?.items ?? []).flatMap((x) => (x.reversed_entry_id ? [x.reversed_entry_id] : [])))
   const journalName = (id: string) => journals.find((j) => j.id === id)?.name ?? '—'
 
   const onReverse = async (e: Entry) => {
@@ -100,7 +101,9 @@ export function EntriesPage() {
             <tbody>
               {page.items.map((e) => {
                 const st = e.status
-                const canReverse = st === 'posted' && !e.reversed_entry_id
+                // backend (accounting/service.reverse_entry): any posted entry not yet reversed by another one;
+                // reversals on other pages are caught by the server's 409
+                const canReverse = st === 'posted' && !reversedIds.has(e.id)
                 return (
                   <Fragment key={e.id}>
                     <tr>
@@ -117,6 +120,7 @@ export function EntriesPage() {
                       <td className={TD}>
                         <Badge tone={ENTRY_STATUS_TONE[st]}>{ENTRY_STATUS_LABEL[st]}</Badge>
                         {e.reversed_entry_id && <span className="ml-2 text-xs text-muted">storno</span>}
+                        {reversedIds.has(e.id) && <span className="ml-2 text-xs text-muted">storno qilingan</span>}
                       </td>
                       <td className={`${TD} ${NUM}`}>{formatMoney(entryTotal(e))}</td>
                       {canManage && (

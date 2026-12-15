@@ -14,6 +14,7 @@ import { CheckList, FormModal, SectionBar } from './form'
 import { decimalOrNull, fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
 import { ScrollArea } from '@/components/ScrollArea'
+import { toInputDecimal } from '@/lib/money'
 
 export function RegistersPage() {
   const branches = useAllBranches()
@@ -105,14 +106,14 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
     price_list_id: reg?.price_list_id ?? '',
     cash_control: reg?.cash_control ?? false,
     allow_manual_discount: reg?.allow_manual_discount ?? true,
-    max_discount_pct: reg?.max_discount_pct ?? '0',
+    max_discount_pct: toInputDecimal(reg?.max_discount_pct, '0'),
     ship_later: reg?.ship_later ?? false,
     show_stock_qty: reg?.show_stock_qty ?? true,
     hide_out_of_stock: reg?.hide_out_of_stock ?? false,
     allow_negative_stock: reg?.allow_negative_stock ?? false,
     preorder_enabled: reg?.preorder_enabled ?? false,
-    preorder_min_pct: reg?.preorder_min_pct ?? '0',
-    preorder_min_amount: reg?.preorder_min_amount ?? '0',
+    preorder_min_pct: toInputDecimal(reg?.preorder_min_pct, '0'),
+    preorder_min_amount: toInputDecimal(reg?.preorder_min_amount, '0'),
     receipt_header: reg?.receipt_header ?? '',
     receipt_footer: reg?.receipt_footer ?? '',
     method_ids: (reg?.methods ?? []).map((m) => m.id),
@@ -180,7 +181,9 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
           value={v.branch_id}
           onChange={(x) => set('branch_id', x)}
           error={fe.branch_id}
-          disabled={Boolean(reg)}
+          // backend (pos/service): the register's warehouse is the branch's main stock location, set automatically
+          // and moved along when the branch changes; the API has no separate warehouse field
+          hint="Ombor: shu filialning asosiy ombori (avtomatik biriktiriladi)"
           options={(branches.data ?? []).filter((b) => b.is_active || b.id === v.branch_id).map((b) => ({ value: b.id, label: b.name }))}
         />
         <Select

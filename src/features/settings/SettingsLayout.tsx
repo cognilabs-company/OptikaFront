@@ -6,12 +6,12 @@ import { LinkTabs } from '@/components/Tabs'
 import { PageHeader, PageSpinner } from '@/components/ui'
 import { hasAnyPerm } from '@/lib/permissions'
 
-import { SETTINGS_TABS } from './tabs'
+import { SETTINGS_TABS, settingsTabAllowed } from './tabs'
 
 export function SettingsLayout() {
   const me = useMe().data
   const { pathname } = useLocation()
-  const tabs = SETTINGS_TABS.filter((t) => hasAnyPerm(me, t.perms))
+  const tabs = SETTINGS_TABS.filter((t) => settingsTabAllowed((p) => hasAnyPerm(me, p), t))
   if (pathname.replace(/\/$/, '') === '/settings' && tabs[0]) return <Navigate to={tabs[0].to} replace />
 
   return (
