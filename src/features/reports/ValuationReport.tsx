@@ -3,7 +3,8 @@ import { errorMessage } from '@/api/errors'
 import { useValuation, valuationParams, xlsxUrl } from '@/api/reports'
 import type { ValuationBy } from '@/api/reports'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, PageSpinner } from '@/components/ui'
+import { IconBox, IconCoins } from '@/components/icons'
+import { Alert, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { sumQtys } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam } from '@/lib/urlParams'
@@ -11,7 +12,7 @@ import { formatMoney, formatQty } from '@/lib/format'
 import { ShowMore } from '@/components/ShowMore'
 import { useShowMore } from '@/lib/useShowMore'
 
-import { BranchFilter, ExcelLink, Select, Stat } from './Filters'
+import { BranchFilter, ExcelLink, FilterCard, FilterSelect, STAT_GRID, Stat } from './Filters'
 import { pctOf, sumMoney } from './totals'
 import { usePeriod } from './usePeriod'
 
@@ -41,28 +42,32 @@ export function ValuationReport() {
   if (!allowed) return <Alert>Ombor qiymatini ko'rish uchun tannarxni ko'rish huquqi kerak</Alert>
   return (
     <section aria-label="Ombor qiymati" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <Select id="valuation-by" label="Guruhlash" value={by} onChange={(v) => setBy(v as ValuationBy)}>
-          {BY.map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </Select>
+      <FilterCard>
+        <FilterSelect
+          id="valuation-by"
+          label="Guruhlash"
+          value={by}
+          onChange={(v) => setBy(v as ValuationBy)}
+          options={BY.map(([value, label]) => ({ value, label }))}
+        />
         <BranchFilter value={period.branchId} onChange={(branch) => setPeriod({ branch })} />
         <ExcelLink href={xlsxUrl('/reports/stock-valuation', params)} />
-      </div>
+      </FilterCard>
       <p className="text-sm text-muted">Hozirgi qoldiq o'rtacha tannarxda (yo'ldagi tovarlar bilan birga).</p>
-      {report.isError && <Alert>{errorMessage(report.error)}</Alert>}
-      {report.isPending && <PageSpinner />}
+      {report.isError && <ErrorState message={errorMessage(report.error)} onRetry={() => void report.refetch()} />}
+      {report.isPending && <SkeletonRows />}
       {report.data && (
         <>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Jami qiymat" value={formatMoney(sumMoney(rows, (r) => r.value))} />
-            <Stat label="Jami miqdor" value={formatQty(sumQtys(rows.map((r) => r.qty)))} />
+          <dl className={STAT_GRID}>
+            <Stat label="Jami qiymat" value={formatMoney(sumMoney(rows, (r) => r.value))} icon={<IconCoins size={18} />} />
+            <Stat label="Jami miqdor" value={formatQty(sumQtys(rows.map((r) => r.qty)))} icon={<IconBox size={18} />} />
           </dl>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted">Omborda tovar yo'q</p>
+            <EmptyState
+              icon={<IconBox size={22} />}
+              title="Omborda tovar yo'q"
+              hint="Tanlangan filialda qoldiq topilmadi."
+            />
           ) : (
             <>
               <div
@@ -83,10 +88,10 @@ export function ValuationReport() {
                     {rows.slice(0, limit).map((r, i) => (
                       <tr key={r.key ?? `${r.name}#${i}`}>
                         <td className={TD}>
-                          {r.name}
-                          <span className="mt-1 block h-1.5 rounded bg-line-soft" aria-hidden>
+                          <span className="font-medium text-ink">{r.name}</span>
+                          <span className="mt-1.5 block h-1.5 rounded-full bg-line-soft" aria-hidden>
                             <span
-                              className="block h-1.5 rounded bg-coat"
+                              className="block h-1.5 rounded-full bg-coat"
                               style={{ width: `${pctOf(r.value, maxValue)}%` }}
                             />
                           </span>

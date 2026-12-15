@@ -1,12 +1,21 @@
 import { Link } from 'react-router-dom'
 
+import { IconSearch } from '@/components/icons'
+import { EmptyState } from '@/components/ui'
+
 export function NotFound() {
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-xl font-semibold text-ink">Sahifa topilmadi</h1>
-      <Link to="/" className="mt-2 inline-block text-sm text-coat underline">
-        Bosh sahifaga qaytish
-      </Link>
+      <EmptyState
+        icon={<IconSearch size={22} />}
+        title="Sahifa topilmadi"
+        hint="Manzil noto'g'ri yoki sahifa ko'chirilgan bo'lishi mumkin."
+        action={
+          <Link to="/" className="text-sm font-medium text-coat hover:underline">
+            Bosh sahifaga qaytish
+          </Link>
+        }
+      />
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 
 import { useMe, wasLoggedOut } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
-import { Alert, Button, FullPageSpinner } from '@/components/ui'
+import { IconAlert } from '@/components/icons'
+import { Alert, Button, EmptyState, FullPageSpinner } from '@/components/ui'
 import { hasAnyPerm } from '@/lib/permissions'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -33,8 +34,17 @@ export function RequirePerm({ perms, children }: { perms: readonly string[]; chi
   const me = useMe().data
   if (!hasAnyPerm(me, perms)) {
     return (
-      <div className="p-6">
-        <Alert>Bu bo'limga ruxsatingiz yo'q</Alert>
+      <div className="p-4 sm:p-6">
+        <EmptyState
+          icon={<IconAlert size={22} />}
+          title="Bu bo'limga ruxsatingiz yo'q"
+          hint="Kerakli ruxsat kerak bo'lsa, administratorga murojaat qiling."
+          action={
+            <Link to="/" className="text-sm font-medium text-coat hover:underline">
+              Bosh sahifaga qaytish
+            </Link>
+          }
+        />
       </div>
     )
   }

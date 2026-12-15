@@ -1,4 +1,5 @@
 import type { ExamStatus } from '@/api/types'
+import type { BadgeTone } from '@/components/ui'
 
 export const EXAM_STATUS: Record<ExamStatus, string> = {
   draft: 'Qoralama',
@@ -6,8 +7,8 @@ export const EXAM_STATUS: Record<ExamStatus, string> = {
   cancelled: 'Bekor qilingan',
 }
 
-export const EXAM_STATUS_TONE: Record<ExamStatus, string> = {
-  draft: 'bg-coat-soft text-coat-strong',
-  confirmed: 'bg-ok-soft text-ok',
-  cancelled: 'bg-line-soft text-muted',
+export const EXAM_STATUS_TONE: Record<ExamStatus, BadgeTone> = {
+  draft: 'warn',
+  confirmed: 'ok',
+  cancelled: 'muted',
 }

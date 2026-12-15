@@ -6,7 +6,9 @@ import { EXAMS_PAGE, useExams } from '@/api/exams'
 import type { ExamStatus } from '@/api/types'
 import { Pager } from '@/components/Pager'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, PageSpinner } from '@/components/ui'
+import { Select } from '@/components/Select'
+import { IconEye, IconPlus, IconSearch } from '@/components/icons'
+import { Badge, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTime } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
@@ -27,59 +29,62 @@ export function ExamsPage() {
   if (!branch) return null
   const page = list.data
 
+  const empty = q || status ? "Bunday ko'rik topilmadi" : "Bu filialda hali ko'rik yo'q"
+
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-ink">Ko'riklar</h1>
-        {hasPerm(me, 'exam.manage') && (
-          <Link
-            to="/exams/new"
-            className="rounded-md bg-coat px-4 py-2 text-sm font-medium text-on-coat hover:bg-coat-strong"
-          >
-            Yangi ko'rik
-          </Link>
-        )}
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex min-w-64 flex-1 flex-col gap-1">
-          <label htmlFor="exam-q" className="text-sm font-medium text-ink">
+    <div className="flex flex-col gap-5 p-4 sm:p-6">
+      <PageHeader
+        title="Ko'riklar"
+        subtitle={`Filial: ${branch.name}`}
+        actions={
+          hasPerm(me, 'exam.manage') && (
+            <Link
+              to="/exams/new"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-coat px-4 text-sm font-medium text-on-coat hover:bg-coat-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+            >
+              <IconPlus size={16} />
+              Yangi ko'rik
+            </Link>
+          )
+        }
+      />
+      <Card className="flex flex-wrap items-end gap-3 p-4">
+        <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+          <label htmlFor="exam-q" className={LABEL}>
             Qidirish: raqam, mijoz yoki telefon
           </label>
-          <input
-            id="exam-q"
-            name="q"
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            className="rounded-md border border-field px-3 py-2 text-sm"
+          <div className="relative">
+            <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <input
+              id="exam-q"
+              name="q"
+              type="search"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              className={`${FIELD} pl-9`}
+            />
+          </div>
+        </div>
+        <div className="w-full sm:w-56">
+          <Select
+            id="exam-status"
+            label="Holat"
+            value={status}
+            onChange={(v) => setStatus(v as ExamStatus | '')}
+            options={[{ value: '', label: 'Hammasi' }, ...STATUSES.map((s) => ({ value: s, label: EXAM_STATUS[s] }))]}
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="exam-status" className="text-sm font-medium text-ink">
-            Holat
-          </label>
-          <select
-            id="exam-status"
-            name="status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as ExamStatus | '')}
-            className="rounded-md border border-field bg-surface px-3 py-2 text-sm text-ink"
-          >
-            <option value="">Hammasi</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {EXAM_STATUS[s]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {list.isError && <Alert>{errorMessage(list.error)}</Alert>}
-      {list.isPending && <PageSpinner compact />}
+      </Card>
+      {list.isError && <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
+      {list.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && (
-        <p className="text-sm text-muted">{q || status ? "Bunday ko'rik topilmadi" : "Bu filialda hali ko'rik yo'q"}</p>
+        <EmptyState
+          icon={<IconEye size={22} />}
+          title={empty}
+          hint={q || status ? "Qidiruv yoki holat filtrini o'zgartirib ko'ring." : "Yangi ko'rik qo'shilgach shu yerda ko'rinadi."}
+        />
       )}
       {page && page.items.length > 0 && (
         <div
@@ -101,22 +106,20 @@ export function ExamsPage() {
               {page.items.map((e) => (
                 <tr key={e.id}>
                   <td className={TD}>
-                    <Link to={`/exams/${e.id}`} className="font-medium text-coat-strong underline hover:text-coat">
+                    <Link to={`/exams/${e.id}`} className="font-medium whitespace-nowrap text-coat hover:underline">
                       {e.number}
                     </Link>
                   </td>
-                  <td className={TD}>{formatDateTime(e.exam_at)}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{formatDateTime(e.exam_at)}</td>
                   <td className={TD}>
-                    {e.customer_name}
+                    <span className="font-medium text-ink">{e.customer_name}</span>
                     {e.customer_phone && <span className="block text-xs text-muted">{e.customer_phone}</span>}
                   </td>
                   <td className={TD}>{e.doctor_name ?? '—'}</td>
                   <td className={TD}>{e.optometrist_name ?? '—'}</td>
                   <td className={TD}>
-                    <span className={`rounded px-1.5 py-0.5 text-xs ${EXAM_STATUS_TONE[e.status]}`}>
-                      {EXAM_STATUS[e.status]}
-                    </span>
-                    {e.order_id && <span className="block text-xs text-muted">buyurtmaga bog'langan</span>}
+                    <Badge tone={EXAM_STATUS_TONE[e.status]}>{EXAM_STATUS[e.status]}</Badge>
+                    {e.order_id && <span className="mt-1 block text-xs text-muted">buyurtmaga bog'langan</span>}
                   </td>
                 </tr>
               ))}

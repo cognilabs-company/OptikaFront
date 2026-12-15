@@ -5,7 +5,8 @@ import { salesParams, useSalesReport, xlsxUrl } from '@/api/reports'
 import type { SalesBy } from '@/api/reports'
 import { useCategories } from '@/api/stock'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, PageSpinner } from '@/components/ui'
+import { IconBox, IconChart, IconCoins, IconTrendDown } from '@/components/icons'
+import { Alert, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { sumQtys, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam } from '@/lib/urlParams'
@@ -13,7 +14,7 @@ import { formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { ShowMore } from '@/components/ShowMore'
 import { useShowMore } from '@/lib/useShowMore'
 
-import { BranchFilter, ExcelLink, PeriodFields, Select, Stat } from './Filters'
+import { BranchFilter, ExcelLink, FilterCard, FilterSelect, PeriodFields, STAT_GRID, Stat } from './Filters'
 import { pctOf, sumMoney } from './totals'
 import { usePeriod } from './usePeriod'
 
@@ -67,40 +68,71 @@ export function SalesReport() {
 
   return (
     <section aria-label="Savdo hisoboti" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-4">
+      <FilterCard>
         <PeriodFields period={period} onChange={setPeriod} />
         <BranchFilter value={period.branchId} onChange={(branch) => setPeriod({ branch })} />
-        <Select id="sales-by" label="Guruhlash" value={by} onChange={(v) => setBy(v as SalesBy)}>
-          {BY.map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </Select>
-        <Select id="sales-category" label="Kategoriya" value={categoryId} onChange={setCategoryId}>
-          <option value="">Hammasi</option>
-          {(categories.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.full_name}
-            </option>
-          ))}
-        </Select>
+        <FilterSelect
+          id="sales-by"
+          label="Guruhlash"
+          value={by}
+          onChange={(v) => setBy(v as SalesBy)}
+          options={BY.map(([value, label]) => ({ value, label }))}
+        />
+        <FilterSelect
+          id="sales-category"
+          label="Kategoriya"
+          value={categoryId}
+          onChange={setCategoryId}
+          options={[
+            { value: '', label: 'Hammasi' },
+            ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.full_name })),
+          ]}
+        />
         {period.valid && <ExcelLink href={xlsxUrl('/reports/sales', params)} />}
-      </div>
+      </FilterCard>
 
-      {!period.valid && <Alert>Davr noto'g'ri: boshlanish sanasi oxiridan keyin. Sanalarni almashtiring yoki tez tanlash tugmasini bosing.</Alert>}
-      {report.isError && <Alert>{errorMessage(report.error)}</Alert>}
-      {period.valid && report.isPending && <PageSpinner />}
+      {!period.valid && (
+        <Alert>
+          Davr noto'g'ri: boshlanish sanasi oxiridan keyin. Sanalarni almashtiring yoki tez tanlash tugmasini bosing.
+        </Alert>
+      )}
+      {report.isError && <ErrorState message={errorMessage(report.error)} onRetry={() => void report.refetch()} />}
+      {period.valid && report.isPending && <SkeletonRows />}
       {period.valid && report.data && (
         <>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Sof savdo (qaytarishlar ayirilgan)" value={formatMoney(net)} />
-            <Stat label="Chegirmalar" value={formatMoney(sumMoney(rows, (r) => r.discount))} />
-            <Stat label="Sotilgan miqdor" value={formatQty(sumQtys(rows.map((r) => r.qty)))} />
-            {showCost && <Stat label="Yalpi foyda (marja)" value={formatMoney(margin)} hint={percent(margin, net)} />}
+          <dl className={STAT_GRID}>
+            <Stat
+              label="Sof savdo (qaytarishlar ayirilgan)"
+              value={formatMoney(net)}
+              icon={<IconChart size={18} />}
+            />
+            <Stat
+              label="Chegirmalar"
+              value={formatMoney(sumMoney(rows, (r) => r.discount))}
+              icon={<IconTrendDown size={18} />}
+              tone="warn"
+            />
+            <Stat
+              label="Sotilgan miqdor"
+              value={formatQty(sumQtys(rows.map((r) => r.qty)))}
+              icon={<IconBox size={18} />}
+            />
+            {showCost && (
+              <Stat
+                label="Yalpi foyda (marja)"
+                value={formatMoney(margin)}
+                hint={percent(margin, net)}
+                icon={<IconCoins size={18} />}
+                tone="ok"
+              />
+            )}
           </dl>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted">Bu davrda sotuv yo'q</p>
+            <EmptyState
+              icon={<IconChart size={22} />}
+              title="Bu davrda sotuv yo'q"
+              hint="Davrni yoki filtrlarni o'zgartirib ko'ring."
+            />
           ) : (
             <>
               <div
@@ -145,10 +177,10 @@ export function SalesReport() {
                     {rows.slice(0, limit).map((r, i) => (
                       <tr key={r.key ?? `${r.name}#${i}`}>
                         <td className={TD}>
-                          {r.name}
-                          <span className="mt-1 block h-1.5 rounded bg-line-soft" aria-hidden>
+                          <span className="font-medium text-ink">{r.name}</span>
+                          <span className="mt-1.5 block h-1.5 rounded-full bg-line-soft" aria-hidden>
                             <span
-                              className="block h-1.5 rounded bg-coat"
+                              className="block h-1.5 rounded-full bg-coat"
                               style={{ width: `${pctOf(r.net_sales, maxNet)}%` }}
                             />
                           </span>
