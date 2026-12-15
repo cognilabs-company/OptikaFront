@@ -2,10 +2,19 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "/api/v1/health",
+      "dest": "https://optika.api.cognilabs.org/health"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "https://optika.api.cognilabs.org/api/$1"
     },
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/index.html" }
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
   ]
 }
