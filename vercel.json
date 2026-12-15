@@ -3,9 +3,7 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "status": 503,
-      "headers": { "Cache-Control": "no-store" },
-      "dest": "/api-unavailable.json"
+      "dest": "https://optika.cognilabs.org/api/$1"
     },
     { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "/index.html" }
