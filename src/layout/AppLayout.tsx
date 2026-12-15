@@ -65,7 +65,7 @@ export function AppLayout() {
       onClick={closeSidebar}
       title={n.label}
       className={({ isActive }) =>
-        `group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors ${
+        `group relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors ${
           collapsed ? 'md:justify-center md:px-0' : 'md:max-lg:justify-center md:max-lg:px-0'
         } ${isActive ? 'bg-coat-soft font-medium text-coat-strong' : 'text-ink hover:bg-line-soft'}`
       }
@@ -122,7 +122,7 @@ export function AppLayout() {
         <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="flex flex-col">
         <nav aria-label="Asosiy menyu" className="flex min-h-full flex-col px-3 py-3">
           {groups.map((g, gi) => (
-            <div key={g.title ?? 'top'} className={gi > 0 ? 'mt-4' : ''}>
+            <div key={g.title ?? 'top'} className={gi > 0 ? 'mt-3' : ''}>
               {g.title && (
                 <p className={`mb-1 px-3 text-[11px] font-semibold tracking-wider text-muted uppercase ${showText}`}>
                   {g.title}
@@ -143,7 +143,7 @@ export function AppLayout() {
           type="button"
           onClick={toggleNav}
           title={collapsed ? 'Menyuni yoyish' : undefined}
-          className="mx-3 mb-3 hidden h-9 items-center gap-3 rounded-md px-3 text-xs text-muted hover:bg-line-soft hover:text-ink lg:flex"
+          className="mx-3 mb-2 hidden h-8 items-center gap-3 rounded-md px-3 text-xs text-muted hover:bg-line-soft hover:text-ink lg:flex"
         >
           <IconSidebar size={18} />
           <span className={collapsed ? 'sr-only' : ''}>{collapsed ? 'Menyuni yoyish' : "Menyuni yig'ish"}</span>
