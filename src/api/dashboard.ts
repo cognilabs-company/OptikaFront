@@ -30,6 +30,23 @@ export function useBranchSales(branchId: string | undefined, from: string, to: s
   })
 }
 
+/** Money taken at the tills vs sales put on credit (nasiya) for a period of one branch. */
+export function useBranchPayments(branchId: string | undefined, from: string, to: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'payments', branchId, from, to],
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Schemas['PaymentsSummary']>('/reports/payments', {
+          signal,
+          params: { date_from: from, date_to: to, branch_id: branchId },
+        })
+      ).data,
+    enabled: enabled && Boolean(branchId),
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}
+
 /** Open till sessions the user may see (the backend scopes them to the user's branches). */
 export function useOpenSessions(enabled: boolean) {
   return useQuery({
@@ -43,7 +60,11 @@ export function useOpenSessions(enabled: boolean) {
 }
 
 /** Pre-orders of a branch in one state, newest first (a few rows for the list, `total` for the count). */
-export function usePreorders(branchId: string | undefined, status: 'preorder_open' | 'preorder_ready', enabled: boolean) {
+export function usePreorders(
+  branchId: string | undefined,
+  status: 'preorder_open' | 'preorder_ready',
+  enabled: boolean,
+) {
   return useQuery({
     queryKey: ['dashboard', 'preorders', branchId, status],
     queryFn: async ({ signal }) =>
@@ -108,7 +129,9 @@ export function useBranchRevenueToday(day: string, enabled: boolean) {
   return useQuery({
     queryKey: ['dashboard', 'kpi-branches', day],
     queryFn: async ({ signal }) =>
-      z.array(kpiBranchRow).parse((await api.get('/kpi/branches', { signal, params: { date_from: day, date_to: day } })).data),
+      z
+        .array(kpiBranchRow)
+        .parse((await api.get('/kpi/branches', { signal, params: { date_from: day, date_to: day } })).data),
     enabled,
     staleTime: FRESH,
     refetchInterval: POLL,
@@ -120,7 +143,9 @@ export function useSellerRanking(from: string, to: string, enabled: boolean) {
   return useQuery({
     queryKey: ['dashboard', 'kpi-sellers', from, to],
     queryFn: async ({ signal }) =>
-      z.array(kpiSellerRow).parse((await api.get('/kpi/sellers', { signal, params: { date_from: from, date_to: to } })).data),
+      z
+        .array(kpiSellerRow)
+        .parse((await api.get('/kpi/sellers', { signal, params: { date_from: from, date_to: to } })).data),
     enabled,
     staleTime: FRESH,
     refetchInterval: POLL,
@@ -133,7 +158,12 @@ export function useActiveJobs(branchId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['dashboard', 'jobs-active', branchId],
     queryFn: async ({ signal }) =>
-      (await api.get<Page<Job>>('/workshop/jobs', { signal, params: { branch_id: branchId, active: true, limit: 200 } })).data,
+      (
+        await api.get<Page<Job>>('/workshop/jobs', {
+          signal,
+          params: { branch_id: branchId, active: true, limit: 200 },
+        })
+      ).data,
     enabled: enabled && Boolean(branchId),
     staleTime: FRESH,
     refetchInterval: POLL,
@@ -145,7 +175,8 @@ export function useBranchAccounts(branchId: string | undefined, enabled: boolean
   return useQuery({
     queryKey: ['dashboard', 'accounts', branchId],
     queryFn: async ({ signal }) =>
-      (await api.get<Schemas['FinAccountOut'][]>('/treasury/accounts', { signal, params: { branch_id: branchId } })).data,
+      (await api.get<Schemas['FinAccountOut'][]>('/treasury/accounts', { signal, params: { branch_id: branchId } }))
+        .data,
     enabled: enabled && Boolean(branchId),
     staleTime: FRESH,
     refetchInterval: POLL,
@@ -157,7 +188,8 @@ export function useFailedNotifications(enabled: boolean) {
   return useQuery({
     queryKey: ['dashboard', 'notifications-failed'],
     queryFn: async ({ signal }) =>
-      countOnly.parse((await api.get('/crm/notifications', { signal, params: { status: 'failed', limit: 1 } })).data).total,
+      countOnly.parse((await api.get('/crm/notifications', { signal, params: { status: 'failed', limit: 1 } })).data)
+        .total,
     enabled,
     staleTime: FRESH,
     refetchInterval: POLL,

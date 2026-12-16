@@ -1068,6 +1068,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/by-branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mahsulot qoldig'i barcha filiallar bo'yicha (faqat miqdor) */
+        get: operations["by_branch_api_v1_stock_by_branch_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/availability": {
         parameters: {
             query?: never;
@@ -2035,6 +2052,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/commission/accruals/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hisoblanganlar: odam × rol × filial × oy/kun bo'yicha yig'indi */
+        get: operations["accrual_summary_api_v1_commission_accruals_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/commission/balances": {
         parameters: {
             query?: never;
@@ -2569,6 +2603,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tushgan pul va nasiya (to'lov usullari bo'yicha) */
+        get: operations["payments_api_v1_reports_payments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/stock-valuation": {
         parameters: {
             query?: never;
@@ -2792,6 +2843,37 @@ export interface components {
             pct: string;
             /** Amount */
             amount: string;
+        };
+        /** AccrualSummaryRow */
+        AccrualSummaryRow: {
+            /** Beneficiary Type */
+            beneficiary_type: string;
+            /**
+             * Beneficiary Id
+             * Format: uuid
+             */
+            beneficiary_id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["CommissionRole"];
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch */
+            branch: string;
+            /**
+             * Period
+             * @description YYYY-MM (oy) yoki YYYY-MM-DD (kun)
+             */
+            period: string;
+            /** Base Amount */
+            base_amount: string;
+            /** Amount */
+            amount: string;
+            /** Orders */
+            orders: number;
         };
         /** AdjustIn */
         AdjustIn: {
@@ -3048,6 +3130,37 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** BranchStockOut */
+        BranchStockOut: {
+            /**
+             * Variant Id
+             * Format: uuid
+             */
+            variant_id: string;
+            /** Variant */
+            variant: string;
+            /** Barcode */
+            barcode: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Code */
+            branch_code: string;
+            /** Branch */
+            branch: string;
+            /**
+             * On Hand
+             * @description Filial omborlaridagi qoldiq
+             */
+            on_hand: string;
+            /**
+             * Incoming
+             * @description Shu filialga jo'natilgan, hali qabul qilinmagan (yo'lda)
+             */
+            incoming: string;
         };
         /** BranchUpdate */
         BranchUpdate: {
@@ -5324,6 +5437,17 @@ export interface components {
          * @enum {string}
          */
         PaymentKind: "payment" | "deposit" | "refund" | "debt_payment";
+        /** PaymentMethodTotal */
+        PaymentMethodTotal: {
+            /** Method Id */
+            method_id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Amount */
+            amount: string;
+        };
         /** PaymentOut */
         PaymentOut: {
             /**
@@ -5349,6 +5473,46 @@ export interface components {
              * Format: uuid
              */
             session_id: string;
+        };
+        /** PaymentsSummary */
+        PaymentsSummary: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /**
+             * Received
+             * @description Kassaga tushgan pul: naqd, karta, Click (depozit va qarz to'lovi bilan, qaytarishlar ayirilgan)
+             */
+            received: string;
+            /**
+             * Credit
+             * @description Nasiyaga sotilgan summa (pul tushmagan)
+             */
+            credit: string;
+            /**
+             * Deposits
+             * @description Shundan oldindan to'lovlar (depozit)
+             */
+            deposits: string;
+            /**
+             * Debt Payments
+             * @description Shundan nasiya qarzini to'lash
+             */
+            debt_payments: string;
+            /**
+             * Refunds
+             * @description Shundan qaytarilgan pul (manfiy)
+             */
+            refunds: string;
+            /** By Method */
+            by_method: components["schemas"]["PaymentMethodTotal"][];
         };
         /** PayoutIn */
         PayoutIn: {
@@ -7017,6 +7181,11 @@ export interface components {
              * @default 0
              */
             discount_pct: number | string;
+            /**
+             * Discount Amount
+             * @description Qator chegirmasi so'mda (butun qator); foiz shundan hisoblanadi. discount_pct bilan emas
+             */
+            discount_amount?: number | string | null;
             /**
              * Price
              * @description Qo'lda narx (ruxsat bilan)
@@ -9956,6 +10125,38 @@ export interface operations {
             };
         };
     };
+    by_branch_api_v1_stock_by_branch_get: {
+        parameters: {
+            query?: {
+                product_id?: string | null;
+                variant_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchStockOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     availability_api_v1_stock_availability_get: {
         parameters: {
             query: {
@@ -12268,6 +12469,7 @@ export interface operations {
                 beneficiary_id?: string | null;
                 run_id?: string | null;
                 role?: components["schemas"]["CommissionRole"] | null;
+                branch_id?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 limit?: number;
@@ -12286,6 +12488,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AccrualOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accrual_summary_api_v1_commission_accruals_summary_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "day";
+                role?: components["schemas"]["CommissionRole"] | null;
+                beneficiary_id?: string | null;
+                branch_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccrualSummaryRow"][];
                 };
             };
             /** @description Validation Error */
@@ -13544,6 +13782,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SalesRow"][];
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payments_api_v1_reports_payments_get: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentsSummary"];
                 };
             };
             /** @description Validation Error */

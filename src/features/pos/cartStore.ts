@@ -2,13 +2,18 @@ import { create } from 'zustand'
 
 import type { Customer, DiagnosisType, Order, Variant } from '@/api/types'
 import { onIdentityChange } from '@/lib/identity'
-import { addQty } from '@/lib/money'
+import { lineDiscount, lineDiscountField } from '@/features/pos/discount'
+import { addQty, fromTiyin } from '@/lib/money'
+
+/** Which discount field the cashier typed; the other two are computed from it (see `discount.ts`). */
+export type DiscountBy = 'pct' | 'amount' | 'final'
 
 export interface CartLine {
   key: string // variant id: one line per variant
   variant: Pick<Variant, 'id' | 'name' | 'combination' | 'barcode' | 'price' | 'uom'>
   qty: string
-  discountPct: string
+  discountBy: DiscountBy
+  discount: string // as typed: a percentage, a sum off the line, or the line's final sum
 }
 
 /**
@@ -30,7 +35,9 @@ interface CartState {
   bind: (sessionId: string) => void
   add: (v: CartLine['variant']) => void
   setQty: (key: string, qty: string) => void
-  setDiscount: (key: string, pct: string) => void
+  setDiscount: (key: string, by: DiscountBy, value: string) => void
+  /** Many lines at once (a discount on the whole receipt, spread over the lines). */
+  setDiscounts: (amounts: Record<string, string>) => void
   remove: (key: string) => void
   setCustomer: (c: Customer | null) => void
   setDoctor: (doctorId: string | null, diagnosis: DiagnosisType | null) => void
@@ -65,15 +72,32 @@ export const useCart = create<CartState>()((set) => ({
         if (qty === null) return s // invalid qty typed: leave it for the cashier to fix
         return { lines: s.lines.map((l) => (l.key === variant.id ? { ...l, qty } : l)), done: null }
       }
-      return { lines: [...s.lines, { key: variant.id, variant, qty: '1', discountPct: '0' }], done: null }
+      return {
+        lines: [...s.lines, { key: variant.id, variant, qty: '1', discountBy: 'pct', discount: '0' }],
+        done: null,
+      }
     }),
-  setQty: (key, qty) => set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, qty } : l)) })),
-  setDiscount: (key, discountPct) =>
-    set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, discountPct } : l)) })),
+  // a line priced by its final sum keeps its discount (not the final sum) when the qty changes: 2 × 320 000 with
+  // "final 300 000" typed must not silently become a 340 000 discount
+  setQty: (key, qty) =>
+    set((s) => ({
+      lines: s.lines.map((l) => {
+        if (l.key !== key) return l
+        const d = l.discountBy === 'final' ? lineDiscount(l) : null
+        return d ? { ...l, qty, discountBy: 'amount', discount: fromTiyin(d.amount) } : { ...l, qty }
+      }),
+    })),
+  setDiscount: (key, discountBy, discount) =>
+    set((s) => ({ lines: s.lines.map((l) => (l.key === key ? { ...l, discountBy, discount } : l)) })),
+  setDiscounts: (amounts) =>
+    set((s) => ({
+      lines: s.lines.map((l) =>
+        l.key in amounts ? { ...l, discountBy: 'amount', discount: amounts[l.key] ?? '0' } : l,
+      ),
+    })),
   remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key) })),
   // exams belong to a customer: another customer means none of them is linked any more
-  setCustomer: (customer) =>
-    set((s) => ({ customer, examIds: customer?.id === s.customer?.id ? s.examIds : [] })),
+  setCustomer: (customer) => set((s) => ({ customer, examIds: customer?.id === s.customer?.id ? s.examIds : [] })),
   // a referral always has a type: "retsept" unless said otherwise (the select never shows what isn't sent)
   setDoctor: (doctorId, diagnosis) => set({ doctorId, diagnosis: doctorId ? (diagnosis ?? 'retsept') : null }),
   toggleExam: (examId, on) =>
@@ -85,15 +109,13 @@ export const useCart = create<CartState>()((set) => ({
 }))
 
 /** What the server would get: compared with `draftOf` to know whether the draft is stale. */
-export function cartSignature(
-  s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'diagnosis' | 'examIds'>,
-): string {
+export function cartSignature(s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'diagnosis' | 'examIds'>): string {
   return JSON.stringify([
     s.customer?.id ?? null,
     s.doctorId,
     s.diagnosis,
     [...s.examIds].sort(),
-    s.lines.map((l) => [l.key, l.qty, l.discountPct]),
+    s.lines.map((l) => [l.key, l.qty, lineDiscountField(l)]), // the effective discount, not which field was typed
   ])
 }
 

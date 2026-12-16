@@ -8,6 +8,7 @@ import {
   LENS_BUCKETS,
   useActiveJobs,
   useBranchAccounts,
+  useBranchPayments,
   useBranchRevenueToday,
   useBranchSales,
   useFailedNotifications,
@@ -127,6 +128,7 @@ export function HomePage() {
 function SalesStats({ branchId, today, showMargin }: { branchId: string; today: string; showMargin: boolean }) {
   const day = useBranchSales(branchId, today, today, true)
   const month = useBranchSales(branchId, monthStart(today), today, true)
+  const money = useBranchPayments(branchId, today, today, true)
   if (day.isError || month.isError)
     return (
       <ErrorState
@@ -138,6 +140,13 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
       />
     )
   const loading = day.isPending || month.isPending
+  // the money cards have their own state: a failed /reports/payments must not hide the sales cards
+  const paid = money.data
+  const moneyDash = money.isError ? '—' : '…'
+  const byMethod = paid?.by_method
+    .filter((m) => m.amount !== '0.00')
+    .map((m) => `${m.name} ${formatMoney(m.amount)}`)
+    .join(' · ')
   const d = day.data ?? []
   const m = month.data ?? []
   const orders = (rows: typeof d) => rows.reduce((s, r) => s + r.orders, 0)
@@ -145,13 +154,40 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
   const margin = d[0]?.margin_pct
   return (
     <section aria-label="Savdo ko'rsatkichlari" aria-busy={loading || undefined}>
-      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           icon={<IconWallet size={18} />}
           label="Bugungi savdo"
           to={`/reports?from=${today}&to=${today}`}
           value={loading ? dash : formatMoney(sumMoney(d, (r) => r.net_sales))}
-          hint={loading ? undefined : `${orders(d)} ta chek`}
+          hint={loading ? undefined : `${orders(d)} ta chek (nasiya bilan)`}
+        />
+        <StatCard
+          icon={<IconCoins size={18} />}
+          tone="ok"
+          label="Bugun tushgan pul"
+          value={paid ? formatMoney(paid.received) : moneyDash}
+          hint={
+            !paid
+              ? money.isError
+                ? "Ma'lumot olinmadi"
+                : undefined
+              : [
+                  byMethod || "To'lov yo'q",
+                  paid.debt_payments !== '0.00' && `shundan qarz to'lovi ${formatMoney(paid.debt_payments)}`,
+                  paid.refunds !== '0.00' && `qaytarilgan ${formatMoney(paid.refunds)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+          }
+        />
+        <StatCard
+          icon={<IconClock size={18} />}
+          tone="warn"
+          label="Bugun nasiyaga"
+          to="/customers"
+          value={paid ? formatMoney(paid.credit) : moneyDash}
+          hint={paid ? 'Pul tushmagan, mijoz qarziga yozilgan' : money.isError ? "Ma'lumot olinmadi" : undefined}
         />
         <StatCard
           icon={<IconReceipt size={18} />}
@@ -214,7 +250,12 @@ function TillCard({ branchId }: { branchId: string }) {
         ) : sessions.isPending ? (
           <Rows />
         ) : open.length === 0 ? (
-          <EmptyState compact icon={<IconRegister size={20} />} title="Ochiq smena yo'q" hint="Sotuvni boshlash uchun kassada smena oching" />
+          <EmptyState
+            compact
+            icon={<IconRegister size={20} />}
+            title="Ochiq smena yo'q"
+            hint="Sotuvni boshlash uchun kassada smena oching"
+          />
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
             {open.map((s) => (
@@ -253,7 +294,12 @@ function ReadyOrdersCard({ branchId }: { branchId: string }) {
         ) : ready.isPending ? (
           <Rows />
         ) : ready.data.items.length === 0 ? (
-          <EmptyState compact icon={<IconInbox size={20} />} title="Tayyor buyurtma yo'q" hint="Ustaxona tayyorlagan oldindan buyurtmalar shu yerda chiqadi" />
+          <EmptyState
+            compact
+            icon={<IconInbox size={20} />}
+            title="Tayyor buyurtma yo'q"
+            hint="Ustaxona tayyorlagan oldindan buyurtmalar shu yerda chiqadi"
+          />
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
             {ready.data.items.map((o) => (
@@ -295,7 +341,9 @@ function CountGrid({
     <dl className={`grid gap-2 ${cols}`}>
       {items.map(({ label, q, tone }) => (
         <div key={label} className="min-w-0 rounded-md border border-line-soft bg-paper px-3 py-2.5">
-          <dt className="truncate text-xs text-muted" title={label}>{label}</dt>
+          <dt className="truncate text-xs text-muted" title={label}>
+            {label}
+          </dt>
           <dd
             className={`mt-0.5 text-xl font-semibold tabular-nums ${tone === 'danger' && q.data ? 'text-danger' : tone === 'ok' && q.data ? 'text-ok' : 'text-ink'}`}
           >
@@ -320,7 +368,9 @@ function WorkshopCard({ branchId, today }: { branchId: string; today: string }) 
   const active = useActiveJobs(branchId, true)
   const failed = counts.find((c) => c.isError)
   // overdue: due before today and not yet ready (the list is already without delivered/cancelled, earliest due first)
-  const overdue = (active.data?.items ?? []).filter((j) => j.due_date != null && j.due_date < today && j.status !== 'ready')
+  const overdue = (active.data?.items ?? []).filter(
+    (j) => j.due_date != null && j.due_date < today && j.status !== 'ready',
+  )
   const capped = active.data != null && active.data.total > active.data.items.length
   return (
     <Card aria-labelledby="workshop-title">
@@ -406,7 +456,11 @@ function CallCenterCard({ branchId }: { branchId: string }) {
         ) : (
           failedMessages.data != null && (
             <p className="flex items-center gap-2 border-t border-line-soft pt-3 text-sm">
-              {failedMessages.data > 0 ? <Badge tone="danger">{failedMessages.data}</Badge> : <Badge tone="ok">0</Badge>}
+              {failedMessages.data > 0 ? (
+                <Badge tone="danger">{failedMessages.data}</Badge>
+              ) : (
+                <Badge tone="ok">0</Badge>
+              )}
               <span className="text-muted">yuborilmagan xabar</span>
               {failedMessages.data > 0 && (
                 <span className="ml-auto">
@@ -445,7 +499,12 @@ function BranchRevenueCard({ today }: { today: string }) {
         ) : q.isPending ? (
           <Rows />
         ) : rows.length === 0 ? (
-          <EmptyState compact icon={<IconWallet size={20} />} title="Bugun savdo yo'q" hint="Birinchi sotuvdan keyin filiallar bo'yicha tushum shu yerda chiqadi" />
+          <EmptyState
+            compact
+            icon={<IconWallet size={20} />}
+            title="Bugun savdo yo'q"
+            hint="Birinchi sotuvdan keyin filiallar bo'yicha tushum shu yerda chiqadi"
+          />
         ) : (
           <ScrollArea className={WRAP}>
             <table className={`${TABLE} min-w-[32rem]`}>
@@ -525,7 +584,12 @@ function SellersCard({ branchId, today, all }: { branchId: string; today: string
         ) : month.isPending || day.isPending ? (
           <Rows />
         ) : rows.length === 0 ? (
-          <EmptyState compact icon={<IconPercent size={20} />} title="Natija yo'q" hint="Shu oy sotuvchilar savdosi bo'yicha reyting shu yerda chiqadi" />
+          <EmptyState
+            compact
+            icon={<IconPercent size={20} />}
+            title="Natija yo'q"
+            hint="Shu oy sotuvchilar savdosi bo'yicha reyting shu yerda chiqadi"
+          />
         ) : (
           <ScrollArea className={WRAP}>
             <table className={`${TABLE} min-w-[28rem]`}>
@@ -550,7 +614,10 @@ function SellersCard({ branchId, today, all }: { branchId: string; today: string
                         {hasTarget ? (
                           <span className="inline-flex items-center justify-end gap-2">
                             <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line-soft" aria-hidden="true">
-                              <span className={`block h-full ${pct >= 100 ? 'bg-ok' : 'bg-coat'}`} style={{ width: `${pct}%` }} />
+                              <span
+                                className={`block h-full ${pct >= 100 ? 'bg-ok' : 'bg-coat'}`}
+                                style={{ width: `${pct}%` }}
+                              />
                             </span>
                             {formatPercent(r.target_pct ?? '0')}
                           </span>
@@ -596,7 +663,12 @@ function TreasuryCard({ branchId }: { branchId: string }) {
         ) : q.isPending ? (
           <Rows />
         ) : rows.length === 0 ? (
-          <EmptyState compact icon={<IconBank size={20} />} title="Hisob yo'q" hint="Filialning kassa va bank hisoblari shu yerda chiqadi" />
+          <EmptyState
+            compact
+            icon={<IconBank size={20} />}
+            title="Hisob yo'q"
+            hint="Filialning kassa va bank hisoblari shu yerda chiqadi"
+          />
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
             {rows.slice(0, 6).map((a) => (

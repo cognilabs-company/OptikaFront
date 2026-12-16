@@ -11,8 +11,9 @@ import { DepositForm } from '@/features/pos/DepositForm'
 import { Segmented } from '@/features/pos/Segmented'
 import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { confirmAction } from '@/lib/confirm'
-import { fromTiyin, isDecimal, lineTotal, normalizeAmount, sumQtys, toTiyin } from '@/lib/money'
-import { formatMoney, formatQty } from '@/lib/format'
+import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from '@/features/pos/discount'
+import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toTiyin } from '@/lib/money'
+import { formatMoney, formatPercent, formatQty } from '@/lib/format'
 
 /**
  * Two steps: "To'lovga o'tish" saves the cart as a server draft (server prices and totals are authoritative),
@@ -92,7 +93,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           doctorId,
           diagnosisType: diagnosis,
           examIds,
-          lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, discount_pct: l.discountPct })),
+          lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, ...lineDiscountField(l) })),
         },
       },
       {
@@ -105,8 +106,8 @@ export function Checkout({ register, session }: { register: Register; session: S
 
   // what the cashier sees before paying: the server's draft is authoritative, this is the estimate from the cart
   const validLines = lines.filter((l) => lineIsValid(l, maxDiscount))
-  const total = validLines.reduce((sum, l) => sum + lineTotal(l.variant.price, l.qty, l.discountPct), 0n)
-  const gross = validLines.reduce((sum, l) => sum + lineTotal(l.variant.price, l.qty, '0'), 0n)
+  const total = validLines.reduce((sum, l) => sum + (lineDiscount(l)?.net ?? 0n), 0n)
+  const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
   const discount = gross - total
   const units = formatQty(sumQtys(validLines.map((l) => l.qty)))
   const reason =
@@ -145,6 +146,9 @@ export function Checkout({ register, session }: { register: Register; session: S
               </p>
             )}
           </div>
+          {maxDiscount !== 0 && lines.length > 0 && (
+            <ReceiptDiscount gross={gross} validCart={validLines.length === lines.length} maxDiscount={maxDiscount} />
+          )}
           <div className="flex flex-col gap-2">
             <Button
               size="lg"
@@ -384,5 +388,88 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
         Yangi sotuv
       </Button>
     </div>
+  )
+}
+
+/**
+ * A discount on the whole receipt ("itogidan"): the cashier types the sum off, or the total the customer pays;
+ * it is spread over the lines (each line then shows its own sum and %), so limits and receipts stay per line.
+ */
+function ReceiptDiscount({
+  gross,
+  validCart,
+  maxDiscount,
+}: {
+  gross: bigint
+  validCart: boolean
+  maxDiscount: number | null
+}) {
+  const id = useId()
+  const lines = useCart((s) => s.lines)
+  const setDiscounts = useCart((s) => s.setDiscounts)
+  const [by, setBy] = useState<'amount' | 'final'>('amount')
+  const [text, setText] = useState('')
+  const value = normalizeAmount(text)
+  const typed = SUM.test(value) ? toTiyin(value) : null
+  const off = typed === null ? null : by === 'amount' ? typed : gross - typed
+  const inRange = validCart && off !== null && off >= 0n && off <= gross
+  // spread now, so the cashier sees before "Qo'llash" whether it fits every line's limit
+  const spread = inRange ? spreadDiscount(lines, off, maxDiscount) : null
+  const ok = inRange && spread !== null
+  const pct = inRange && gross > 0n ? Number((off * 10000n) / gross) / 100 : null
+
+  const apply = () => {
+    if (!spread) return
+    setDiscounts(spread)
+    setText('')
+  }
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-md border border-line-soft p-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        apply()
+      }}
+    >
+      <Segmented
+        legend="Umumiy chegirma (chekdan)"
+        name="receipt-discount"
+        value={by}
+        onChange={setBy}
+        options={[
+          { id: 'amount', label: "Chegirma, so'm" },
+          { id: 'final', label: 'Yakuniy jami' },
+        ]}
+      />
+      <div className="flex gap-2">
+        <label htmlFor={id} className="sr-only">
+          {by === 'amount' ? 'Umumiy chegirma summasi' : 'Yakuniy jami summa'}
+        </label>
+        <input
+          id={id}
+          value={text}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder={by === 'amount' ? 'masalan 20 000' : 'masalan 300 000'}
+          onChange={(e) => setText(e.target.value)}
+          aria-invalid={(text !== '' && !ok) || undefined}
+          className={`${FIELD} min-w-0 flex-1 text-right tabular-nums`}
+        />
+        <Button type="submit" variant="secondary" disabled={!ok}>
+          Qo'llash
+        </Button>
+      </div>
+      {text !== '' && (
+        <p className={`text-xs tabular-nums ${ok ? 'text-muted' : 'text-danger'}`}>
+          {ok
+            ? `Chegirma ${formatMoney(off)} (${pct === null ? '' : formatPercent(String(pct))}), jami ${formatMoney(gross - off)}: qatorlarga taqsimlanadi`
+            : !validCart
+              ? "Avval savatdagi xatolarni to'g'rilang"
+              : inRange
+                ? `Chegirma limitidan oshadi${maxDiscount === null ? '' : ` (har bir mahsulotga ≤ ${maxDiscount}%)`}`
+                : `0 dan ${formatMoney(gross)} gacha summa kiriting`}
+        </p>
+      )}
+    </form>
   )
 }

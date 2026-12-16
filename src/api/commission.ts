@@ -28,7 +28,8 @@ export const useRules = (role: string) =>
   useQuery({
     queryKey: ['commission', 'rules', role],
     // the backend caps a page at 200 rules; every version of a rule is a row
-    queryFn: async ({ signal }) => (await api.get<Page<Rule>>('/commission/rules', { signal, params: clean({ role, limit: 200 }) })).data,
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<Rule>>('/commission/rules', { signal, params: clean({ role, limit: 200 }) })).data,
   })
 
 export function useCreateRule() {
@@ -42,7 +43,8 @@ export function useCreateRule() {
 export function useChangeRule() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, body }: { id: string; body: RuleChange }) => (await api.post<Rule>(`/commission/rules/${id}/change`, body)).data,
+    mutationFn: async ({ id, body }: { id: string; body: RuleChange }) =>
+      (await api.post<Rule>(`/commission/rules/${id}/change`, body)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: commissionKeys.all }),
   })
 }
@@ -50,7 +52,8 @@ export function useChangeRule() {
 export const useRuns = (offset: number) =>
   useQuery({
     queryKey: ['commission', 'runs', offset],
-    queryFn: async ({ signal }) => (await api.get<Page<RunSummary>>('/commission/runs', { signal, params: { limit: 50, offset } })).data,
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<RunSummary>>('/commission/runs', { signal, params: { limit: 50, offset } })).data,
     placeholderData: keepPreviousData,
   })
 
@@ -58,22 +61,54 @@ export const useRuns = (offset: number) =>
 export function useRunCommission() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: { date_to: string; dry_run: boolean }) => (await api.post<RunResult>('/commission/runs', body)).data,
+    mutationFn: async (body: { date_to: string; dry_run: boolean }) =>
+      (await api.post<RunResult>('/commission/runs', body)).data,
     onSuccess: (r) => (r.dry_run ? undefined : qc.invalidateQueries({ queryKey: commissionKeys.all })),
   })
 }
 
 export interface AccrualFilters {
   role: string
+  beneficiaryId: string
+  branchId: string
   dateFrom: string
   dateTo: string
   offset: number
 }
+const accrualParams = (f: Omit<AccrualFilters, 'offset'>) =>
+  clean({
+    role: f.role,
+    beneficiary_id: f.beneficiaryId,
+    branch_id: f.branchId,
+    date_from: f.dateFrom,
+    date_to: f.dateTo,
+  })
 export const useAccruals = (f: AccrualFilters) =>
   useQuery({
     queryKey: ['commission', 'accruals', f],
     queryFn: async ({ signal }) =>
-      (await api.get<Page<Accrual>>('/commission/accruals', { signal, params: clean({ role: f.role, date_from: f.dateFrom, date_to: f.dateTo, limit: 50, offset: f.offset }) })).data,
+      (
+        await api.get<Page<Accrual>>('/commission/accruals', {
+          signal,
+          params: { ...accrualParams(f), limit: 50, offset: f.offset },
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  })
+
+export type AccrualSummaryRow = Schemas['AccrualSummaryRow']
+/** Accruals summed per person × role × branch × month (or day): the grouped view. */
+export const useAccrualSummary = (f: Omit<AccrualFilters, 'offset'> & { period: 'month' | 'day' }, enabled: boolean) =>
+  useQuery({
+    queryKey: ['commission', 'accruals-summary', f],
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<AccrualSummaryRow[]>('/commission/accruals/summary', {
+          signal,
+          params: { ...accrualParams(f), period: f.period },
+        })
+      ).data,
+    enabled,
     placeholderData: keepPreviousData,
   })
 
@@ -81,13 +116,19 @@ export const useCommissionBalances = (p: { beneficiaryType: string; branchId: st
   useQuery({
     queryKey: ['commission', 'balances', p],
     queryFn: async ({ signal }) =>
-      (await api.get<CommissionBalance[]>('/commission/balances', { signal, params: clean({ beneficiary_type: p.beneficiaryType, branch_id: p.branchId }) })).data,
+      (
+        await api.get<CommissionBalance[]>('/commission/balances', {
+          signal,
+          params: clean({ beneficiary_type: p.beneficiaryType, branch_id: p.branchId }),
+        })
+      ).data,
   })
 
 export const usePayouts = (offset: number) =>
   useQuery({
     queryKey: ['commission', 'payouts', offset],
-    queryFn: async ({ signal }) => (await api.get<Page<Payout>>('/commission/payouts', { signal, params: { limit: 50, offset } })).data,
+    queryFn: async ({ signal }) =>
+      (await api.get<Page<Payout>>('/commission/payouts', { signal, params: { limit: 50, offset } })).data,
     placeholderData: keepPreviousData,
   })
 
@@ -109,11 +150,17 @@ export interface HistoryParams {
   dateFrom: string
   dateTo: string
 }
-export const historyApiParams = (p: HistoryParams) => ({ beneficiary_type: p.beneficiaryType, beneficiary_id: p.beneficiaryId, date_from: p.dateFrom, date_to: p.dateTo })
+export const historyApiParams = (p: HistoryParams) => ({
+  beneficiary_type: p.beneficiaryType,
+  beneficiary_id: p.beneficiaryId,
+  date_from: p.dateFrom,
+  date_to: p.dateTo,
+})
 
 export const useCommissionHistory = (p: HistoryParams, enabled: boolean) =>
   useQuery({
     queryKey: ['commission', 'history', p],
-    queryFn: async ({ signal }) => statementSchema.parse((await api.get('/commission/history', { signal, params: historyApiParams(p) })).data),
+    queryFn: async ({ signal }) =>
+      statementSchema.parse((await api.get('/commission/history', { signal, params: historyApiParams(p) })).data),
     enabled,
   })

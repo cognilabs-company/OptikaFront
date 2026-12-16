@@ -12,6 +12,7 @@ import type {
   MoveType,
   Page,
   Quant,
+  Schemas,
   ScrapIn,
   Transfer,
   TransferIn,
@@ -49,7 +50,8 @@ export interface MoveFilter {
 export const stockKeys = {
   all: ["stock"] as const,
   quants: (f: QuantFilter) => ["stock", "quants", f] as const,
-  lots: (locationId: string, variantId: string) => ["stock", "lots", locationId, variantId] as const,
+  lots: (locationId: string, variantId: string) =>
+    ["stock", "lots", locationId, variantId] as const,
   moves: (f: MoveFilter) => ["stock", "moves", f] as const,
   locations: (branchId: string) => ["stock", "locations", branchId] as const,
   counts: (branchId: string, offset: number) =>
@@ -71,6 +73,24 @@ function useInvalidateStock() {
 }
 
 // ---------- read ----------
+/** On hand in every active branch (quantities only), for a product (all its variants) or one variant. */
+export function useStockByBranch(
+  f: { productId?: string; variantId?: string },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [...stockKeys.all, "by-branch", f] as const,
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Schemas["BranchStockOut"][]>("/stock/by-branch", {
+          params: { product_id: f.productId, variant_id: f.variantId },
+          signal,
+        })
+      ).data,
+    enabled: enabled && Boolean(f.productId || f.variantId),
+  });
+}
+
 export function useQuants(f: QuantFilter) {
   return useQuery({
     queryKey: stockKeys.quants(f),
@@ -90,7 +110,8 @@ export function useQuants(f: QuantFilter) {
         })
       ).data,
     enabled: Boolean(f.branchId),
-    placeholderData: (prev, q) => (sameBranch(f.branchId, q?.queryKey[2].branchId) ? prev : undefined),
+    placeholderData: (prev, q) =>
+      sameBranch(f.branchId, q?.queryKey[2].branchId) ? prev : undefined,
   });
 }
 
@@ -113,7 +134,8 @@ export function useMoves(f: MoveFilter) {
         })
       ).data,
     enabled: Boolean(f.branchId),
-    placeholderData: (prev, q) => (sameBranch(f.branchId, q?.queryKey[2].branchId) ? prev : undefined),
+    placeholderData: (prev, q) =>
+      sameBranch(f.branchId, q?.queryKey[2].branchId) ? prev : undefined,
   });
 }
 
@@ -125,7 +147,11 @@ export function lotQuantsQuery(locationId: string, variantId: string) {
       (
         await api.get<Page<Quant>>("/stock/quants", {
           // limit 100: one product in one location has far fewer lots
-          params: { location_id: locationId, variant_id: variantId, limit: 100 },
+          params: {
+            location_id: locationId,
+            variant_id: variantId,
+            limit: 100,
+          },
           signal,
         })
       ).data.items.filter((q) => q.lot_id !== null && Number(q.quantity) > 0),

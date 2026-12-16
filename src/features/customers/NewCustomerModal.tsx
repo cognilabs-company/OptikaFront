@@ -13,11 +13,13 @@ export function NewCustomerModal({
   open,
   onClose,
   withCredit,
+  initial,
   onCreated,
 }: {
   open: boolean
   onClose: () => void
   withCredit: boolean
+  initial?: { full_name?: string; phone?: string }
   onCreated: (c: CustomerFull) => void
 }) {
   const create = useCreateCustomerFull()
@@ -32,6 +34,7 @@ export function NewCustomerModal({
     <Modal open={open} onClose={() => void close()} title="Yangi mijoz" size="lg">
       <CustomerForm
         withCredit={withCredit}
+        initial={initial}
         submitLabel="Saqlash"
         loading={create.isPending}
         fail={formFail(create.error)}

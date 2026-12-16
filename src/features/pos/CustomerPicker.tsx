@@ -1,12 +1,15 @@
 import { useId, useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
+import { useMe } from '@/api/auth'
 import { useCustomerSearch } from '@/api/pos'
-import { IconSearch, IconUser } from '@/components/icons'
+import { IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { Alert, Button, Card, FIELD } from '@/components/ui'
 import type { Register, Session } from '@/api/types'
 import { useCart } from '@/features/pos/cartStore'
+import { NewCustomerModal } from '@/features/customers/NewCustomerModal'
 import { DebtPanel } from '@/features/pos/DebtPanel'
+import { hasPerm } from '@/lib/permissions'
 import { useDebounce } from '@/lib/useDebounce'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -14,6 +17,9 @@ export function CustomerPicker({ register, session }: { register: Register; sess
   const id = useId()
   const customer = useCart((s) => s.customer)
   const setCustomer = useCart((s) => s.setCustomer)
+  const me = useMe().data
+  const canCreate = hasPerm(me, 'customer.manage')
+  const [creating, setCreating] = useState(false)
   const [text, setText] = useState('')
   const q = useDebounce(text.trim(), 300)
   const search = useCustomerSearch(q)
@@ -57,27 +63,61 @@ export function CustomerPicker({ register, session }: { register: Register; sess
       </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
-        <ScrollArea className="max-h-56 overflow-y-auto rounded-md border border-line-soft"><ul className="p-1" aria-label="Topilgan mijozlar">
-          {results.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomer(c)
-                  setText('')
-                }}
-                className="w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-coat-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat"
-              >
-                <span className="font-medium">{c.full_name}</span>
-                {c.phone && <span className="text-muted tabular-nums"> · {c.phone}</span>}
-              </button>
-            </li>
-          ))}
-        </ul></ScrollArea>
+        <ScrollArea className="max-h-56 overflow-y-auto rounded-md border border-line-soft">
+          <ul className="p-1" aria-label="Topilgan mijozlar">
+            {results.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomer(c)
+                    setText('')
+                  }}
+                  className="w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-coat-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat"
+                >
+                  <span className="font-medium">{c.full_name}</span>
+                  {c.phone && <span className="text-muted tabular-nums"> · {c.phone}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
       )}
       {q.length >= 2 && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Mijoz topilmadi</p>
       )}
+      {canCreate && (
+        <>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<IconPlus size={16} />}
+            onClick={() => setCreating(true)}
+            className="self-start"
+          >
+            Yangi mijoz qo'shish
+          </Button>
+          <NewCustomerModal
+            key={creating ? text : 'closed'}
+            open={creating}
+            onClose={() => setCreating(false)}
+            withCredit={hasPerm(me, 'customer.credit')}
+            initial={prefill(text)}
+            onCreated={(c) => {
+              setCreating(false)
+              setCustomer(c)
+              setText('')
+            }}
+          />
+        </>
+      )}
     </Card>
   )
+}
+
+/** What the cashier searched for becomes the new customer's phone (mostly digits) or name. */
+function prefill(text: string): { full_name?: string; phone?: string } {
+  const t = text.trim()
+  if (!t) return {}
+  return /^[+\d\s()-]+$/.test(t) && t.replace(/\D/g, '').length >= 5 ? { phone: t } : { full_name: t }
 }

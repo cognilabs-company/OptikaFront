@@ -330,31 +330,38 @@ test("o'tkazma: Chilonzor → Samarqand, jo'natish, qisman qabul (kamomad)", asy
   await expect(page.getByRole('row', { name: new RegExp(number) })).toContainText('Qabul qilindi')
 })
 
-test("Samarqand kassiri yo'ldagi o'tkazmani ko'radi, lekin qabul qila olmaydi", async ({ page, baseURL }) => {
-  // the cashier has stock.read but not transfer.receive
+test("Samarqand kassiri yo'ldagi o'tkazmani qabul qiladi, jo'natuvchi boshqasini bekor qiladi", async ({ page, baseURL }) => {
+  // the cashier role has transfer.manage + transfer.receive (shop feedback, step 25)
   const url = baseURL ?? ''
   await login(page, 'stock')
-  await openStock(page, "O'tkazmalar")
-  await page.getByRole('button', { name: "O'tkazma yaratish" }).click()
-  await pick(page, 'Polaroid', POL)
-  await page.getByRole('button', { name: 'Saqlash' }).click()
-  await page.getByRole('button', { name: "Jo'natish" }).click()
-  await answerConfirm(page)
-  await expect(step(page)).toContainText("Jo'natildi")
-  const detail = page.url()
+  const sendOne = async () => {
+    await openStock(page, "O'tkazmalar")
+    await page.getByRole('button', { name: "O'tkazma yaratish" }).click()
+    await pick(page, 'Polaroid', POL)
+    await page.getByRole('button', { name: 'Saqlash' }).click()
+    await page.getByRole('button', { name: "Jo'natish" }).click()
+    await answerConfirm(page)
+    await expect(step(page)).toContainText("Jo'natildi")
+    return page.url()
+  }
+  const toReceive = await sendOne()
+  const toCancel = await sendOne()
   await logout(page)
 
+  const samBefore = await stockQty(url, 'SAM', 'Polaroid')
   await login(page, 'cashierSam')
-  await page.goto(detail)
-  await expect(page.getByText(/Samarqand qabul qilishi kutilmoqda/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Qabul qilish' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Bekor qilish' })).toHaveCount(0)
+  await page.goto(toReceive)
+  await expect(page.getByRole('button', { name: 'Qabul qilish' })).toBeVisible()
+  await page.getByRole('button', { name: 'Qabul qilish' }).click()
+  await answerConfirm(page)
+  await expect(step(page)).toContainText('Qabul qilindi')
+  expect(await stockQty(url, 'SAM', 'Polaroid')).toBe(samBefore + 1)
   await logout(page)
 
-  // the sender cancels: goods return to Chilonzor
+  // the sender cancels the other one: goods return to Chilonzor
   const before = await stockQty(url, 'CHL', 'Polaroid')
   await login(page, 'stock')
-  await page.goto(detail)
+  await page.goto(toCancel)
   await page.getByRole('button', { name: 'Bekor qilish' }).click()
   await answerConfirm(page)
   await expect(page.getByText('Bekor qilingan', { exact: true })).toBeVisible()

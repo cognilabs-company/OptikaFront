@@ -39,6 +39,7 @@ import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { DESIGN_LABEL, TYPE_LABEL } from './labels'
 import { VariantsTable } from './VariantsTable'
+import { BranchStock } from '@/features/stock/BranchStock'
 
 interface Draft {
   name: string
@@ -131,6 +132,7 @@ function ProductForm({ product }: { product?: ProductFull }) {
   const navigate = useNavigate()
   const canManage = hasPerm(me, 'catalog.manage')
   const showCost = hasPerm(me, 'cost.view')
+  const canSeeStock = hasPerm(me, 'stock.read') || hasPerm(me, 'pos.sell') // GET /stock/by-branch
   const categories = useCategoryList().data ?? []
   const brands = useBrands().data ?? []
   const uoms = useUoms().data ?? []
@@ -501,6 +503,12 @@ function ProductForm({ product }: { product?: ProductFull }) {
         <Card>
           <CardHeader title="Variantlar" />
           <VariantsTable product={product} canManage={canManage} showCost={showCost} />
+        </Card>
+      )}
+      {product && product.type === 'stock' && canSeeStock && (
+        <Card>
+          <CardHeader title="Filiallar bo'yicha qoldiq" />
+          <BranchStock productId={product.id} />
         </Card>
       )}
     </div>

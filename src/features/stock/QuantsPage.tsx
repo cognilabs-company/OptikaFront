@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useQuants } from '@/api/stock'
 import { IconBox, IconSearch } from '@/components/icons'
+import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Card, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
@@ -12,6 +14,7 @@ import { formatDate, formatMoney, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useFlagParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
+import { BranchStock } from './BranchStock'
 import { CHECK, CHECK_LABEL, ProductCell } from './styles'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -25,6 +28,7 @@ export function QuantsPage() {
   const [offset, setOffset] = usePaging()
   const quants = useQuants({ branchId, q, includeZero, transit, offset })
   const page = quants.data
+  const [shown, setShown] = useState<{ id: string; name: string } | null>(null)
 
   return (
     <section aria-label="Qoldiqlar" className="flex flex-col gap-4">
@@ -90,7 +94,14 @@ export function QuantsPage() {
               {page.items.map((r) => (
                 <tr key={`${r.location_id}|${r.variant_id}|${r.lot_id ?? ''}`}>
                   <td className={TD}>
-                    <ProductCell name={r.name} sub={r.barcode} />
+                    <button
+                      type="button"
+                      onClick={() => setShown({ id: r.variant_id, name: r.name })}
+                      aria-label={`${r.name}: filiallar bo'yicha qoldiq`}
+                      className="rounded-sm text-left hover:text-coat focus-visible:outline-2 focus-visible:outline-coat"
+                    >
+                      <ProductCell name={r.name} sub={r.barcode} />
+                    </button>
                   </td>
                   <td className={TD}>{r.location}</td>
                   <td className={TD}>
@@ -119,6 +130,14 @@ export function QuantsPage() {
         </ScrollArea>
       )}
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
+      <Modal
+        open={shown !== null}
+        onClose={() => setShown(null)}
+        title={shown?.name ?? ''}
+        description="Filiallar bo'yicha qoldiq va yo'ldagi tovar"
+      >
+        {shown && <BranchStock variantId={shown.id} />}
+      </Modal>
     </section>
   )
 }

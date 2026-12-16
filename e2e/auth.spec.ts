@@ -110,7 +110,7 @@ test('xodim PIN: noto\'g\'ri PIN chiqarib yubormaydi, to\'g\'risi xodimni almash
   await login(page, 'cashier')
   await menu(page).getByRole('link', { name: 'Xodim (PIN)' }).click()
   const employees = page.getByRole('list', { name: 'Xodimlar' })
-  await expect(employees.getByRole('button')).toHaveCount(3) // CHL staff with a PIN only
+  await expect(employees.getByRole('button')).toHaveCount(4) // CHL staff with a PIN only (incl. the master, 5555)
   await employees.getByRole('button', { name: /Ulug'bek Saidov/ }).click()
   await page.getByLabel("Ulug'bek Saidov: PIN").fill('0000')
   await page.getByRole('button', { name: 'Kirish' }).click()

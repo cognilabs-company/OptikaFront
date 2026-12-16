@@ -34,6 +34,7 @@ export interface CustomerFormValues {
  */
 export function CustomerForm({
   customer,
+  initial,
   withCredit = false,
   submitLabel,
   loading,
@@ -43,6 +44,8 @@ export function CustomerForm({
   onDirty,
 }: {
   customer?: CustomerFull
+  /** Prefill for a new customer (e.g. what the cashier typed into the search). */
+  initial?: { full_name?: string; phone?: string }
   withCredit?: boolean
   submitLabel: string
   loading: boolean
@@ -59,8 +62,8 @@ export function CustomerForm({
   )
   const gender0: Gender = customer?.gender ?? ''
   const [draft, setDraft] = useState({
-    full_name: customer?.full_name ?? '',
-    phone: customer?.phone ?? '',
+    full_name: customer?.full_name ?? initial?.full_name ?? '',
+    phone: customer?.phone ?? initial?.phone ?? '',
     phone2: customer?.phone2 ?? '',
     birth_date: customer?.birth_date ?? '',
     gender: gender0,
@@ -84,7 +87,7 @@ export function CustomerForm({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!draft.full_name.trim()) return setLocalError("F.I.Sh.ni kiriting")
+    if (!draft.full_name.trim()) return setLocalError('F.I.Sh.ni kiriting')
     if (withCredit && !isDecimal(normalizeAmount(draft.credit_limit))) return setLocalError("Nasiya limiti noto'g'ri")
     setLocalError(null)
     onSubmit({
@@ -145,23 +148,37 @@ export function CustomerForm({
           label="Jins"
           value={draft.gender}
           onChange={(v) => set('gender', v as Gender)}
-          options={[{ value: '', label: "Ko'rsatilmagan" }, ...Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label }))]}
+          options={[
+            { value: '', label: "Ko'rsatilmagan" },
+            ...Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label })),
+          ]}
         />
         <Select
           label="Viloyat"
           value={region}
           onChange={(v) => setDraft((d) => ({ ...d, region: v, district: '' }))}
-          options={[{ value: '', label: "Ko'rsatilmagan" }, ...(regions.data ?? []).map((r) => ({ value: r.id, label: r.name }))]}
+          options={[
+            { value: '', label: "Ko'rsatilmagan" },
+            ...(regions.data ?? []).map((r) => ({ value: r.id, label: r.name })),
+          ]}
         />
         <Select
           label="Tuman"
           value={draft.district}
           onChange={(v) => set('district', v)}
-          options={[{ value: '', label: "Ko'rsatilmagan" }, ...districtOptions.map((d) => ({ value: d.id, label: d.name }))]}
+          options={[
+            { value: '', label: "Ko'rsatilmagan" },
+            ...districtOptions.map((d) => ({ value: d.id, label: d.name })),
+          ]}
           error={err('district_id')}
         />
         <TextField label="Shahar" value={draft.city} onChange={(e) => set('city', e.target.value)} />
-        <TextField label="STIR (INN)" value={draft.inn} onChange={(e) => set('inn', e.target.value)} error={err('inn')} />
+        <TextField
+          label="STIR (INN)"
+          value={draft.inn}
+          onChange={(e) => set('inn', e.target.value)}
+          error={err('inn')}
+        />
         <div className="sm:col-span-2">
           <TextField label="Manzil" value={draft.address} onChange={(e) => set('address', e.target.value)} />
         </div>

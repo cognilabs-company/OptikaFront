@@ -154,6 +154,47 @@ test('chegirma limiti va noto\'g\'ri soni to\'lovga o\'tkazmaydi', async ({ page
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
 })
 
+test("chegirma summa bilan: so'm, yakuniy summa va chekdan umumiy chegirma", async ({ page }) => {
+  await addByName(page, 'Acuvue', /Acuvue Oasys/)
+  // 20 000 off a 320 000 item: the % and the final sum follow
+  await page.getByLabel(/Acuvue Oasys.*: chegirma summasi/).fill('20 000')
+  await expect(page.getByLabel(/Acuvue Oasys.*: chegirma foizi/)).toHaveValue('6,25')
+  await expect(page.getByLabel(/Acuvue Oasys.*: yakuniy summa/)).toHaveValue('300 000')
+  // "sell it for 310 000": the sum off becomes 10 000
+  await page.getByLabel(/Acuvue Oasys.*: yakuniy summa/).fill('310 000')
+  await expect(page.getByLabel(/Acuvue Oasys.*: chegirma summasi/)).toHaveValue('10 000')
+  await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("310 000 so'm")
+
+  // a discount on the whole receipt is spread over the lines: 415 000 − 15 000 = 400 000
+  await addByName(page, 'Biotrue', /Biotrue/)
+  await page.getByLabel('Umumiy chegirma summasi').fill('15 000')
+  await expect(page.getByText(/Chegirma 15\s000\sso'm \(3,6%\), jami 400\s000\sso'm/)).toBeVisible()
+  await page.getByRole('button', { name: "Qo'llash" }).click()
+  await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("400 000 so'm")
+
+  // the server agrees to the tiyin (sums are sent as sums, not rounded percentages)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await expect(page.getByText(/^To'lanadi/).locator('..')).toContainText("400 000 so'm")
+  await page.getByLabel('Naqd', { exact: true }).fill('400 000')
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test("kassada yangi mijoz: qidiruvdan qo'shiladi va savatga biriktiriladi", async ({ page }) => {
+  const phone = `+99890${String(Date.now()).slice(-7)}`
+  await page.getByLabel(/Mijoz \(ixtiyoriy\)/).fill(phone)
+  await expect(page.getByText('Mijoz topilmadi')).toBeVisible()
+  await page.getByRole('button', { name: "Yangi mijoz qo'shish" }).click()
+  const dialog = page.getByRole('dialog', { name: 'Yangi mijoz' })
+  await expect(dialog.getByLabel('Telefon', { exact: true })).toHaveValue(phone) // what was searched for
+  await dialog.getByLabel('F.I.Sh.').fill("E2E Ko'chadan Kelgan")
+  await dialog.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText("E2E Ko'chadan Kelgan")).toBeVisible()
+  await page.getByRole('button', { name: 'Olib tashlash' }).click()
+})
+
 test('qoldiq yetmasa: ogohlantirish, server sotuvni rad etadi', async ({ page }) => {
   await addByName(page, 'Silhouette', /Silhouette/)
   await page.getByLabel(/Silhouette 5500: soni/).fill('3') // only 2 in stock
