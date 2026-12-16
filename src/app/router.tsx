@@ -14,6 +14,7 @@ import { accountingRoutes } from '@/features/accounting/routes'
 import { treasuryRoutes } from '@/features/treasury/routes'
 import { commissionRoutes } from '@/features/commission/routes'
 import { settingsRoutes } from '@/features/settings/routes'
+import { salesRoutes } from '@/features/sales/routes'
 import { AppLayout } from '@/layout/AppLayout'
 import { HomePage } from '@/pages/HomePage'
 import { NotFound } from '@/pages/NotFound'
@@ -103,7 +104,7 @@ export const router = createBrowserRouter([
           { path: 'valuation', element: guard(['cost.view'], <ValuationReport />) },
         ],
       },
-      ...customersRoutes, ...workshopRoutes, ...crmRoutes, ...catalogRoutes, ...purchaseRoutes, ...accountingRoutes, ...treasuryRoutes, ...commissionRoutes, ...settingsRoutes,
+      ...customersRoutes, ...workshopRoutes, ...crmRoutes, ...catalogRoutes, ...purchaseRoutes, ...accountingRoutes, ...treasuryRoutes, ...commissionRoutes, ...settingsRoutes, ...salesRoutes,
       { path: '*', element: <NotFound /> },
     ],
   },

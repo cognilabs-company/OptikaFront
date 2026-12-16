@@ -1742,6 +1742,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Smenalar: barcha kassalar
+         * @description Shifts with names and sales; the dates are the opening day (Tashkent).
+         */
+        get: operations["shifts_api_v1_pos_shifts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** To'lovlar: barcha kassalar */
+        get: operations["payments_api_v1_pos_payments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/payments/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** To'lovlar jami (filtr bo'yicha) */
+        get: operations["payments_summary_api_v1_pos_payments_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Savdo nuqtasi: bugun va shu oy, filiallar */
+        get: operations["overview_api_v1_pos_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/orders": {
         parameters: {
             query?: never;
@@ -3049,6 +3120,30 @@ export interface components {
             paid: string;
             /** Balance */
             balance: string;
+        };
+        /** BranchFigures */
+        BranchFigures: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string | null;
+            /** Sales */
+            sales: string;
+            /** Checks */
+            checks: number;
+            /** Returns */
+            returns: number;
+            /** Avg Check */
+            avg_check: string;
+            /** Received */
+            received: string;
+            /** Cash */
+            cash: string;
+            /** Credit */
+            credit: string;
         };
         /** BranchIn */
         BranchIn: {
@@ -4701,6 +4796,21 @@ export interface components {
              */
             id: string;
         };
+        /** MethodTotal */
+        MethodTotal: {
+            /**
+             * Method Id
+             * Format: uuid
+             */
+            method_id: string;
+            /** Name */
+            name: string;
+            type: components["schemas"]["MethodType"];
+            /** Count */
+            count: number;
+            /** Amount */
+            amount: string;
+        };
         /**
          * MethodType
          * @enum {string}
@@ -5007,6 +5117,38 @@ export interface components {
          * @enum {string}
          */
         OutboxStatus: "pending" | "sent" | "failed";
+        /** OverviewPeriod */
+        OverviewPeriod: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /**
+             * Sales
+             * @description Sof savdo: sotuvlar minus qaytarishlar
+             */
+            sales: string;
+            /** Checks */
+            checks: number;
+            /** Returns */
+            returns: number;
+            /** Avg Check */
+            avg_check: string;
+            /** Received */
+            received: string;
+            /** Cash */
+            cash: string;
+            /** Credit */
+            credit: string;
+            /** By Branch */
+            by_branch: components["schemas"]["BranchFigures"][];
+        };
         /** POIn */
         POIn: {
             /**
@@ -5292,6 +5434,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[PaymentRow] */
+        Page_PaymentRow_: {
+            /** Items */
+            items: components["schemas"]["PaymentRow"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[PayoutOut] */
         Page_PayoutOut_: {
             /** Items */
@@ -5351,6 +5504,17 @@ export interface components {
         Page_SessionOut_: {
             /** Items */
             items: components["schemas"]["SessionOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[SessionRow] */
+        Page_SessionRow_: {
+            /** Items */
+            items: components["schemas"]["SessionRow"][];
             /** Total */
             total: number;
             /** Limit */
@@ -5473,6 +5637,77 @@ export interface components {
              * Format: uuid
              */
             session_id: string;
+        };
+        /** PaymentRow */
+        PaymentRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Paid At
+             * Format: date-time
+             */
+            paid_at: string;
+            /** Amount */
+            amount: string;
+            kind: components["schemas"]["PaymentKind"];
+            /**
+             * Method Id
+             * Format: uuid
+             */
+            method_id: string;
+            /** Method Name */
+            method_name: string;
+            method_type: components["schemas"]["MethodType"];
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Session Number */
+            session_number: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string | null;
+            /** Order Id */
+            order_id: string | null;
+            /** Order Number */
+            order_number: string | null;
+            /** Customer Id */
+            customer_id: string | null;
+            /** Customer Name */
+            customer_name: string | null;
+            /** Cashier Name */
+            cashier_name: string | null;
+        };
+        /** PaymentTotals */
+        PaymentTotals: {
+            /** Count */
+            count: number;
+            /**
+             * Received
+             * @description Kassaga tushgan pul: nasiyadan tashqari hammasi (qaytarishlar manfiy)
+             */
+            received: string;
+            /**
+             * Credit
+             * @description Nasiyaga yozilgan qism
+             */
+            credit: string;
+            /** Debt Payments */
+            debt_payments: string;
+            /** Deposits */
+            deposits: string;
+            /** Refunds */
+            refunds: string;
+            /** By Method */
+            by_method: components["schemas"]["MethodTotal"][];
         };
         /** PaymentsSummary */
         PaymentsSummary: {
@@ -5600,6 +5835,11 @@ export interface components {
             employee_id: string;
             /** Pin */
             pin: string;
+        };
+        /** PosOverview */
+        PosOverview: {
+            today: components["schemas"]["OverviewPeriod"];
+            month: components["schemas"]["OverviewPeriod"];
         };
         /**
          * Position
@@ -6441,6 +6681,56 @@ export interface components {
             counted_cash: string | null;
             /** Difference */
             difference: string | null;
+            /** Note */
+            note: string | null;
+        };
+        /** SessionRow */
+        SessionRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Register Id
+             * Format: uuid
+             */
+            register_id: string;
+            /** Register Name */
+            register_name: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string | null;
+            /** Cashier Id */
+            cashier_id: string | null;
+            /** Cashier Name */
+            cashier_name: string | null;
+            status: components["schemas"]["SessionStatus"];
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Closed At */
+            closed_at: string | null;
+            /** Opening Cash */
+            opening_cash: string;
+            /** Expected Cash */
+            expected_cash: string | null;
+            /** Counted Cash */
+            counted_cash: string | null;
+            /** Difference */
+            difference: string | null;
+            /** Orders */
+            orders: number;
+            /** Sales Total */
+            sales_total: string;
             /** Note */
             note: string | null;
         };
@@ -11745,6 +12035,151 @@ export interface operations {
             };
         };
     };
+    shifts_api_v1_pos_shifts_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+                register_id?: string | null;
+                cashier_id?: string | null;
+                status?: components["schemas"]["SessionStatus"] | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SessionRow_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payments_api_v1_pos_payments_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                method_id?: string | null;
+                method_type?: components["schemas"]["MethodType"] | null;
+                kind?: components["schemas"]["PaymentKind"] | null;
+                session_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PaymentRow_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payments_summary_api_v1_pos_payments_summary_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                method_id?: string | null;
+                method_type?: components["schemas"]["MethodType"] | null;
+                kind?: components["schemas"]["PaymentKind"] | null;
+                session_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTotals"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_pos_overview_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     orders_api_v1_pos_orders_get: {
         parameters: {
             query?: {
@@ -11758,6 +12193,9 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 q?: string | null;
+                seller_id?: string | null;
+                method_id?: string | null;
+                has_debt?: boolean | null;
                 limit?: number;
                 offset?: number;
             };

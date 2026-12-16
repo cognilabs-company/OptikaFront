@@ -66,3 +66,10 @@ export type ValuationRow = Schemas['ValuationRow']
 
 // ---- org
 export type Company = Schemas['CompanyOut']
+// Savdo nuqtasi (back office)
+export type ShiftRow = Schemas['SessionRow']
+export type PaymentRow = Schemas['PaymentRow']
+export type PaymentTotals = Schemas['PaymentTotals']
+export type PosOverview = Schemas['PosOverview']
+export type OverviewPeriod = Schemas['OverviewPeriod']
+export type BranchFigures = Schemas['BranchFigures']

@@ -11,6 +11,7 @@ import {
   IconHome,
   IconPercent,
   IconPhone,
+  IconReceipt,
   IconRegister,
   IconSettings,
   IconTag,
@@ -25,6 +26,7 @@ import { CRM_TABS } from '@/features/crm/tabs'
 import { CUSTOMERS_TABS } from '@/features/customers/tabs'
 import { PURCHASE_TABS } from '@/features/purchase/tabs'
 import { REPORT_TABS } from '@/features/reports/tabs'
+import { SALES_PERMS, SALES_TABS } from '@/features/sales/tabs'
 import { SETTINGS_TABS } from '@/features/settings/tabs'
 import { STOCK_PERMS, STOCK_TABS } from '@/features/stock/tabs'
 import { TREASURY_TABS } from '@/features/treasury/tabs'
@@ -92,6 +94,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     title: 'Savdo',
     items: [
       { to: '/pos', label: 'Kassa', perms: ['pos.sell'], icon: IconRegister },
+      { to: '/sales', label: 'Savdo nuqtasi', perms: SALES_PERMS, icon: IconReceipt, children: SALES_TABS },
       { to: '/exams', label: "Ko'riklar", perms: ['exam.read'], icon: IconEye, children: EXAM_PAGES },
       { to: '/customers', label: 'Mijozlar', perms: ['customer.read'], icon: IconUsers, children: CUSTOMERS_TABS },
       { to: '/workshop', label: 'Ustaxona', perms: ['workshop.read'], icon: IconWrench },
