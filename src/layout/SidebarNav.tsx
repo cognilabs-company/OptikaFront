@@ -4,6 +4,7 @@ import { NavLink, matchPath, useLocation } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { IconChevronDown } from '@/components/icons'
+import { useHiddenPage } from '@/lib/viewMode'
 import { type NavChild, type NavGroup, type NavItem, navChildVisible } from '@/layout/nav'
 import { useUi } from '@/stores/ui'
 
@@ -58,8 +59,9 @@ export function SidebarNav({
   const ref = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   const me = useMe().data
+  const hidden = useHiddenPage()
   const all = [...groups.flatMap((g) => g.items), ...footer]
-  const activeKey = all.find((n) => sectionActive(pathname, n, (n.children ?? []).filter((c) => navChildVisible(me, c))))?.to
+  const activeKey = all.find((n) => sectionActive(pathname, n, (n.children ?? []).filter((c) => navChildVisible(me, c) && !hidden(c.to))))?.to
   const resetNavOpen = useUi((s) => s.resetNavOpen)
   const lastKey = useRef(activeKey)
   // moving into another section: it opens by itself and the others fold (manual choices are kept on reload)
@@ -122,7 +124,8 @@ function Section({
 }) {
   const me = useMe().data
   const { pathname } = useLocation()
-  const kids = (n.children ?? []).filter((c) => navChildVisible(me, c))
+  const hidden = useHiddenPage()
+  const kids = (n.children ?? []).filter((c) => navChildVisible(me, c) && !hidden(c.to))
   const active = sectionActive(pathname, n, kids)
   const stored = useUi((s) => s.navOpen[n.to])
   const setOpen = useUi((s) => s.setNavOpen)

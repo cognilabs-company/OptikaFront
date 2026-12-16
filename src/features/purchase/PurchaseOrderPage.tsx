@@ -46,6 +46,7 @@ import { formatDate, formatQty } from '@/lib/format'
 import { QTY, fromTiyin, isDecimal, lineTotal, normalizeAmount, normalizeQty, toMilli, fromMilli } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
+import { useHiddenPage } from '@/lib/viewMode'
 
 import { PO_STATUS_LABEL, PO_STATUS_TONE } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -575,6 +576,7 @@ function ReturnModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }
 
 function Receipts({ po }: { po: PurchaseOrder }) {
   const receipts = usePOReceipts(po.id)
+  const hidden = useHiddenPage()
   const names = useVariantNames((receipts.data ?? []).flatMap((r) => r.lines.map((l) => l.variant_id))).data
   if (po.status === 'draft') return null
   return (
@@ -622,11 +624,13 @@ function Receipts({ po }: { po: PurchaseOrder }) {
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">
-          <Link className="text-coat hover:underline" to={`/purchase/customs?po=${po.id}`}>
-            Shu buyurtmaning ГТД lari
-          </Link>
-        </p>
+        {!hidden('/purchase/customs') && (
+          <p className="mt-3 text-xs text-muted">
+            <Link className="text-coat hover:underline" to={`/purchase/customs?po=${po.id}`}>
+              Shu buyurtmaning ГТД lari
+            </Link>
+          </p>
+        )}
       </div>
     </Card>
   )

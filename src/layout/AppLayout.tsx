@@ -11,6 +11,8 @@ import { BranchSelect } from '@/layout/BranchSelect'
 import { NAV_FOOTER, NAV_GROUPS, navVisible } from '@/layout/nav'
 import { SidebarNav } from '@/layout/SidebarNav'
 import { UserMenu } from '@/layout/UserMenu'
+import { HiddenPage, ViewModeToggle } from '@/layout/ViewModeToggle'
+import { useCurrentPageHidden } from '@/lib/viewMode'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useUi } from '@/stores/ui'
@@ -30,6 +32,7 @@ export function AppLayout() {
   const collapsed = useUi((s) => s.navCollapsed)
   const toggleNav = useUi((s) => s.toggleNav)
   const firstLink = useRef<HTMLAnchorElement>(null)
+  const pageHidden = useCurrentPageHidden()
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => navVisible(me, n)) })).filter(
     (g) => g.items.length > 0,
   )
@@ -125,6 +128,7 @@ export function AppLayout() {
             <IconMenu size={20} />
           </button>
           <div className="ml-auto flex items-center gap-2">
+            <ViewModeToggle />
             <ThemeToggle />
             <UserMenu onLogout={onLogout} loggingOut={logout.isPending} />
           </div>
@@ -136,7 +140,7 @@ export function AppLayout() {
         )}
         <main id="main" className="flex-1 focus:outline-none" tabIndex={-1}>
           <Suspense fallback={<PageSpinner />}>
-            <Outlet />
+            {pageHidden ? <HiddenPage /> : <Outlet />}
           </Suspense>
         </main>
       </div>

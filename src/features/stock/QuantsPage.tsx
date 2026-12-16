@@ -13,6 +13,7 @@ import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDate, formatMoney, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useFlagParam, usePaging, useSearchParam } from '@/lib/urlParams'
+import { useViewMode } from '@/lib/viewMode'
 
 import { BranchStock } from './BranchStock'
 import { CHECK, CHECK_LABEL, ProductCell } from './styles'
@@ -28,6 +29,9 @@ export function QuantsPage() {
   const [offset, setOffset] = usePaging()
   const quants = useQuants({ branchId, q, includeZero, transit, offset })
   const page = quants.data
+  const [mode] = useViewMode()
+  // To'liq: the shop does not track lots, so the column shows only when a row really has one
+  const showLot = mode === 'demo' || Boolean(page?.items.some((r) => r.lot_id))
   const [shown, setShown] = useState<{ id: string; name: string } | null>(null)
 
   return (
@@ -82,7 +86,7 @@ export function QuantsPage() {
               <tr>
                 <th className={TH}>Mahsulot</th>
                 <th className={TH}>Lokatsiya</th>
-                <th className={TH}>Partiya</th>
+                {showLot && <th className={TH}>Partiya</th>}
                 <th className={`${TH} ${NUM}`}>Soni</th>
                 {showValue && <th className={`${TH} ${NUM}`}>Qiymati (tannarx)</th>}
                 <th className={TH}>
@@ -104,12 +108,14 @@ export function QuantsPage() {
                     </button>
                   </td>
                   <td className={TD}>{r.location}</td>
-                  <td className={TD}>
-                    {r.lot ?? '—'}
-                    {r.expiry_date && (
-                      <span className="block text-xs text-muted">muddati {formatDate(r.expiry_date)}</span>
-                    )}
-                  </td>
+                  {showLot && (
+                    <td className={TD}>
+                      {r.lot ?? '—'}
+                      {r.expiry_date && (
+                        <span className="block text-xs text-muted">muddati {formatDate(r.expiry_date)}</span>
+                      )}
+                    </td>
+                  )}
                   <td className={`${TD} ${NUM} font-medium ${r.quantity.startsWith('-') ? 'text-danger' : ''}`}>
                     {formatQty(r.quantity)}
                   </td>

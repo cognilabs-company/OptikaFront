@@ -56,7 +56,9 @@ test("omborchi: bo'limlar, qoldiq tannarxsiz, mahsulot tarixiga o'tish", async (
   const row = page.getByRole('row', { name: new RegExp(BIO) })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('CHL/Stock')
-  await expect(row.getByRole('cell').nth(3)).toHaveText('30')
+  // the quantity column by its header: the lot column shows only when it has data (or in Demo mode)
+  const qtyCol = (await page.getByRole('columnheader').allTextContents()).findIndex((t) => t.trim() === 'Soni')
+  await expect(row.getByRole('cell').nth(qtyCol)).toHaveText('30')
   await expect(page.getByRole('columnheader', { name: /Qiymati/ })).toHaveCount(0) // no cost.view
 
   await row.getByRole('link', { name: `${BIO}: harakatlar` }).click()

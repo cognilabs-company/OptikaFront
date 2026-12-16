@@ -26,8 +26,10 @@ export function ScrollArea({
     .join(' ')
   const overflow = className.split(/\s+/).filter((c) => /^overflow(-[xy])?-/.test(c))
   const axis = overflow.length === 0 ? 'overflow-auto' : overflow.join(' ')
+  // the caller's position wins: a dropdown passes `absolute`, and a second `relative` would put it back in the flow
+  const positioned = /(^|\s)(absolute|fixed|sticky)(\s|$)/.test(outer)
   return (
-    <div className={`relative min-w-0 ${outer}`} {...rest}>
+    <div className={`${positioned ? '' : 'relative '}min-w-0 ${outer}`} {...rest}>
       <div ref={view} className={`h-full max-h-[inherit] rounded-[inherit] ${axis} ${viewportClassName}`}>
         {children}
       </div>

@@ -1,6 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
 import { NavLink, type To } from 'react-router-dom'
 
+import { useHiddenPage } from '@/lib/viewMode'
+
 type IconC = ComponentType<{ size?: number; className?: string }>
 
 const BAR = 'flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
@@ -17,9 +19,10 @@ export function LinkTabs({
   label: string
   tabs: readonly { to: To; label: string; end?: boolean; icon?: IconC }[]
 }) {
+  const hidden = useHiddenPage() // To'liq mode drops the pages the shop does not use
   return (
     <nav aria-label={label} className={BAR}>
-      {tabs.map((t) => (
+      {tabs.filter((t) => typeof t.to !== 'string' || !hidden(t.to)).map((t) => (
         <NavLink
           key={typeof t.to === 'string' ? t.to : (t.to.pathname ?? t.label)}
           to={t.to}
