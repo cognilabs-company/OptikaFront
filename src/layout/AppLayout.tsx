@@ -56,11 +56,21 @@ export function AppLayout() {
     setPosMode(true)
     closeSidebar()
     if (canPos) void navigate('/pos')
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      void document.documentElement.requestFullscreen().catch(() => {
+        // browsers may refuse fullscreen (e.g. embedded view or unsupported mobile Safari)
+      })
+    }
   }
 
   const exitPosMode = () => {
     setPosMode(false)
     closeSidebar()
+    if (document.fullscreenElement && document.exitFullscreen) {
+      void document.exitFullscreen().catch(() => {
+        // ignore if fullscreen already exited by user (Esc/F11)
+      })
+    }
   }
 
   // mobile menu: focus moves into it on open, Escape closes it

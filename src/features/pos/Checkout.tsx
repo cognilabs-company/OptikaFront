@@ -123,6 +123,13 @@ export function Checkout({ register, session }: { register: Register; session: S
   const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
   const discount = gross - total
   const needNote = cartOk && gross > 0n && total === 0n && !note.trim()
+  const totalText = formatMoney(total)
+  const totalSize =
+    totalText.length >= 18
+      ? 'text-xl sm:text-[1.625rem]'
+      : totalText.length >= 14
+        ? 'text-2xl sm:text-[2.125rem]'
+        : 'text-2xl sm:text-display'
   const units = formatQty(sumQtys(validLines.map((l) => l.qty)))
   const reason =
     lines.length === 0
@@ -154,10 +161,10 @@ export function Checkout({ register, session }: { register: Register; session: S
           <div className="flex flex-col gap-1">
             <span className="text-sm text-muted">Jami (taxminiy)</span>
             <output
-              className={`text-2xl font-bold sm:text-display tracking-tight tabular-nums ${lines.length === 0 ? 'text-field' : 'text-ink'}`}
+              className={`${totalSize} leading-tight font-bold tracking-tight whitespace-nowrap tabular-nums ${lines.length === 0 ? 'text-field' : 'text-ink'}`}
               aria-live="polite"
             >
-              {formatMoney(total)}
+              {totalText}
             </output>
             {lines.length > 0 && (
               <p className="text-sm text-muted tabular-nums">

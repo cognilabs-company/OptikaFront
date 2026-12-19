@@ -9,7 +9,7 @@ import { IconEdit, IconPrinter, IconUser } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, ErrorState, PageSpinner } from '@/components/ui'
-import { useCart } from '@/features/pos/cartStore'
+import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { PaymentForm } from '@/features/pos/Checkout'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { DepositForm } from '@/features/pos/DepositForm'
@@ -32,12 +32,14 @@ export function OrderDetail({
   session,
   onOpen,
   onResell,
+  onGoToSale,
 }: {
   orderId: string
   register: Register
   session: Session
   onOpen: (id: string) => void
   onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
+  onGoToSale?: () => void
 }) {
   const id = useId()
   const me = useMe().data
@@ -82,6 +84,36 @@ export function OrderDetail({
         done(`Qoralama bekor qilindi: ${o.number}`)
       },
     })
+  }
+
+  const isStaleCurrentCartDraft = (idToCheck: string): boolean => {
+    const cart = useCart.getState()
+    return cart.draft?.id === idToCheck && cart.draftOf !== cartSignature(cart)
+  }
+
+  const onOpenPay = () => {
+    if (isDraft && isStaleCurrentCartDraft(o.id)) {
+      toast.warning("Savat o'zgargan — to'lashdan oldin Sotuv bo'limida qoralamani yangilang")
+      onGoToSale?.()
+      return
+    }
+    open('pay')
+  }
+
+  const onOpenResell = async () => {
+    const cart = useCart.getState()
+    if (cart.lines.length > 0 || cart.draft !== null) {
+      const ok = await confirmAction({
+        title: 'Savatda tugallanmagan sotuv bor',
+        message: cart.draft
+          ? `Hozirgi savat va ${cart.draft.number} qoralamasi bekor qilinib, o'rniga qaytarilgan tovarlar yuklanadi. Davom etasizmi?`
+          : "Hozirgi savat tozalanib, o'rniga qaytarilgan tovarlar yuklanadi. Davom etasizmi?",
+        confirmLabel: 'Ha, almashtirish',
+        tone: 'danger',
+      })
+      if (!ok) return
+    }
+    open('resell')
   }
 
   const open = (p: Panel) => {
@@ -301,7 +333,7 @@ export function OrderDetail({
         <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
           {isDraft && (
             <>
-              <Button onClick={() => open('pay')} disabled={busy}>
+              <Button onClick={onOpenPay} disabled={busy}>
                 To'lash
               </Button>
               <Button
@@ -351,7 +383,7 @@ export function OrderDetail({
                 Qaytarish
               </Button>
               {onResell && (
-                <Button variant="secondary" onClick={() => open('resell')} disabled={busy}>
+                <Button variant="secondary" onClick={() => void onOpenResell()} disabled={busy}>
                   Qaytarib, qayta sotish
                 </Button>
               )}
@@ -384,7 +416,12 @@ export function OrderDetail({
             hasCustomer={o.customer_id !== null}
             pending={pay.isPending}
             error={pay.error ? errorMessage(pay.error) : null}
-            onPay={(payments) =>
+            onPay={(payments) => {
+              if (isDraft && isStaleCurrentCartDraft(o.id)) {
+                toast.warning("Savat o'zgargan — to'lashdan oldin Sotuv bo'limida qoralamani yangilang")
+                onGoToSale?.()
+                return
+              }
               pay.mutate(
                 { orderId: o.id, payments },
                 {
@@ -397,7 +434,7 @@ export function OrderDetail({
                   },
                 },
               )
-            }
+            }}
           />
         </PanelBox>
       )}
@@ -423,7 +460,7 @@ export function OrderDetail({
           <RefundForm
             order={o}
             methods={methods}
-            pending={action.isPending}
+            pending={action.isPending || cancelDraft.isPending}
             error={action.error ? errorMessage(action.error) : null}
             submitLabel={panel === 'resell' ? 'Qaytarish va savatga yuklash' : 'Qaytarish'}
             hint={
@@ -432,20 +469,36 @@ export function OrderDetail({
                 : undefined
             }
             onCancel={close}
-            onSubmit={(v) =>
-              panel === 'resell'
-                ? action.mutate(
-                    { order: o, action: { kind: 'refund', ...v } },
-                    {
-                      onSuccess: () => {
-                        toast.success('Qaytarildi — tovarlar savatga yuklandi')
-                        onResell?.(o, v.lines)
+            onSubmit={(v) => {
+              if (panel !== 'resell') {
+                run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)
+                return
+              }
+              const oldDraft = useCart.getState().draft
+              action.mutate(
+                { order: o, action: { kind: 'refund', ...v } },
+                {
+                  onSuccess: () => {
+                    const proceed = () => {
+                      toast.success('Qaytarildi — tovarlar savatga yuklandi')
+                      onResell?.(o, v.lines)
+                    }
+                    if (!oldDraft) {
+                      proceed()
+                      return
+                    }
+                    cancelDraft.mutate(oldDraft.id, {
+                      onSuccess: proceed,
+                      onError: () => {
+                        toast.warning(`${oldDraft.number} qoralamasini bekor qilib bo'lmadi — Smenalar bo'limidan yoping`)
+                        proceed()
                       },
-                      onError,
-                    },
-                  )
-                : run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)
-            }
+                    })
+                  },
+                  onError,
+                },
+              )
+            }}
           />
         </PanelBox>
       )}
