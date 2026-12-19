@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { useMe } from '@/api/auth'
 import { type Employee, type Position, useAllBranches, useEmployees, useSaveEmployee, useUsers } from '@/api/settings'
+import { AmountField } from '@/components/AmountInput'
 import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
@@ -202,7 +203,7 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
           options={[{ value: '', label: "Bog'lanmagan" }, ...(users.data?.items ?? []).map((u) => ({ value: u.id, label: `${u.full_name} (${u.login})` }))]}
         />
         <TextField label="Sotuvchi komissiyasi, %" value={v.seller_commission_pct} onChange={(e) => set('seller_commission_pct', e.target.value)} error={fe.seller_commission_pct} inputMode="decimal" />
-        <TextField label="Oylik KPI rejasi, so'm" value={v.kpi_monthly_target} onChange={(e) => set('kpi_monthly_target', e.target.value)} error={fe.kpi_monthly_target} inputMode="decimal" />
+        <AmountField label="Oylik KPI rejasi, so'm" value={v.kpi_monthly_target} onChange={(e) => set('kpi_monthly_target', e.target.value)} error={fe.kpi_monthly_target} />
       </div>
       {employee && <Checkbox label="Faol" checked={v.is_active} onChange={(e) => set('is_active', e.target.checked)} />}
     </FormModal>

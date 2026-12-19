@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 
 import type { Order, PayMethod } from '@/api/types'
+import { AmountInput } from '@/components/AmountInput'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Button, FIELD, LABEL } from '@/components/ui'
@@ -88,15 +89,13 @@ export function RefundForm({
                 <td className={`${TD} font-medium text-ink`}>{r.l.variant_name}</td>
                 <td className={`${TD} ${NUM}`}>{formatQty(fromMilli(r.max))}</td>
                 <td className={`${TD} ${NUM}`}>
-                  <input
+                  <AmountInput
                     aria-label={`${r.l.variant_name ?? ''}: qaytariladigan soni`}
                     aria-invalid={!r.ok || undefined}
                     name={`refund-${r.l.id}`}
-                    inputMode="decimal"
-                    autoComplete="off"
                     value={qty[r.l.id] ?? ''}
                     onChange={(e) => setQty((q) => ({ ...q, [r.l.id]: e.target.value }))}
-                    className="h-9 w-20 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger"
+                    className="h-9 w-24 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger"
                   />
                 </td>
               </tr>

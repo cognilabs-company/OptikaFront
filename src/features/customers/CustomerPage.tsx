@@ -15,6 +15,7 @@ import {
 } from '@/api/customers'
 import { errorMessage } from '@/api/errors'
 import { examPrintUrl, useCustomerDebt } from '@/api/pos'
+import { AmountField } from '@/components/AmountInput'
 import { Pager } from '@/components/Pager'
 import { TabButton, TAB_BAR } from '@/components/Tabs'
 import { IconCart, IconEye, IconLens, IconPrinter, IconUser, IconWallet } from '@/components/icons'
@@ -32,7 +33,6 @@ import {
   PageSpinner,
   SkeletonRows,
   StatCard,
-  TextField,
 } from '@/components/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from '@/features/exams/labels'
@@ -200,9 +200,8 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
           <CardHeader title="Limitni o'zgartirish" />
           <div className="flex flex-wrap items-end gap-3 p-4">
             <div className="w-full sm:w-64">
-              <TextField
+              <AmountField
                 label="Nasiya limiti (so'm)"
-                inputMode="decimal"
                 value={value}
                 onChange={(e) => setLimit(e.target.value)}
                 error={invalid ? "Summa noto'g'ri" : undefined}

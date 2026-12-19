@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/errors'
 import { useAvailability } from '@/api/pos'
 import { lotQuantsQuery, useAdjust, useScrap, useStockLocations } from '@/api/stock'
 import type { Branch, Move, Quant, Variant } from '@/api/types'
+import { AmountInput } from '@/components/AmountInput'
 import { IconBox } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { Alert, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageSpinner, DeleteButton } from '@/components/ui'
@@ -239,11 +240,10 @@ function AdjustForm({ branch }: { branch: Branch }) {
                     </td>
                     <td className={`${TD} ${NUM}`}>{have != null ? formatQty(have) : '—'}</td>
                     <td className={`${TD} ${NUM}`}>
-                      <input
+                      <AmountInput
                         aria-label={`${r.variant.name}: soni`}
                         aria-invalid={badQty || undefined}
                         aria-describedby={badQty ? `qty-err-${r.variant.id}` : undefined}
-                        inputMode="decimal"
                         className={`${CELL_INPUT} w-28`}
                         value={r.qty}
                         onChange={(e) => update(r.variant.id, { qty: e.target.value })}
@@ -256,11 +256,10 @@ function AdjustForm({ branch }: { branch: Branch }) {
                     </td>
                     {mode === 'adjust' && (
                       <td className={`${TD} ${NUM}`}>
-                        <input
+                        <AmountInput
                           aria-label={`${r.variant.name}: tannarx`}
                           aria-invalid={badCost || undefined}
                           aria-describedby={badCost ? `cost-err-${r.variant.id}` : undefined}
-                          inputMode="decimal"
                           placeholder="o'rtacha"
                           disabled={!incoming(r.qty)}
                           className={`${CELL_INPUT} w-36`}

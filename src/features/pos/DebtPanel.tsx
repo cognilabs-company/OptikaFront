@@ -8,7 +8,7 @@ import { Alert, Button } from '@/components/ui'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { cashFirst } from '@/features/pos/orderLabels'
 import { formatMoney } from '@/lib/format'
-import { fromTiyin, isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
+import { fromTiyin, isDecimal, normalizeAmount, toInputDecimal, toTiyin } from '@/lib/money'
 
 /** The chosen customer's nasiya debt; they can pay it off here, at any till (not tied to one order). */
 export function DebtPanel({
@@ -125,7 +125,7 @@ function DebtPayForm({
             error={problem ?? undefined}
           />
         </div>
-        <Button variant="secondary" className="mb-px" onClick={() => setAmount(fromTiyin(owed))}>
+        <Button variant="secondary" className="mb-px" onClick={() => setAmount(toInputDecimal(fromTiyin(owed)))}>
           Hammasi
         </Button>
       </div>

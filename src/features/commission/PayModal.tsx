@@ -4,6 +4,7 @@ import { usePartnerOptions } from '@/api/accounting'
 import { useBranches } from '@/api/branches'
 import { usePay } from '@/api/commission'
 import { useFinAccounts } from '@/api/treasury'
+import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
@@ -56,7 +57,7 @@ export function PayModal({ preset, onClose }: { preset?: PayPreset; onClose: () 
           <Select label="Kimga: turi" value={type} onChange={(v) => { setType(v); setId('') }} options={Object.entries(BENEFICIARY_LABEL).map(([value, label]) => ({ value, label }))} />
           <Select label="Kimga" value={id} onChange={setId} options={people.data ?? []} />
           <Select label="Filial" value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
-          <TextField label="Summa" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          <AmountField label="Summa" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           {finAccounts.data && finAccounts.data.length > 0 && (
             <Select label="Kassa / bank hisobi" value={finId} onChange={setFinId} options={[{ value: '', label: 'Standart kassa (5010)' }, ...finAccounts.data.filter((a) => a.is_active && a.currency === 'UZS').map((a) => ({ value: a.id, label: a.name }))]} />
           )}

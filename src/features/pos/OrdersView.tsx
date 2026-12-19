@@ -8,6 +8,7 @@ import type { OrderFilter } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { DateField } from '@/components/DateField'
+import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
 import { Popover } from '@/components/Popover'
 import { Select } from '@/components/Select'
@@ -316,7 +317,7 @@ export function OrdersView({
               className="min-w-36 flex-1"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <div className="max-w-full overflow-x-auto">
               <Segmented
                 legend="Davr"
@@ -330,15 +331,48 @@ export function OrdersView({
               />
             </div>
             <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setFiltersOpen((v) => !v)}
-              aria-expanded={filtersOpen}
-              className="mt-5"
+              variant={extraCount > 0 ? 'primary' : 'secondary'}
+              onClick={() => setFiltersOpen(true)}
+              className="h-10 shrink-0"
             >
               Filtrlar{extraCount > 0 ? ` (${extraCount})` : ''}
             </Button>
           </div>
+          {extraCount > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {groupBy && (
+                <Badge tone="coat">
+                  Guruh: {groupBy === 'month,day' ? 'Oy → Kun' : groupBy === 'doctor' ? 'Shifokor' : groupBy === 'master' ? 'Usta' : "To'lov usuli"}
+                </Badge>
+              )}
+              {doctorId && (
+                <Badge tone="neutral">
+                  {doctors.data?.find((d) => d.id === doctorId)?.full_name ?? 'Shifokor'}
+                </Badge>
+              )}
+              {masterId && (
+                <Badge tone="neutral">
+                  {masters.data?.find((m) => m.id === masterId)?.full_name ?? 'Usta'}
+                </Badge>
+              )}
+              {hasDebt && <Badge tone="warn">Qarzi bor</Badge>}
+              {hasNote && <Badge tone="neutral">Izohi bor</Badge>}
+              <button
+                type="button"
+                onClick={() => {
+                  setDoctorId('')
+                  setMasterId('')
+                  setHasDebt(false)
+                  setHasNote(false)
+                  setGroupBy('')
+                  setOffset(0)
+                }}
+                className="px-2 py-0.5 text-xs font-medium text-danger hover:underline"
+              >
+                Tozalash
+              </button>
+            </div>
+          )}
           {period === 'custom' && (
             <div className="grid grid-cols-2 gap-2">
               <DateField
@@ -359,21 +393,51 @@ export function OrdersView({
               />
             </div>
           )}
-          {filtersOpen && (
-            <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Select
-                  label="Guruhlash"
-                  value={groupBy}
-                  onChange={setGroupBy}
-                  options={[
-                    { value: '', label: "Yo'q (oddiy ro'yxat)" },
-                    { value: 'month,day', label: 'Oy → Kun' },
-                    { value: 'doctor', label: 'Shifokor' },
-                    { value: 'master', label: 'Usta' },
-                    { value: 'method', label: "To'lov usuli" },
-                  ]}
-                />
+          <Modal
+            open={filtersOpen}
+            onClose={() => setFiltersOpen(false)}
+            title="Buyurtma filtrlari"
+            size="md"
+            footer={
+              <>
+                {extraCount > 0 && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setDoctorId('')
+                      setMasterId('')
+                      setHasDebt(false)
+                      setHasNote(false)
+                      setGroupBy('')
+                      setOffset(0)
+                    }}
+                    className="mr-auto text-danger hover:bg-danger-soft"
+                  >
+                    Hammasini tozalash
+                  </Button>
+                )}
+                <Button size="lg" onClick={() => setFiltersOpen(false)}>
+                  Tayyor
+                </Button>
+              </>
+            }
+          >
+            <div className="flex flex-col gap-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Select
+                    label="Guruhlash"
+                    value={groupBy}
+                    onChange={setGroupBy}
+                    options={[
+                      { value: '', label: "Yo'q (oddiy ro'yxat)" },
+                      { value: 'month,day', label: 'Oy → Kun' },
+                      { value: 'doctor', label: 'Shifokor' },
+                      { value: 'master', label: 'Usta' },
+                      { value: 'method', label: "To'lov usuli" },
+                    ]}
+                  />
+                </div>
                 <Select
                   label="Shifokor"
                   value={doctorId}
@@ -399,9 +463,10 @@ export function OrdersView({
                   ]}
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-4">
+
+              <div className="flex flex-wrap gap-6 rounded-md border border-line-soft bg-paper/50 p-3.5">
                 <Checkbox
-                  label="Qarzi bor"
+                  label="Faqat qarzi borlar"
                   checked={hasDebt}
                   onChange={(e) => {
                     setHasDebt(e.target.checked)
@@ -409,42 +474,30 @@ export function OrdersView({
                   }}
                 />
                 <Checkbox
-                  label="Izohi bor"
+                  label="Faqat izohi borlar"
                   checked={hasNote}
                   onChange={(e) => {
                     setHasNote(e.target.checked)
                     setOffset(0)
                   }}
                 />
-                {extraCount > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setDoctorId('')
-                      setMasterId('')
-                      setHasDebt(false)
-                      setHasNote(false)
-                      setOffset(0)
-                    }}
-                    className="ml-auto text-danger hover:bg-danger-soft"
-                  >
-                    Tozalash
-                  </Button>
-                )}
               </div>
-              <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
+
+              <div className="flex flex-col gap-3 border-t border-line-soft pt-4">
                 <span className={LABEL}>Sevimlilar (saqlangan filtrlar)</span>
                 {favorites.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {favorites.map((f) => (
                       <span
                         key={f.id}
-                        className="inline-flex items-center gap-1 rounded-sm border border-line bg-paper pl-2.5 pr-1 py-1 text-xs"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper pl-3 pr-1.5 py-1.5 text-sm"
                       >
                         <button
                           type="button"
-                          onClick={() => applyFavorite(f)}
+                          onClick={() => {
+                            applyFavorite(f)
+                            setFiltersOpen(false)
+                          }}
                           className="font-medium text-ink hover:text-coat"
                         >
                           {f.name}
@@ -453,9 +506,9 @@ export function OrdersView({
                           type="button"
                           aria-label={`${f.name}: o'chirish`}
                           onClick={() => removeFavorite(f.id)}
-                          className="rounded-sm p-0.5 text-muted hover:bg-line-soft hover:text-danger"
+                          className="rounded-sm p-1 text-muted hover:bg-line-soft hover:text-danger"
                         >
-                          <IconClose size={12} />
+                          <IconClose size={14} />
                         </button>
                       </span>
                     ))}
@@ -465,16 +518,16 @@ export function OrdersView({
                   <input
                     value={favName}
                     onChange={(e) => setFavName(e.target.value)}
-                    placeholder="Filtr nomi…"
-                    className={`${FIELD} h-9 min-w-0 flex-1 text-xs`}
+                    placeholder="Masalan: Qarzi bor cheklar…"
+                    className={`${FIELD} min-w-0 flex-1`}
                   />
-                  <Button variant="secondary" size="sm" disabled={!favName.trim()} onClick={addFavorite}>
+                  <Button variant="secondary" disabled={!favName.trim()} onClick={addFavorite}>
                     Saqlash
                   </Button>
                 </div>
               </div>
             </div>
-          )}
+          </Modal>
         </div>
         {groupBy ? (
           <OrdersGroupedView groupBy={groupBy} filter={baseFilter} onPickGroup={handlePickGroup} />

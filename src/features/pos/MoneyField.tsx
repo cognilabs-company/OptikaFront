@@ -1,14 +1,15 @@
 import type { InputHTMLAttributes } from 'react'
 
-import { TextField } from '@/components/ui'
+import { AmountField } from '@/components/AmountInput'
 
-/** Decimal input for amounts: numeric keyboard, no browser number-spinner rounding. */
+/** Decimal input for amounts: live thousands spacing, numeric keyboard, no browser number-spinner rounding. */
 export function MoneyField(
   props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
     label: string
     error?: string
+    hint?: string
     ref?: React.Ref<HTMLInputElement>
   },
 ) {
-  return <TextField type="text" inputMode="decimal" autoComplete="off" {...props} />
+  return <AmountField {...props} />
 }

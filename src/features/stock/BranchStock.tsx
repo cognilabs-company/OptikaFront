@@ -4,11 +4,12 @@ import { errorMessage, httpStatus } from '@/api/errors'
 import { useSetQuantity, useStockByBranch } from '@/api/stock'
 import type { Schemas } from '@/api/types'
 import { IconEdit } from '@/components/icons'
+import { AmountField } from '@/components/AmountInput'
 import { Modal } from '@/components/Modal'
 import { ScrollArea } from '@/components/ScrollArea'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Button, ErrorState, SkeletonRows, TextAreaField, TextField } from '@/components/ui'
+import { Alert, Button, ErrorState, SkeletonRows, TextAreaField } from '@/components/ui'
 import { formatQty } from '@/lib/format'
 import { sumQtys } from '@/lib/money'
 
@@ -293,9 +294,8 @@ function SetQuantityModal({
             }))}
           />
         )}
-        <TextField
+        <AmountField
           label="Yangi (sanalgan) qoldiq"
-          inputMode="decimal"
           value={counted}
           onChange={(e) => {
             setCounted(e.target.value.replace(',', '.'))

@@ -17,6 +17,7 @@ import {
   useUoms,
 } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
+import { AmountField } from '@/components/AmountInput'
 import { Select } from '@/components/Select'
 import { IconPlus, IconTrash } from '@/components/icons'
 import {
@@ -287,16 +288,14 @@ function ProductForm({ product }: { product?: ProductFull }) {
           <Card>
             <CardHeader title="Narx va kodlar" />
             <div className="grid gap-4 p-4 sm:grid-cols-2">
-              <TextField
+              <AmountField
                 label="Sotuv narxi (so'm)"
-                inputMode="decimal"
                 value={d.sale_price}
                 onChange={(e) => set('sale_price', e.target.value)}
                 error={err('sale_price')}
               />
-              <TextField
+              <AmountField
                 label="Yorliqdagi chegirma narxi (so'm)"
-                inputMode="decimal"
                 value={d.label_discount_price}
                 onChange={(e) => set('label_discount_price', e.target.value)}
                 hint="Bo'lsa, yorliqda eski narx chizilib ko'rsatiladi"

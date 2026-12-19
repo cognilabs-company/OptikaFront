@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
 import { type RegisterRow, useAllBranches, useMethodRows, usePriceLists, useRegisterRows, useSaveRegister } from '@/api/settings'
+import { AmountField } from '@/components/AmountInput'
 import { IconEdit, IconPlus, IconRegister } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
@@ -211,7 +212,7 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
         <Checkbox label="Oldindan buyurtma yoqilgan" checked={v.preorder_enabled} onChange={(e) => set('preorder_enabled', e.target.checked)} />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Minimal avans, %" value={v.preorder_min_pct} onChange={(e) => set('preorder_min_pct', e.target.value)} error={fe.preorder_min_pct} inputMode="decimal" disabled={!v.preorder_enabled} />
-          <TextField label="Minimal avans, so'm" value={v.preorder_min_amount} onChange={(e) => set('preorder_min_amount', e.target.value)} error={fe.preorder_min_amount} inputMode="decimal" disabled={!v.preorder_enabled} hint={v.preorder_enabled && decimalOrNull(v.preorder_min_amount) ? formatMoney(decimalOrNull(v.preorder_min_amount) ?? '0') : undefined} />
+          <AmountField label="Minimal avans, so'm" value={v.preorder_min_amount} onChange={(e) => set('preorder_min_amount', e.target.value)} error={fe.preorder_min_amount} disabled={!v.preorder_enabled} hint={v.preorder_enabled && decimalOrNull(v.preorder_min_amount) ? formatMoney(decimalOrNull(v.preorder_min_amount) ?? '0') : undefined} />
         </div>
       </fieldset>
       {methods.isError ? (

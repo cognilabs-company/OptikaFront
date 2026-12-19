@@ -1,5 +1,6 @@
 import { useAvailability } from '@/api/pos'
 import type { Register } from '@/api/types'
+import { AmountInput } from '@/components/AmountInput'
 import { IconBox, IconMinus, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
@@ -107,13 +108,12 @@ export function CartTable({ register }: { register: Register }) {
                       >
                         <IconMinus size={16} />
                       </button>
-                      <input
+                      <AmountInput
                         aria-label={`${l.variant.name}: soni`}
                         value={l.qty}
-                        inputMode="decimal"
                         onChange={(e) => setQty(l.key, e.target.value.replace(',', '.'))}
                         aria-invalid={!QTY.test(l.qty) || Number(l.qty) <= 0 || undefined}
-                        className={`${CELL_INPUT} w-14 text-center`}
+                        className={`${CELL_INPUT} w-20 text-center`}
                       />
                       <button
                         type="button"
@@ -209,10 +209,9 @@ function DiscountInput({
 }) {
   const typed = line.discountBy === field
   return (
-    <input
+    <AmountInput
       aria-label={`${line.variant.name}: ${label}`}
       value={shownDiscount(line, field).replace('.', ',')}
-      inputMode="decimal"
       onChange={(e) => onChange(line.key, field, normalizeAmount(e.target.value))}
       onFocus={(e) => e.target.select()}
       // a field left empty means "no discount": show the computed values again

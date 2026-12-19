@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { type EntryIn, useCreateEntry, useGlAccounts, useJournals } from '@/api/accounting'
 import { useBranches } from '@/api/branches'
+import { AmountInput } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
 import { IconPlus } from '@/components/icons'
@@ -124,10 +125,10 @@ export function ManualEntryPage() {
                       <Select label={`${i + 1}-qator: hisob`} hideLabel value={l.account} onChange={(v) => patch(l.key, { account: v })} options={accounts.filter((a) => a.is_active).map((a) => ({ value: a.code, label: `${a.code} ${a.name}` }))} />
                     </td>
                     <td className={`${TD} ${NUM}`}>
-                      <input aria-label={`${i + 1}-qator: debet`} inputMode="decimal" className={`${CELL_INPUT} w-36`} value={l.debit} aria-invalid={badAmount(l.debit) || undefined} onChange={(e) => patch(l.key, { debit: e.target.value })} />
+                      <AmountInput aria-label={`${i + 1}-qator: debet`} className={`${CELL_INPUT} w-36`} value={l.debit} aria-invalid={badAmount(l.debit) || undefined} onChange={(e) => patch(l.key, { debit: e.target.value })} />
                     </td>
                     <td className={`${TD} ${NUM}`}>
-                      <input aria-label={`${i + 1}-qator: kredit`} inputMode="decimal" className={`${CELL_INPUT} w-36`} value={l.credit} aria-invalid={badAmount(l.credit) || undefined} onChange={(e) => patch(l.key, { credit: e.target.value })} />
+                      <AmountInput aria-label={`${i + 1}-qator: kredit`} className={`${CELL_INPUT} w-36`} value={l.credit} aria-invalid={badAmount(l.credit) || undefined} onChange={(e) => patch(l.key, { credit: e.target.value })} />
                     </td>
                     <td className={`${TD} min-w-44`}>
                       <Select label={`${i + 1}-qator: filial`} hideLabel value={l.branchId} onChange={(v) => patch(l.key, { branchId: v })} options={[{ value: '', label: '—' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} />

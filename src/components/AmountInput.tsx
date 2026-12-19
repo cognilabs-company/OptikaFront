@@ -1,0 +1,121 @@
+import { useId, useLayoutEffect, useRef } from 'react'
+import type { ChangeEvent, InputHTMLAttributes, Ref } from 'react'
+
+import { FIELD, LABEL } from '@/components/ui'
+import { caretAfterAmountFormat, formatAmountInput } from '@/lib/money'
+
+/**
+ * Text input for prices and money amounts that groups thousands with spaces while typing ("5 000 000").
+ * - Controlled mode: renders formatted text while passing space-free text to `onChange` so dirty checks stay exact.
+ * - Uncontrolled mode (React Hook Form `register`): keeps formatted text in the DOM (schemas run `normalizeAmount`).
+ */
+export function AmountInput({
+  value,
+  defaultValue,
+  onChange,
+  ref,
+  autoComplete = 'off',
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { ref?: Ref<HTMLInputElement> }) {
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const pendingCaret = useRef<number | null>(null)
+  const isControlled = value !== undefined
+
+  useLayoutEffect(() => {
+    const pos = pendingCaret.current
+    const el = inputRef.current
+    if (pos !== null && el && document.activeElement === el) {
+      el.setSelectionRange(pos, pos)
+      pendingCaret.current = null
+    }
+  })
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    const rawCaret = e.target.selectionStart ?? raw.length
+    const formatted = formatAmountInput(raw)
+    const nextCaret = caretAfterAmountFormat(raw, rawCaret, formatted)
+
+    if (isControlled) {
+      const clean = raw.replace(/[\s\u00a0]/g, '')
+      const prevClean = String(value).replace(/[\s\u00a0]/g, '')
+      if (clean === prevClean) {
+        e.target.value = formatted
+        e.target.setSelectionRange(nextCaret, nextCaret)
+        return
+      }
+      pendingCaret.current = nextCaret
+      e.target.value = clean
+      onChange?.(e)
+      return
+    }
+
+    if (formatted !== raw) {
+      e.target.value = formatted
+      e.target.setSelectionRange(nextCaret, nextCaret)
+    }
+    onChange?.(e)
+  }
+
+  return (
+    <input
+      {...rest}
+      ref={(node) => {
+        inputRef.current = node
+        if (typeof ref === 'function') ref(node)
+        else if (ref) ref.current = node
+      }}
+      type="text"
+      inputMode="decimal"
+      autoComplete={autoComplete}
+      value={isControlled ? formatAmountInput(String(value)) : undefined}
+      defaultValue={defaultValue !== undefined ? formatAmountInput(String(defaultValue)) : undefined}
+      onChange={handleChange}
+    />
+  )
+}
+
+/** Labelled version of AmountInput matching TextField layout and accessibility. */
+export function AmountField({
+  label,
+  error,
+  hint,
+  ref,
+  className = '',
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label: string
+  error?: string
+  hint?: string
+  ref?: Ref<HTMLInputElement>
+}) {
+  const id = useId()
+  const errId = `${id}-err`
+  const hintId = `${id}-hint`
+  const describedBy = [error && errId, hint && hintId].filter(Boolean).join(' ') || undefined
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <AmountInput
+        id={id}
+        ref={ref}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`${FIELD} tabular-nums ${className}`}
+        {...rest}
+      />
+      {hint && !error && (
+        <p id={hintId} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errId} className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

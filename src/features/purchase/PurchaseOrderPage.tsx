@@ -19,6 +19,7 @@ import {
   useVariantNames,
 } from '@/api/purchase'
 import type { Variant } from '@/api/types'
+import { AmountField, AmountInput } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
@@ -236,10 +237,9 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
             </>
           )}
           {(po ? po.currency : currency) !== 'UZS' && (
-            <TextField
+            <AmountField
               label={`Kurs (1 ${po ? po.currency : currency} = ? so'm)`}
               hint={po ? `Hozirgi kurs: ${formatQty(po.rate)}. Bo'sh = o'zgarmaydi` : "Bo'sh = CBU kursi"}
-              inputMode="decimal"
               value={rate}
               onChange={(e) => { touch(); setRate(e.target.value) }}
               error={rateOk ? undefined : "Kurs musbat son bo'lsin"}
@@ -275,10 +275,10 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
                     <tr key={r.key}>
                       <td className={`${TD} font-medium`}>{r.name}</td>
                       <td className={`${TD} ${NUM}`}>
-                        <input aria-label={`${r.name}: soni`} inputMode="decimal" className={`${CELL_INPUT} w-24`} value={r.qty} aria-invalid={!QTY.test(normalizeQty(r.qty)) || undefined} onChange={(e) => patch(r.key, { qty: e.target.value })} />
+                        <AmountInput aria-label={`${r.name}: soni`} className={`${CELL_INPUT} w-24`} value={r.qty} aria-invalid={!QTY.test(normalizeQty(r.qty)) || undefined} onChange={(e) => patch(r.key, { qty: e.target.value })} />
                       </td>
                       <td className={`${TD} ${NUM}`}>
-                        <input aria-label={`${r.name}: narxi`} inputMode="decimal" className={`${CELL_INPUT} w-32`} value={r.price} aria-invalid={!isDecimal(normalizeAmount(r.price)) || undefined} onChange={(e) => patch(r.key, { price: e.target.value })} />
+                        <AmountInput aria-label={`${r.name}: narxi`} className={`${CELL_INPUT} w-32`} value={r.price} aria-invalid={!isDecimal(normalizeAmount(r.price)) || undefined} onChange={(e) => patch(r.key, { price: e.target.value })} />
                       </td>
                       <td className={`${TD} ${NUM}`}>{moneyIn(fromTiyin(rowTotal(r)), po?.currency ?? currency)}</td>
                       <td className={`${TD} text-right`}>
@@ -474,7 +474,7 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
       <form id="receive-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) void submit() }}>
         <div className="grid gap-3 sm:grid-cols-3">
           <DateField label="Qabul sanasi" value={date} onChange={setDate} />
-          {po.currency !== 'UZS' && <TextField label="Kurs" hint={`Bo'sh = buyurtma kursi (${formatQty(po.rate)})`} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
+          {po.currency !== 'UZS' && <AmountField label="Kurs" hint={`Bo'sh = buyurtma kursi (${formatQty(po.rate)})`} value={rate} onChange={(e) => setRate(e.target.value)} />}
           <TextField label="Izoh" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <ScrollArea className={WRAP}>
@@ -496,7 +496,7 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
                     <td className={`${TD} font-medium`}>{v?.name ?? '…'}</td>
                     <td className={`${TD} ${NUM}`}>{formatQty(remaining(l))}</td>
                     <td className={`${TD} ${NUM}`}>
-                      <input aria-label={`${v?.name ?? 'Qator'}: kelgan soni`} inputMode="decimal" className={`${CELL_INPUT} w-24`} value={qty[l.id] ?? ''} aria-invalid={bad(l) || undefined} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />
+                      <AmountInput aria-label={`${v?.name ?? 'Qator'}: kelgan soni`} className={`${CELL_INPUT} w-24`} value={qty[l.id] ?? ''} aria-invalid={bad(l) || undefined} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />
                     </td>
                     <td className={TD}>
                       {v?.track_lot ? (
@@ -559,7 +559,7 @@ function ReturnModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }
                   <td className={`${TD} font-medium`}>{names?.get(l.variant_id)?.name ?? '…'}</td>
                   <td className={`${TD} ${NUM}`}>{formatQty(returnable(l))}</td>
                   <td className={`${TD} ${NUM}`}>
-                    <input aria-label={`${names?.get(l.variant_id)?.name ?? 'Qator'}: qaytariladigan soni`} inputMode="decimal" className={`${CELL_INPUT} w-24`} value={qty[l.id] ?? ''} aria-invalid={bad(l) || undefined} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />
+                    <AmountInput aria-label={`${names?.get(l.variant_id)?.name ?? 'Qator'}: qaytariladigan soni`} className={`${CELL_INPUT} w-24`} value={qty[l.id] ?? ''} aria-invalid={bad(l) || undefined} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />
                   </td>
                 </tr>
               ))}

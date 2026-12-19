@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
 import { type Setting, useSaveSetting, useSettingRows } from '@/api/settings'
+import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
 import { Alert, Button, Card, Checkbox, ErrorState, SkeletonRows, TextField } from '@/components/ui'
@@ -92,7 +93,7 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
       )}
       {def.kind === 'date' && <DateField label="Sana" value={text} onChange={setText} />}
       {def.kind === 'int' && <TextField label="Qiymat" value={text} onChange={(e) => setText(e.target.value)} inputMode="numeric" error={err} />}
-      {def.kind === 'money' && <TextField label="Summa (so'm)" value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" error={err} />}
+      {def.kind === 'money' && <AmountField label="Summa (so'm)" value={text} onChange={(e) => setText(e.target.value)} error={err} />}
       {def.kind === 'text' && <TextField label="Chat ID" value={text} onChange={(e) => setText(e.target.value)} inputMode="text" />}
       {err && def.kind !== 'int' && def.kind !== 'money' && <Alert>{err}</Alert>}
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
