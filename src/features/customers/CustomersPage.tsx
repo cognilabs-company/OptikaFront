@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { CUSTOMERS_PAGE, useCustomerList, useDistricts } from '@/api/customers'
@@ -13,6 +13,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows
 import { isIsoDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
+import { toast } from '@/lib/toast'
 import { usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { NewCustomerModal } from './NewCustomerModal'
@@ -20,7 +21,6 @@ import { ScrollArea } from '@/components/ScrollArea'
 
 export function CustomersPage() {
   const me = useMe().data
-  const navigate = useNavigate()
   const [params] = useSearchParams()
   const setParams = useSetParams()
   const [offset, setOffset] = usePaging()
@@ -143,7 +143,10 @@ export function CustomersPage() {
           open={creating}
           onClose={() => setCreating(false)}
           withCredit={hasPerm(me, 'customer.credit')}
-          onCreated={(c) => void navigate(`/customers/${c.id}`)}
+          onCreated={(c) => {
+            setCreating(false)
+            toast.success(`Mijoz qo'shildi: ${c.full_name}`)
+          }}
         />
       )}
     </div>

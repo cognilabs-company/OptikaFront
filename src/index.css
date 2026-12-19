@@ -183,6 +183,9 @@
       var(--color-paper);
     background-attachment: fixed;
   }
+  :root[data-pos-mode='true'] body {
+    overscroll-behavior: none;
+  }
   /* keyboard users (cashiers) always see where they are */
   :focus-visible {
     outline: 2px solid var(--color-coat);

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { type ProductFull, type VariantBrief, useUpdateVariant } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
 import { AmountInput } from '@/components/AmountInput'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox } from '@/components/ui'
+import { Alert, Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { formatMoney } from '@/lib/format'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
@@ -23,14 +23,6 @@ export function VariantsTable({
   canManage: boolean
   showCost: boolean
 }) {
-  const [savedId, setSavedId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!savedId) return
-    const timer = window.setTimeout(() => setSavedId(null), 3000)
-    return () => window.clearTimeout(timer)
-  }, [savedId])
-
   if (product.variants.length === 0) return <p className="p-4 text-sm text-muted">Variant yo'q.</p>
   return (
     <ScrollArea className={`${WRAP} rounded-none border-0`}>
@@ -58,8 +50,6 @@ export function VariantsTable({
               v={v}
               canManage={canManage}
               showCost={showCost}
-              justSaved={savedId === v.id}
-              onSaved={() => setSavedId(v.id)}
             />
           ))}
         </tbody>
@@ -73,15 +63,11 @@ function VariantRowEditor({
   v,
   canManage,
   showCost,
-  justSaved,
-  onSaved,
 }: {
   productId: string
   v: VariantBrief
   canManage: boolean
   showCost: boolean
-  justSaved: boolean
-  onSaved: () => void
 }) {
   const update = useUpdateVariant(productId)
   const [barcode, setBarcode] = useState(v.barcode ?? '')
@@ -129,31 +115,25 @@ function VariantRowEditor({
           <Checkbox label={<span className="sr-only">{name}: faol</span>} checked={active} onChange={(e) => setActive(e.target.checked)} />
         </td>
         <td className={`${TD} text-right`}>
-          <div className="inline-flex items-center justify-end gap-2">
-            {justSaved && !dirty && <Badge tone="ok">Saqlandi</Badge>}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={!dirty || !extraOk}
-              loading={update.isPending}
-              onClick={() =>
-                update.mutate(
-                  {
-                    id: v.id,
-                    body: { barcode: orNull(barcode), sku: orNull(sku), price_extra: normalizeAmount(extra), is_active: active },
-                  },
-                  {
-                    onSuccess: () => {
-                      toast.success('Variant saqlandi')
-                      onSaved()
-                    },
-                  },
-                )
-              }
-            >
-              Saqlash
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!dirty || !extraOk}
+            loading={update.isPending}
+            onClick={() =>
+              update.mutate(
+                {
+                  id: v.id,
+                  body: { barcode: orNull(barcode), sku: orNull(sku), price_extra: normalizeAmount(extra), is_active: active },
+                },
+                {
+                  onSuccess: () => toast.success('Variant saqlandi'),
+                },
+              )
+            }
+          >
+            Saqlash
+          </Button>
         </td>
       </tr>
       {update.error && (

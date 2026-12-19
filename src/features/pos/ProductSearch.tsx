@@ -8,6 +8,7 @@ import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 
 import { useDebounce } from '@/lib/useDebounce'
+import { useUi } from '@/stores/ui'
 import { formatMoney, formatQty, formatTime } from '@/lib/format'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -130,9 +131,10 @@ export function ProductSearch({ register, active }: { register: Register; active
     await drain()
   }
 
+  const posMode = useUi((s) => s.posMode)
   return (
-    <Card className="flex flex-col gap-2 p-4">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
+    <Card className={`flex flex-col gap-2 ${posMode ? 'p-3' : 'p-4'}`}>
+      <label htmlFor={id} className={posMode ? 'sr-only' : 'text-sm font-medium text-ink'}>
         Mahsulot: shtrix-kod (Enter) yoki nom
       </label>
       <div className="relative">

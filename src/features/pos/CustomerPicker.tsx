@@ -10,6 +10,7 @@ import { useCart } from '@/features/pos/cartStore'
 import { NewCustomerModal } from '@/features/customers/NewCustomerModal'
 import { DebtPanel } from '@/features/pos/DebtPanel'
 import { hasPerm } from '@/lib/permissions'
+import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -111,6 +112,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
             setCreating(false)
             setCustomer(c)
             setText('')
+            toast.success(`Mijoz qo'shildi: ${c.full_name}`)
           }}
         />
       )}

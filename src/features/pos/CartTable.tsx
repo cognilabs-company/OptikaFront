@@ -10,6 +10,7 @@ import type { CartLine, DiscountBy } from '@/features/pos/cartStore'
 import { lineDiscount, lineGross, shownDiscount } from '@/features/pos/discount'
 import { normalizeAmount, QTY } from '@/lib/money'
 import { formatMoney, formatQty } from '@/lib/format'
+import { useUi } from '@/stores/ui'
 import { ScrollArea } from '@/components/ScrollArea'
 
 /** Touch-friendly numeric input (h-10 = 40px) sized so the full cart fits at 1366×768 without scrolling. */
@@ -27,6 +28,7 @@ function stepQty(raw: string, delta: number): string {
 }
 
 export function CartTable({ register }: { register: Register }) {
+  const posMode = useUi((s) => s.posMode)
   const lines = useCart((s) => s.lines)
   const setQty = useCart((s) => s.setQty)
   const setDiscount = useCart((s) => s.setDiscount)
@@ -104,7 +106,7 @@ export function CartTable({ register }: { register: Register }) {
                         aria-label={`${l.variant.name}: kamaytirish`}
                         disabled={Number(l.qty.replace(',', '.')) <= 1}
                         onClick={() => setQty(l.key, stepQty(l.qty, -1))}
-                        className={STEP_BTN}
+                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : ''}`}
                       >
                         <IconMinus size={15} />
                       </button>
@@ -119,7 +121,7 @@ export function CartTable({ register }: { register: Register }) {
                         type="button"
                         aria-label={`${l.variant.name}: oshirish`}
                         onClick={() => setQty(l.key, stepQty(l.qty, 1))}
-                        className={STEP_BTN}
+                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : ''}`}
                       >
                         <IconPlus size={15} />
                       </button>
@@ -175,7 +177,7 @@ export function CartTable({ register }: { register: Register }) {
                     <DeleteButton
                       onClick={() => remove(l.key)}
                       aria-label={`${l.variant.name}: o'chirish`}
-                      className="size-9!"
+                      className={posMode ? 'size-10!' : 'size-9!'}
                     />
                   </td>
                 </tr>

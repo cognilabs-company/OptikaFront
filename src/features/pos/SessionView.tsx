@@ -16,6 +16,7 @@ import { confirmAction } from '@/lib/confirm'
 import { isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { formatDateTime, formatMoney } from '@/lib/format'
+import { toast } from '@/lib/toast'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const amount = z
@@ -132,25 +133,27 @@ const cashSchema = z.object({
 
 function CashMoveForm({ sessionId }: { sessionId: string }) {
   const move = useCashMove(sessionId)
-  const resetMove = move.reset
   const { register, handleSubmit, formState, reset } = useForm<
     z.input<typeof cashSchema>,
     unknown,
     z.output<typeof cashSchema>
   >({ resolver: zodResolver(cashSchema), defaultValues: { direction: 'out', amount: '', reason: '' } })
-  const onSubmit = handleSubmit((v) => move.mutate(v, { onSuccess: () => reset() }))
-  const onChange = () => {
-    if (move.isSuccess) resetMove() // "Saqlandi" belongs to the previous entry
-  }
+  const onSubmit = handleSubmit((v) =>
+    move.mutate(v, {
+      onSuccess: () => {
+        reset()
+        toast.success(v.direction === 'in' ? 'Kassaga pul kiritildi' : 'Kassadan pul olindi')
+      },
+    }),
+  )
 
   const seg =
     'flex h-8 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat'
   return (
     <Card>
       <CardHeader title="Kassaga pul kiritish / olish" icon={<IconWallet size={16} />} />
-      <form onSubmit={onSubmit} onChange={onChange} noValidate className="flex flex-col gap-3 p-4">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 p-4">
         {move.error && <Alert>{errorMessage(move.error)}</Alert>}
-        {move.isSuccess && <Alert tone="ok">Saqlandi</Alert>}
         <fieldset>
           <legend className="sr-only">Yo'nalish</legend>
           <div className="inline-flex gap-1 rounded-full border border-line bg-paper p-1">
