@@ -5,13 +5,13 @@ import { Link } from 'react-router-dom'
 import { errorMessage } from '@/api/errors'
 import { ORDERS_PAGE, checkoutKey, useDoctors, useOrders } from '@/api/pos'
 import type { OrderFilter } from '@/api/pos'
-import type { Register, Session } from '@/api/types'
+import type { Order, Register, Session } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { DateField } from '@/components/DateField'
 import { Pager } from '@/components/Pager'
 import { Popover } from '@/components/Popover'
 import { Select } from '@/components/Select'
-import { IconChevronDown, IconClock, IconReceipt, IconSearch, IconUsers, IconWallet, IconWrench } from '@/components/icons'
+import { IconChevronDown, IconClock, IconClose, IconReceipt, IconSearch, IconUsers, IconWallet, IconWrench } from '@/components/icons'
 import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { OrderDetail } from '@/features/pos/OrderDetail'
 import { OrdersGroupedView } from '@/features/pos/OrdersGroupedView'
@@ -102,6 +102,42 @@ function QuickSectionsMenu() {
   )
 }
 
+const FAV_KEY = 'optika:pos-order-favorites'
+
+interface SavedOrderFilter {
+  id: string
+  name: string
+  view: OrderFilter['view']
+  period: PeriodKey
+  customFrom: string
+  customTo: string
+  methodId: string
+  doctorId: string
+  masterId: string
+  hasDebt: boolean
+  hasNote: boolean
+  groupBy: string
+}
+
+function loadFavorites(): SavedOrderFilter[] {
+  try {
+    const raw = window.localStorage.getItem(FAV_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as SavedOrderFilter[]) : []
+  } catch {
+    return []
+  }
+}
+
+function saveFavorites(list: SavedOrderFilter[]) {
+  try {
+    window.localStorage.setItem(FAV_KEY, JSON.stringify(list))
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
+
 function periodRange(p: PeriodKey, customFrom: string, customTo: string): { dateFrom?: string; dateTo?: string } {
   if (p === 'all') return {}
   if (p === 'custom') return { dateFrom: customFrom || undefined, dateTo: customTo || undefined }
@@ -116,10 +152,12 @@ export function OrdersView({
   register,
   session,
   initialQuery = '',
+  onResell,
 }: {
   register: Register
   session: Session
   initialQuery?: string
+  onResell?: (order: Order) => void
 }) {
   const id = useId()
   const [text, setText] = useState(initialQuery)
@@ -137,7 +175,54 @@ export function OrdersView({
   const [hasNote, setHasNote] = useState(false)
   const [groupBy, setGroupBy] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [favorites, setFavorites] = useState<SavedOrderFilter[]>(() => loadFavorites())
+  const [favName, setFavName] = useState('')
   const [offset, setOffset] = useState(0)
+
+  const addFavorite = () => {
+    const name = favName.trim()
+    if (!name) return
+    const next: SavedOrderFilter[] = [
+      ...favorites,
+      {
+        id: `${Date.now()}`,
+        name,
+        view,
+        period,
+        customFrom,
+        customTo,
+        methodId,
+        doctorId,
+        masterId,
+        hasDebt,
+        hasNote,
+        groupBy,
+      },
+    ]
+    setFavorites(next)
+    saveFavorites(next)
+    setFavName('')
+  }
+
+  const applyFavorite = (f: SavedOrderFilter) => {
+    setView(f.view)
+    setPeriod(f.period)
+    setCustomFrom(f.customFrom)
+    setCustomTo(f.customTo)
+    setMethodId(f.methodId)
+    setDoctorId(f.doctorId)
+    setMasterId(f.masterId)
+    setHasDebt(f.hasDebt)
+    setHasNote(f.hasNote)
+    setGroupBy(f.groupBy)
+    setOffset(0)
+  }
+
+  const removeFavorite = (fid: string) => {
+    const next = favorites.filter((x) => x.id !== fid)
+    setFavorites(next)
+    saveFavorites(next)
+  }
   const [selected, setSelected] = useState<string | null>(null)
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
@@ -348,6 +433,46 @@ export function OrdersView({
                   </Button>
                 )}
               </div>
+              <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
+                <span className={LABEL}>Sevimlilar (saqlangan filtrlar)</span>
+                {favorites.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {favorites.map((f) => (
+                      <span
+                        key={f.id}
+                        className="inline-flex items-center gap-1 rounded-sm border border-line bg-paper pl-2.5 pr-1 py-1 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => applyFavorite(f)}
+                          className="font-medium text-ink hover:text-coat"
+                        >
+                          {f.name}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`${f.name}: o'chirish`}
+                          onClick={() => removeFavorite(f.id)}
+                          className="rounded-sm p-0.5 text-muted hover:bg-line-soft hover:text-danger"
+                        >
+                          <IconClose size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    value={favName}
+                    onChange={(e) => setFavName(e.target.value)}
+                    placeholder="Filtr nomi…"
+                    className={`${FIELD} h-9 min-w-0 flex-1 text-xs`}
+                  />
+                  <Button variant="secondary" size="sm" disabled={!favName.trim()} onClick={addFavorite}>
+                    Saqlash
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -413,7 +538,14 @@ export function OrdersView({
       </section>
       <section aria-label="Buyurtma" className="min-w-0">
         {selected ? (
-          <OrderDetail key={selected} orderId={selected} register={register} session={session} onOpen={setSelected} />
+          <OrderDetail
+            key={selected}
+            orderId={selected}
+            register={register}
+            session={session}
+            onOpen={setSelected}
+            onResell={onResell}
+          />
         ) : (
           <EmptyState
             icon={<IconReceipt size={22} />}

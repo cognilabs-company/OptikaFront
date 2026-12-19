@@ -2,7 +2,7 @@ import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { checkoutKey } from '@/api/pos'
-import type { Register, Session } from '@/api/types'
+import type { Order, Register, Session } from '@/api/types'
 import { IconClock, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart } from '@/features/pos/cartStore'
@@ -26,6 +26,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
   const [ordersSeed, setOrdersSeed] = useState<{ key: number; q: string }>({ key: 0, q: '' })
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
+  const loadLines = useCart((s) => s.loadLines)
   // a payment or refund in flight keeps its tab open: its result is shown there
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   // the cart belongs to one session (external store); until bound, nothing renders the other session's cart
@@ -44,6 +45,33 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
   const openCustomerOrders = (q: string) => {
     setOrdersSeed((s) => ({ key: s.key + 1, q }))
     setTab('orders')
+  }
+
+  const resellOrder = (o: Order) => {
+    loadLines(
+      o.lines.map((l) => ({
+        key: l.variant_id,
+        variant: {
+          id: l.variant_id,
+          name: l.variant_name ?? 'Mahsulot',
+          combination: '',
+          barcode: null,
+          price: l.list_price,
+          uom: null,
+        },
+        qty: l.qty,
+        discountBy: 'pct' as const,
+        discount: l.discount_pct,
+      })),
+      {
+        doctorId: o.doctor_id,
+        masterId: o.master_id,
+        diagnosis: o.diagnosis_type,
+        note: o.note ?? '',
+        expectedDate: o.expected_date ?? '',
+      },
+    )
+    setTab('sale')
   }
 
   return (
@@ -87,6 +115,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
             register={register}
             session={session}
             initialQuery={ordersSeed.q}
+            onResell={resellOrder}
           />
         )}
       </div>

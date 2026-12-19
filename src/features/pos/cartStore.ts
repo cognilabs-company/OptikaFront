@@ -54,6 +54,8 @@ interface CartState {
   dropDraft: () => void
   finish: (o: Order) => void
   reset: () => void
+  /** Replace the cart with items from a refunded order so the cashier can ring it up again. */
+  loadLines: (lines: CartLine[], meta?: { doctorId?: string | null; masterId?: string | null; diagnosis?: DiagnosisType | null; note?: string; expectedDate?: string }) => void
 }
 
 const empty = {
@@ -124,6 +126,17 @@ export const useCart = create<CartState>()((set) => ({
   dropDraft: () => set({ draft: null, draftOf: null }),
   finish: (done) => set({ ...empty, done }),
   reset: () => set((s) => ({ ...empty, saleNo: s.saleNo + 1 })),
+  loadLines: (lines, meta) =>
+    set((s) => ({
+      ...empty,
+      lines,
+      doctorId: meta?.doctorId ?? null,
+      masterId: meta?.masterId ?? null,
+      diagnosis: meta?.diagnosis ?? null,
+      note: meta?.note ?? '',
+      expectedDate: meta?.expectedDate ?? '',
+      saleNo: s.saleNo + 1,
+    })),
 }))
 
 /** What the server would get: compared with `draftOf` to know whether the draft is stale. */

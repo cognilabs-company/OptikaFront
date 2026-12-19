@@ -21,18 +21,20 @@ import { toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
 
-type Panel = null | 'pay' | 'deposit' | 'refund' | 'cancel'
+type Panel = null | 'pay' | 'deposit' | 'refund' | 'resell' | 'cancel'
 
 export function OrderDetail({
   orderId,
   register,
   session,
   onOpen,
+  onResell,
 }: {
   orderId: string
   register: Register
   session: Session
   onOpen: (id: string) => void
+  onResell?: (order: Order) => void
 }) {
   const id = useId()
   const me = useMe().data
@@ -305,9 +307,16 @@ export function OrderDetail({
             </Button>
           )}
           {canRefund && (
-            <Button variant="danger" onClick={() => open('refund')} disabled={busy}>
-              Qaytarish
-            </Button>
+            <>
+              <Button variant="danger" onClick={() => open('refund')} disabled={busy}>
+                Qaytarish
+              </Button>
+              {onResell && (
+                <Button variant="secondary" onClick={() => open('resell')} disabled={busy}>
+                  Qaytarib, qayta sotish
+                </Button>
+              )}
+            </>
           )}
           {pre && (
             <Button variant="danger" onClick={() => open('cancel')} disabled={busy}>
@@ -364,15 +373,29 @@ export function OrderDetail({
           />
         </PanelBox>
       )}
-      {panel === 'refund' && (
-        <PanelBox title="Qaytarish" onClose={close} disabled={busy}>
+      {(panel === 'refund' || panel === 'resell') && (
+        <PanelBox
+          title={panel === 'resell' ? 'Qaytarib, qayta sotish' : 'Qaytarish'}
+          onClose={close}
+          disabled={busy}
+        >
           <RefundForm
             order={o}
             methods={methods}
             pending={action.isPending}
             error={action.error ? errorMessage(action.error) : null}
             onCancel={close}
-            onSubmit={(v) => run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)}
+            onSubmit={(v) =>
+              panel === 'resell'
+                ? action.mutate(
+                    { order: o, action: { kind: 'refund', ...v } },
+                    {
+                      onSuccess: () => onResell?.(o),
+                      onError,
+                    },
+                  )
+                : run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)
+            }
           />
         </PanelBox>
       )}
