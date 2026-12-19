@@ -36,6 +36,7 @@ import {
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { hasPerm } from '@/lib/permissions'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
+import { toast } from '@/lib/toast'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { DESIGN_LABEL, TYPE_LABEL } from './labels'
@@ -201,6 +202,7 @@ function ProductForm({ product }: { product?: ProductFull }) {
     }
     const onSuccess = (p: ProductFull) => {
       setSaved(true)
+      toast.success(product ? 'Mahsulot saqlandi' : 'Mahsulot yaratildi')
       if (product) setD(toDraft(p))
       else {
         flushSync(() => setGuardOff(true))

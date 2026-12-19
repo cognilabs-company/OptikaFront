@@ -12,6 +12,7 @@ import { RouterProvider } from 'react-router-dom'
 import { queryClient } from '@/app/queryClient'
 import { router } from '@/app/router'
 import { ConfirmHost } from '@/components/ConfirmDialog'
+import { ToastHost } from '@/components/ToastHost'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root topilmadi')
@@ -21,6 +22,7 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
       <ConfirmHost />
+      <ToastHost />
     </QueryClientProvider>
   </StrictMode>,
 )

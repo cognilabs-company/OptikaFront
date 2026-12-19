@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
+import { toast } from '@/lib/toast'
 import { type Setting, useSaveSetting, useSettingRows } from '@/api/settings'
 import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
@@ -77,7 +78,12 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
       if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return setErr('0 yoki undan katta summa kiriting')
       value = Number(cleaned)
     } else value = text.trim() === '' ? null : text.trim()
-    save.mutate({ key: def.key, branch_id: null, value }, { onSuccess: () => setSaved(true) })
+    save.mutate({ key: def.key, branch_id: null, value }, {
+      onSuccess: () => {
+        setSaved(true)
+        toast.success('Sozlama saqlandi')
+      },
+    })
   }
 
   return (

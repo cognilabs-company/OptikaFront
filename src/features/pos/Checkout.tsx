@@ -16,6 +16,7 @@ import { confirmAction } from '@/lib/confirm'
 import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from '@/features/pos/discount'
 import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toInputDecimal, toTiyin } from '@/lib/money'
 import { formatMoney, formatPercent, formatQty } from '@/lib/format'
+import { toast } from '@/lib/toast'
 
 /**
  * Two steps: "To'lovga o'tish" saves the cart as a server draft (server prices and totals are authoritative),
@@ -131,7 +132,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           : null
 
   return (
-    <Card className="flex flex-col gap-4 p-4">
+    <Card className="flex flex-col gap-2.5 p-3">
       {canPreorder && (
         <Segmented
           legend="Sotuv turi"
@@ -243,7 +244,17 @@ export function Checkout({ register, session }: { register: Register; session: S
           pending={deposit.isPending}
           error={deposit.error ? errorMessage(deposit.error) : null}
           submitLabel="Depozitni olish"
-          onSubmit={(v) => deposit.mutate({ order: draft, action: { kind: 'deposit', ...v } }, { onSuccess: finish })}
+          onSubmit={(v) =>
+            deposit.mutate(
+              { order: draft, action: { kind: 'deposit', ...v } },
+              {
+                onSuccess: (r) => {
+                  toast.success(`Depozit qabul qilindi: ${r.number}`)
+                  finish(r)
+                },
+              },
+            )
+          }
         />
       ) : (
         <PaymentForm
@@ -253,7 +264,17 @@ export function Checkout({ register, session }: { register: Register; session: S
           hasCustomer={customer !== null}
           pending={pay.isPending}
           error={pay.error ? errorMessage(pay.error) : null}
-          onPay={(payments) => pay.mutate({ orderId: draft.id, payments }, { onSuccess: finish })}
+          onPay={(payments) =>
+            pay.mutate(
+              { orderId: draft.id, payments },
+              {
+                onSuccess: (r) => {
+                  toast.success(`To'lov qabul qilindi: ${r.number}`)
+                  finish(r)
+                },
+              },
+            )
+          }
         />
       )}
       {fresh && !cartOk && lines.length > 0 && (
@@ -366,19 +387,19 @@ export function PaymentForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
       {/* Header: Total vs Remaining (Billz style) */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line-soft bg-paper p-3 tabular-nums">
-        <div className="flex flex-col gap-0.5">
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line-soft bg-paper px-3 py-2 tabular-nums">
+        <div className="flex flex-col">
           <span className="text-xs text-muted">Jami ({order.number})</span>
-          <output className="text-lg font-bold text-ink" aria-live="polite">
+          <output className="text-lg font-bold leading-tight text-ink" aria-live="polite">
             {formatMoney(due)}
           </output>
         </div>
-        <div className="flex flex-col gap-0.5 text-right">
+        <div className="flex flex-col text-right">
           <span className="text-xs text-muted">Qoldi</span>
           <output
-            className={`text-lg font-bold ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
+            className={`text-lg font-bold leading-tight ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
             aria-live="polite"
           >
             {remaining <= 0n ? formatMoney(0n) : formatMoney(remaining)}
@@ -399,20 +420,24 @@ export function PaymentForm({
               key={m.id}
               type="button"
               disabled={disabledCredit}
+              title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : undefined}
               onClick={() => addOrFillMethod(m)}
-              className={`flex min-h-12 items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected
                   ? 'border-coat bg-coat-soft text-coat-strong'
                   : 'border-line bg-surface text-ink hover:border-field hover:bg-paper'
               }`}
             >
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{m.name}</span>
-                {idx < 4 && (
-                  <kbd className="hidden rounded-sm border border-line bg-paper px-1 text-[10px] font-normal text-muted sm:inline">
-                    F{idx + 1}
-                  </kbd>
-                )}
+              <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{m.name}</span>
+                  {idx < 4 && (
+                    <kbd className="hidden rounded-sm border border-line bg-paper px-1 text-[10px] font-normal text-muted sm:inline">
+                      F{idx + 1}
+                    </kbd>
+                  )}
+                </span>
+                {disabledCredit && <span className="text-[11px] font-normal text-muted">Mijoz kerak</span>}
               </span>
               <IconPlus size={15} className={`shrink-0 ${isSelected ? 'text-coat' : 'text-muted'}`} />
             </button>
@@ -420,9 +445,9 @@ export function PaymentForm({
         })}
       </div>
 
-      {/* Selected payment method cards with one-tap remove × */}
+      {/* Selected payment method cards: crisp single-row layout with one-tap remove × */}
       {activeRows.length === 0 ? (
-        <p className="rounded-md border border-dashed border-line py-3 text-center text-xs text-muted">
+        <p className="rounded-md border border-dashed border-line py-2.5 text-center text-xs text-muted">
           To'lov usulini tanlang (F1–F4 yoki bosing)
         </p>
       ) : (
@@ -432,40 +457,36 @@ export function PaymentForm({
             return (
               <div
                 key={m.id}
-                className="flex flex-col gap-2 rounded-md border border-coat-tint bg-surface p-3 shadow-card"
+                className="flex items-center gap-2 rounded-md border border-coat-tint bg-surface px-2.5 py-2 shadow-card"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor={inputId} className="text-sm font-semibold text-ink">
-                    {m.name}
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    {remaining > 0n && (
-                      <button
-                        type="button"
-                        onClick={() => fillRest(m.id)}
-                        className="rounded-sm bg-coat-soft px-2 py-0.5 text-xs font-medium text-coat-strong hover:bg-coat-tint"
-                      >
-                        Qolgani
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={`${m.name}: olib tashlash`}
-                      onClick={() => removeMethod(m.id)}
-                      className="flex size-7 items-center justify-center rounded-sm text-muted hover:bg-danger-soft hover:text-danger"
-                    >
-                      <IconClose size={15} />
-                    </button>
-                  </div>
-                </div>
+                <label htmlFor={inputId} className="min-w-0 max-w-28 shrink-0 truncate text-sm font-semibold text-ink">
+                  {m.name}
+                </label>
                 <AmountInput
                   id={inputId}
                   value={amounts[m.id] ?? ''}
                   onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
                   aria-invalid={!ok || undefined}
                   onFocus={(e) => e.target.select()}
-                  className={`${FIELD} h-11 text-right text-lg font-semibold tabular-nums`}
+                  className={`${FIELD} h-10 min-w-0 flex-1 text-right text-base font-semibold tabular-nums`}
                 />
+                {remaining > 0n && (
+                  <button
+                    type="button"
+                    onClick={() => fillRest(m.id)}
+                    className="shrink-0 rounded-sm bg-coat-soft px-2 py-1 text-xs font-medium text-coat-strong hover:bg-coat-tint"
+                  >
+                    Qolgani
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={`${m.name}: olib tashlash`}
+                  onClick={() => removeMethod(m.id)}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-danger-soft hover:text-danger"
+                >
+                  <IconClose size={15} />
+                </button>
               </div>
             )
           })}
@@ -481,9 +502,11 @@ export function PaymentForm({
           <span className="text-2xl">{formatMoney(change)}</span>
         </div>
       )}
-      <p id={problemId} className="min-h-5 text-xs text-muted" aria-live="polite">
-        {problem}
-      </p>
+      {problem && (
+        <p id={problemId} className="text-xs text-muted" aria-live="polite">
+          {problem}
+        </p>
+      )}
       {error && <Alert>{error}</Alert>}
       <Button
         type="submit"

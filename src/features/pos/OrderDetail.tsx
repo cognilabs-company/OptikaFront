@@ -17,6 +17,7 @@ import { PAYMENT_KIND, cashFirst, orderStateLabel, orderStateTone } from '@/feat
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { toast } from '@/lib/toast'
 import { toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -72,6 +73,7 @@ export function OrderDetail({
   const done = (text: string, receipt?: { id: string; label: string }) => {
     setPanel(null)
     setNotice({ text, receipt })
+    toast.success(text)
     requestAnimationFrame(() => noticeRef.current?.focus())
   }
   const close = () => {
@@ -384,13 +386,22 @@ export function OrderDetail({
             methods={methods}
             pending={action.isPending}
             error={action.error ? errorMessage(action.error) : null}
+            submitLabel={panel === 'resell' ? 'Qaytarish va savatga yuklash' : 'Qaytarish'}
+            hint={
+              panel === 'resell'
+                ? 'Qaytarish tugagach, ushbu tovarlar yangi sotuv uchun savatga avtomatik yuklanadi.'
+                : undefined
+            }
             onCancel={close}
             onSubmit={(v) =>
               panel === 'resell'
                 ? action.mutate(
                     { order: o, action: { kind: 'refund', ...v } },
                     {
-                      onSuccess: () => onResell?.(o),
+                      onSuccess: () => {
+                        toast.success('Qaytarildi — tovarlar savatga yuklandi')
+                        onResell?.(o)
+                      },
                       onError,
                     },
                   )

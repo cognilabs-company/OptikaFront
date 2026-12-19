@@ -144,6 +144,14 @@
     transform: scaleX(1);
   }
 }
+@keyframes toast-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
 
 @layer base {
   /* never the browser's scrollbar: ScrollArea / DocumentScrollbar draw our own (scrolling itself stays native) */

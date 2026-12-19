@@ -27,15 +27,14 @@ export function CustomerPicker({ register, session }: { register: Register; sess
 
   if (customer) {
     return (
-      <Card className="flex flex-col gap-3 p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-coat-soft text-coat">
-            <IconUser size={18} />
+      <Card className="flex flex-col gap-2.5 p-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-coat-soft text-coat">
+            <IconUser size={16} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-xs text-muted">Mijoz</div>
-            <div className="truncate font-medium text-ink">{customer.full_name}</div>
-            {customer.phone && <div className="text-sm text-muted tabular-nums">{customer.phone}</div>}
+            <div className="truncate text-sm font-semibold text-ink">{customer.full_name}</div>
+            {customer.phone && <div className="text-xs text-muted tabular-nums">{customer.phone}</div>}
           </div>
           <Button variant="ghost" size="sm" onClick={() => setCustomer(null)}>
             Olib tashlash
@@ -47,19 +46,34 @@ export function CustomerPicker({ register, session }: { register: Register; sess
   }
 
   return (
-    <Card className="flex flex-col gap-2 p-4">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        Mijoz (ixtiyoriy): ism yoki telefon
-      </label>
-      <div className="relative">
-        <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-        <input
-          id={id}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          autoComplete="off"
-          className={`${FIELD} pl-9`}
-        />
+    <Card className="flex flex-col gap-2 p-3">
+      <div className="flex items-center gap-2">
+        <label htmlFor={id} className="sr-only">
+          Mijoz (ixtiyoriy): ism yoki telefon
+        </label>
+        <div className="relative min-w-0 flex-1">
+          <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <input
+            id={id}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Mijoz: ism yoki telefon..."
+            autoComplete="off"
+            className={`${FIELD} pl-9`}
+          />
+        </div>
+        {canCreate && (
+          <Button
+            variant="secondary"
+            size="md"
+            icon={<IconPlus size={16} />}
+            onClick={() => setCreating(true)}
+            title="Yangi mijoz qo'shish"
+            className="shrink-0 px-3"
+          >
+            Yangi
+          </Button>
+        )}
       </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
@@ -84,32 +98,21 @@ export function CustomerPicker({ register, session }: { register: Register; sess
         </ScrollArea>
       )}
       {q.length >= 2 && search.isSuccess && results.length === 0 && (
-        <p className="text-sm text-muted">Mijoz topilmadi</p>
+        <p className="text-xs text-muted">Mijoz topilmadi</p>
       )}
       {canCreate && (
-        <>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<IconPlus size={16} />}
-            onClick={() => setCreating(true)}
-            className="self-start"
-          >
-            Yangi mijoz qo'shish
-          </Button>
-          <NewCustomerModal
-            key={creating ? text : 'closed'}
-            open={creating}
-            onClose={() => setCreating(false)}
-            withCredit={hasPerm(me, 'customer.credit')}
-            initial={prefill(text)}
-            onCreated={(c) => {
-              setCreating(false)
-              setCustomer(c)
-              setText('')
-            }}
-          />
-        </>
+        <NewCustomerModal
+          key={creating ? text : 'closed'}
+          open={creating}
+          onClose={() => setCreating(false)}
+          withCredit={hasPerm(me, 'customer.credit')}
+          initial={prefill(text)}
+          onCreated={(c) => {
+            setCreating(false)
+            setCustomer(c)
+            setText('')
+          }}
+        />
       )}
     </Card>
   )

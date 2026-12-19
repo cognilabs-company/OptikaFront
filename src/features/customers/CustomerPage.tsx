@@ -38,6 +38,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from '@/features/exams/labels'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { formatDate, formatMoney, formatDateTimeShort } from '@/lib/format'
+import { toast } from '@/lib/toast'
 import { isDecimal, normalizeAmount } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
@@ -148,6 +149,7 @@ function InfoTab({ customer, canEdit }: { customer: CustomerFull; canEdit: boole
               onSuccess: () => {
                 setDirty(false)
                 setSaved(true)
+                toast.success("Mijoz ma'lumotlari saqlandi")
               },
             })
           }
@@ -191,6 +193,7 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
               {
                 onSuccess: () => {
                   setLimit(null)
+                  toast.success('Nasiya limiti yangilandi')
                   void qc.invalidateQueries({ queryKey: customerKeys.all })
                 },
               },

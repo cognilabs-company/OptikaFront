@@ -131,7 +131,7 @@ export function PosPage() {
     <div
       className={
         workspaceActive
-          ? "flex flex-col gap-4 p-4 sm:p-5 lg:h-[calc(100dvh-3.5rem)] lg:gap-3 lg:overflow-hidden"
+          ? "flex flex-col gap-3 p-3 sm:px-5 sm:py-3 lg:h-[calc(100dvh-4rem)] lg:gap-2.5 lg:overflow-hidden"
           : PAGE
       }
     >

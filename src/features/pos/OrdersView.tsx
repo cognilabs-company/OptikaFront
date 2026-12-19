@@ -225,9 +225,16 @@ export function OrdersView({
     saveFavorites(next)
   }
   const [selected, setSelected] = useState<string | null>(null)
+  const detailRef = useRef<HTMLElement>(null)
+  const selectOrder = (id: string) => {
+    setSelected(id)
+    requestAnimationFrame(() => {
+      detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
-  const extraCount = [doctorId, masterId, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
+  const extraCount = [methodId, doctorId, masterId, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
   const range = periodRange(period, customFrom, customTo)
   const baseFilter = {
     branchId: register.branch_id,
@@ -292,32 +299,7 @@ export function OrdersView({
             </div>
             <QuickSectionsMenu />
           </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <Segmented
-              legend="Turi"
-              name={`${id}-view`}
-              options={VIEWS}
-              value={view}
-              onChange={(v) => {
-                setView(v)
-                setOffset(0)
-              }}
-            />
-            <Select
-              label="To'lov turi"
-              value={methodId}
-              onChange={(v) => {
-                setMethodId(v)
-                setOffset(0)
-              }}
-              options={[
-                { value: '', label: 'Hammasi' },
-                ...register.methods.map((m) => ({ value: m.id, label: m.name })),
-              ]}
-              className="min-w-36 flex-1"
-            />
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="max-w-full overflow-x-auto">
               <Segmented
                 legend="Davr"
@@ -330,10 +312,20 @@ export function OrdersView({
                 }}
               />
             </div>
+            <Segmented
+              legend="Turi"
+              name={`${id}-view`}
+              options={VIEWS}
+              value={view}
+              onChange={(v) => {
+                setView(v)
+                setOffset(0)
+              }}
+            />
             <Button
               variant={extraCount > 0 ? 'primary' : 'secondary'}
               onClick={() => setFiltersOpen(true)}
-              className="h-10 shrink-0"
+              className="ml-auto h-10 shrink-0"
             >
               Filtrlar{extraCount > 0 ? ` (${extraCount})` : ''}
             </Button>
@@ -343,6 +335,11 @@ export function OrdersView({
               {groupBy && (
                 <Badge tone="coat">
                   Guruh: {groupBy === 'month,day' ? 'Oy → Kun' : groupBy === 'doctor' ? 'Shifokor' : groupBy === 'master' ? 'Usta' : "To'lov usuli"}
+                </Badge>
+              )}
+              {methodId && (
+                <Badge tone="neutral">
+                  {register.methods.find((m) => m.id === methodId)?.name ?? "To'lov turi"}
                 </Badge>
               )}
               {doctorId && (
@@ -360,6 +357,7 @@ export function OrdersView({
               <button
                 type="button"
                 onClick={() => {
+                  setMethodId('')
                   setDoctorId('')
                   setMasterId('')
                   setHasDebt(false)
@@ -404,6 +402,7 @@ export function OrdersView({
                   <Button
                     variant="ghost"
                     onClick={() => {
+                      setMethodId('')
                       setDoctorId('')
                       setMasterId('')
                       setHasDebt(false)
@@ -424,20 +423,30 @@ export function OrdersView({
           >
             <div className="flex flex-col gap-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <Select
-                    label="Guruhlash"
-                    value={groupBy}
-                    onChange={setGroupBy}
-                    options={[
-                      { value: '', label: "Yo'q (oddiy ro'yxat)" },
-                      { value: 'month,day', label: 'Oy → Kun' },
-                      { value: 'doctor', label: 'Shifokor' },
-                      { value: 'master', label: 'Usta' },
-                      { value: 'method', label: "To'lov usuli" },
-                    ]}
-                  />
-                </div>
+                <Select
+                  label="To'lov turi"
+                  value={methodId}
+                  onChange={(v) => {
+                    setMethodId(v)
+                    setOffset(0)
+                  }}
+                  options={[
+                    { value: '', label: 'Hammasi' },
+                    ...register.methods.map((m) => ({ value: m.id, label: m.name })),
+                  ]}
+                />
+                <Select
+                  label="Guruhlash"
+                  value={groupBy}
+                  onChange={setGroupBy}
+                  options={[
+                    { value: '', label: "Yo'q (oddiy ro'yxat)" },
+                    { value: 'month,day', label: 'Oy → Kun' },
+                    { value: 'doctor', label: 'Shifokor' },
+                    { value: 'master', label: 'Usta' },
+                    { value: 'method', label: "To'lov usuli" },
+                  ]}
+                />
                 <Select
                   label="Shifokor"
                   value={doctorId}
@@ -559,7 +568,7 @@ export function OrdersView({
                 <button
                   type="button"
                   aria-current={selected === o.id || undefined}
-                  onClick={() => setSelected(o.id)}
+                  onClick={() => selectOrder(o.id)}
                   disabled={busy}
                   className="flex w-full flex-col gap-1.5 border-l-2 border-transparent px-3 py-3 text-left text-sm hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat disabled:opacity-60 aria-[current]:border-coat aria-[current]:bg-coat-soft"
                 >
@@ -589,14 +598,14 @@ export function OrdersView({
           </>
         )}
       </section>
-      <section aria-label="Buyurtma" className="min-w-0">
+      <section ref={detailRef} aria-label="Buyurtma" className="min-w-0 scroll-mt-3">
         {selected ? (
           <OrderDetail
             key={selected}
             orderId={selected}
             register={register}
             session={session}
-            onOpen={setSelected}
+            onOpen={selectOrder}
             onResell={onResell}
           />
         ) : (
