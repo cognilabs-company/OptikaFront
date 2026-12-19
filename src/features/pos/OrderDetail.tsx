@@ -101,13 +101,13 @@ export function OrderDetail({
           </div>
           <p className="mt-1 text-sm text-muted tabular-nums">{formatDateTime(o.created_at)}</p>
         </div>
-        {o.status === 'paid' && hasPerm(me, 'pos.order.read_all') && (
+        {o.status === 'paid' && hasPerm(me, 'pos.order.edit') && (
           <Button variant="secondary" size="sm" icon={<IconEdit size={14} />} onClick={() => setEditingMeta(true)}>
             Ma'lumotni o'zgartirish
           </Button>
         )}
       </header>
-      {editingMeta && <OrderMetaForm order={o} onClose={() => setEditingMeta(false)} />}
+      {editingMeta && <OrderMetaForm order={o} register={register} onClose={() => setEditingMeta(false)} />}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-muted">Mijoz</dt>
@@ -128,6 +128,18 @@ export function OrderDetail({
           <>
             <dt className="text-muted">Sotuvchi</dt>
             <dd>{o.seller_name}</dd>
+          </>
+        )}
+        {o.master_name && (
+          <>
+            <dt className="text-muted">Usta</dt>
+            <dd>{o.master_name}</dd>
+          </>
+        )}
+        {o.note && (
+          <>
+            <dt className="text-muted">Izoh</dt>
+            <dd className="whitespace-pre-wrap text-ink">{o.note}</dd>
           </>
         )}
         {o.doctor_name && (

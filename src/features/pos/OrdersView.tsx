@@ -238,7 +238,14 @@ export function OrdersView({ register, session }: { register: Register; session:
                     <span className="min-w-0 truncate text-muted">
                       {o.customer_name ?? 'Mijozsiz'} · {formatDateTimeShort(o.created_at)}
                     </span>
-                    <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {o.note && (
+                        <Badge tone="neutral" >
+                          Izoh
+                        </Badge>
+                      )}
+                      <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
+                    </span>
                   </span>
                 </button>
               </li>

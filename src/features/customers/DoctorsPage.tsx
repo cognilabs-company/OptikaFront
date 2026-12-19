@@ -59,7 +59,7 @@ export function DoctorsPage() {
               type="search"
               value={text}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Ism"
+              placeholder="Ism yoki telefon"
               className={`${FIELD} pl-9`}
               autoComplete="off"
             />

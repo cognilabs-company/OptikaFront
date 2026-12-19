@@ -22,7 +22,7 @@ import { formatMoney, formatPercent, formatQty } from '@/lib/format'
  * the button rewrites it (PATCH) before paying, so stale lines are never paid.
  */
 export function Checkout({ register, session }: { register: Register; session: Session }) {
-  const { lines, customer, doctorId, masterId, diagnosis, examIds, note, draft, draftOf, done } = useCart(
+  const { lines, customer, doctorId, masterId, diagnosis, examIds, note, expectedDate, draft, draftOf, done } = useCart(
     useShallow((s) => ({
       lines: s.lines,
       customer: s.customer,
@@ -31,6 +31,7 @@ export function Checkout({ register, session }: { register: Register; session: S
       diagnosis: s.diagnosis,
       examIds: s.examIds,
       note: s.note,
+      expectedDate: s.expectedDate,
       draft: s.draft,
       draftOf: s.draftOf,
       done: s.done,
@@ -75,7 +76,7 @@ export function Checkout({ register, session }: { register: Register; session: S
   }
   if (done) return <Done order={done} onNext={next} />
 
-  const signature = cartSignature({ lines, customer, doctorId, masterId, diagnosis, examIds, note })
+  const signature = cartSignature({ lines, customer, doctorId, masterId, diagnosis, examIds, note, expectedDate })
   const fresh = draft !== null && draftOf === signature
   const cartOk = lines.length > 0 && lines.every((l) => lineIsValid(l, maxDiscount))
 
@@ -100,6 +101,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           diagnosisType: diagnosis,
           examIds,
           note: note.trim() || null,
+          expectedDate: expectedDate || null,
           lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, ...lineDiscountField(l) })),
         },
       },
