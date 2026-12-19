@@ -166,6 +166,7 @@ export interface DraftInput {
   diagnosisType: DiagnosisType | null
   examIds: string[]
   note: string | null
+  expectedDate: string | null
   lines: LineIn[]
 }
 
@@ -197,6 +198,7 @@ export function useSaveDraft(sessionId: string) {
         diagnosis_type: input.diagnosisType,
         exam_ids: input.examIds,
         note: input.note,
+        expected_date: input.expectedDate,
         lines: input.lines,
       }
       if (draftId) return (await api.patch<Order>(`/pos/orders/${draftId}`, body)).data
@@ -481,6 +483,23 @@ export function useUpdateOrderMeta(orderId: string) {
     mutationFn: async (body: OrderMetaIn) => (await api.patch<Order>(`/pos/orders/${orderId}/meta`, body)).data,
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: posKeys.orders })
+    },
+  })
+}
+
+export type PaymentCorrectIn = Schemas['PaymentCorrectIn']
+
+export function useCorrectPayment(orderId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: PaymentCorrectIn) =>
+      (await api.post<Order>(`/pos/orders/${orderId}/payments/correct`, body)).data,
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.orders }),
+        qc.invalidateQueries({ queryKey: ['sales'] }),
+        qc.invalidateQueries({ queryKey: ['pos', 'session'] }),
+      ])
     },
   })
 }

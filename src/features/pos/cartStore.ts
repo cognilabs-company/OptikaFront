@@ -30,6 +30,7 @@ interface CartState {
   diagnosis: DiagnosisType | null
   examIds: string[] // the customer's prescriptions this sale is made by
   note: string // optional sale note (e.g. reason for free item / discount)
+  expectedDate: string // optional ready/due date for workshop (YYYY-MM-DD)
   draft: Order | null
   draftOf: string | null
   done: Order | null
@@ -48,6 +49,7 @@ interface CartState {
   setMaster: (masterId: string | null) => void
   toggleExam: (examId: string, on: boolean) => void
   setNote: (note: string) => void
+  setExpectedDate: (expectedDate: string) => void
   setDraft: (o: Order, of: string) => void
   dropDraft: () => void
   finish: (o: Order) => void
@@ -62,6 +64,7 @@ const empty = {
   diagnosis: null,
   examIds: [],
   note: '',
+  expectedDate: '',
   draft: null,
   draftOf: null,
   done: null,
@@ -116,6 +119,7 @@ export const useCart = create<CartState>()((set) => ({
   toggleExam: (examId, on) =>
     set((s) => ({ examIds: on ? [...new Set([...s.examIds, examId])] : s.examIds.filter((x) => x !== examId) })),
   setNote: (note) => set({ note }),
+  setExpectedDate: (expectedDate) => set({ expectedDate }),
   setDraft: (draft, draftOf) => set({ draft, draftOf }),
   dropDraft: () => set({ draft: null, draftOf: null }),
   finish: (done) => set({ ...empty, done }),
@@ -124,7 +128,7 @@ export const useCart = create<CartState>()((set) => ({
 
 /** What the server would get: compared with `draftOf` to know whether the draft is stale. */
 export function cartSignature(
-  s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'masterId' | 'diagnosis' | 'examIds' | 'note'>,
+  s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'masterId' | 'diagnosis' | 'examIds' | 'note' | 'expectedDate'>,
 ): string {
   return JSON.stringify([
     s.customer?.id ?? null,
@@ -133,6 +137,7 @@ export function cartSignature(
     s.diagnosis,
     [...s.examIds].sort(),
     s.note.trim(),
+    s.expectedDate,
     s.lines.map((l) => [l.key, l.qty, lineDiscountField(l)]), // the effective discount, not which field was typed
   ])
 }

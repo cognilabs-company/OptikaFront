@@ -7,7 +7,7 @@ import type { DiagnosisType, Exam, Register } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { IconGlasses } from '@/components/icons'
 import { Select } from '@/components/Select'
-import { Alert, Badge, Card, CardHeader } from '@/components/ui'
+import { Alert, Badge, Card, CardHeader, TextField } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
@@ -19,18 +19,20 @@ import { formatDate } from '@/lib/format'
  */
 export function PrescriptionPanel({ register, bare = false }: { register: Register; bare?: boolean }) {
   const id = useId()
-  const { customer, doctorId, masterId, diagnosis, examIds, draftId } = useCart(
+  const { customer, doctorId, masterId, diagnosis, examIds, expectedDate, draftId } = useCart(
     useShallow((s) => ({
       customer: s.customer,
       doctorId: s.doctorId,
       masterId: s.masterId,
       diagnosis: s.diagnosis,
       examIds: s.examIds,
+      expectedDate: s.expectedDate,
       draftId: s.draft?.id ?? null,
     })),
   )
   const setDoctor = useCart((s) => s.setDoctor)
   const setMaster = useCart((s) => s.setMaster)
+  const setExpectedDate = useCart((s) => s.setExpectedDate)
   const toggleExam = useCart((s) => s.toggleExam)
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
@@ -82,6 +84,13 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
             options={Object.entries(DIAGNOSIS).map(([v, label]) => ({ value: v, label }))}
           />
         )}
+        <TextField
+          label="Tayyor bo'lish sanasi"
+          type="date"
+          value={expectedDate}
+          onChange={(e) => setExpectedDate(e.target.value)}
+          hint="Ustaxonadagi muddat va kechikish belgisini to'ldiradi"
+        />
       </div>
 
         {!customer ? (

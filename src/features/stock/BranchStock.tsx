@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import { useMe } from '@/api/auth'
-import { errorMessage } from '@/api/errors'
-import { useAdjust, useStockByBranch, useStockLocations } from '@/api/stock'
+import { errorMessage, httpStatus } from '@/api/errors'
+import { useSetQuantity, useStockByBranch } from '@/api/stock'
+import type { Schemas } from '@/api/types'
 import { IconEdit } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -11,32 +11,24 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Button, ErrorState, SkeletonRows, TextAreaField, TextField } from '@/components/ui'
 import { formatQty } from '@/lib/format'
 import { sumQtys } from '@/lib/money'
-import { hasPerm } from '@/lib/permissions'
 
-interface AdjustTarget {
-  variantId: string
-  variantName: string
-  branchId: string
-  branchName: string
-  currentQty: string
-}
+type BranchStockRow = Schemas['BranchStockOut']
 
 /**
  * How many are left in each branch (every active branch, also the ones the user does not work in), and how many
  * are on the way there. One variant: a row per branch; several: a row per variant, a column per branch.
- * Users with `stock.adjust` can adjust a branch's stock directly via POST /stock/adjust.
+ * Branches with `can_adjust: true` can update a location/lot count atomically via POST /stock/set-quantity.
  */
 export function BranchStock({ productId, variantId }: { productId?: string; variantId?: string }) {
-  const me = useMe().data
-  const canAdjust = hasPerm(me, 'stock.adjust')
   const q = useStockByBranch({ productId, variantId })
-  const [target, setTarget] = useState<AdjustTarget | null>(null)
+  const [target, setTarget] = useState<BranchStockRow | null>(null)
 
   if (q.isError) return <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} />
   if (q.isPending) return <SkeletonRows rows={3} />
   const rows = q.data
   if (rows.length === 0) return <p className="p-4 text-sm text-muted">Variant yo'q</p>
 
+  const anyAdjustable = rows.some((r) => r.can_adjust)
   const branches = [...new Map(rows.map((r) => [r.branch_id, r])).values()]
   const variants = [...new Map(rows.map((r) => [r.variant_id, r])).values()]
   const cell = (vid: string, bid: string) => rows.find((r) => r.variant_id === vid && r.branch_id === bid)
@@ -44,6 +36,10 @@ export function BranchStock({ productId, variantId }: { productId?: string; vari
     Number(v) ? <span className="block text-xs text-muted">+{formatQty(v)} yo'lda</span> : null
   const zero = (v: string) =>
     Number(v) === 0 ? 'text-muted' : Number(v) < 0 ? 'text-danger' : 'font-semibold text-ink'
+
+  const refreshRow = async () => {
+    await q.refetch()
+  }
 
   if (variants.length === 1) {
     const total = sumQtys(rows.map((r) => r.on_hand))
@@ -63,7 +59,7 @@ export function BranchStock({ productId, variantId }: { productId?: string; vari
                 <th scope="col" className={`${TH} ${NUM}`}>
                   Yo'lda (kelmoqda)
                 </th>
-                {canAdjust && (
+                {anyAdjustable && (
                   <th scope="col" className={`${TH} ${NUM}`}>
                     <span className="sr-only">Amallar</span>
                   </th>
@@ -79,24 +75,18 @@ export function BranchStock({ productId, variantId }: { productId?: string; vari
                   </td>
                   <td className={`${TD} ${NUM} ${zero(r.on_hand)}`}>{formatQty(r.on_hand)}</td>
                   <td className={`${TD} ${NUM} text-muted`}>{Number(r.incoming) ? formatQty(r.incoming) : '—'}</td>
-                  {canAdjust && (
+                  {anyAdjustable && (
                     <td className={`${TD} text-right`}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={<IconEdit size={14} />}
-                        onClick={() =>
-                          setTarget({
-                            variantId: r.variant_id,
-                            variantName: r.variant,
-                            branchId: r.branch_id,
-                            branchName: r.branch,
-                            currentQty: r.on_hand,
-                          })
-                        }
-                      >
-                        Tuzatish
-                      </Button>
+                      {r.can_adjust && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<IconEdit size={14} />}
+                          onClick={() => setTarget(r)}
+                        >
+                          Tuzatish
+                        </Button>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -109,12 +99,19 @@ export function BranchStock({ productId, variantId }: { productId?: string; vari
                 </th>
                 <td className={`${TD} ${NUM} font-semibold`}>{formatQty(total)}</td>
                 <td className={TD} />
-                {canAdjust && <td className={TD} />}
+                {anyAdjustable && <td className={TD} />}
               </tr>
             </tfoot>
           </table>
         </ScrollArea>
-        {target && <AdjustStockModal key={`${target.variantId}:${target.branchId}`} target={target} onClose={() => setTarget(null)} />}
+        {target && (
+          <SetQuantityModal
+            key={`${target.variant_id}:${target.branch_id}`}
+            row={rows.find((r) => r.variant_id === target.variant_id && r.branch_id === target.branch_id) ?? target}
+            onConflict={() => void refreshRow()}
+            onClose={() => setTarget(null)}
+          />
+        )}
       </>
     )
   }
@@ -151,18 +148,10 @@ export function BranchStock({ productId, variantId }: { productId?: string; vari
                   const qty = c?.on_hand ?? '0'
                   return (
                     <td key={b.branch_id} className={`${TD} ${NUM} ${zero(qty)}`}>
-                      {canAdjust ? (
+                      {c?.can_adjust ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            setTarget({
-                              variantId: v.variant_id,
-                              variantName: v.variant,
-                              branchId: b.branch_id,
-                              branchName: b.branch,
-                              currentQty: qty,
-                            })
-                          }
+                          onClick={() => setTarget(c)}
                           title={`${b.branch}: qoldiqni tuzatish`}
                           className="inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-coat-soft hover:text-coat-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
                         >
@@ -184,41 +173,92 @@ export function BranchStock({ productId, variantId }: { productId?: string; vari
           </tbody>
         </table>
       </ScrollArea>
-      {target && <AdjustStockModal key={`${target.variantId}:${target.branchId}`} target={target} onClose={() => setTarget(null)} />}
+      {target && (
+        <SetQuantityModal
+          key={`${target.variant_id}:${target.branch_id}`}
+          row={rows.find((r) => r.variant_id === target.variant_id && r.branch_id === target.branch_id) ?? target}
+          onConflict={() => void refreshRow()}
+          onClose={() => setTarget(null)}
+        />
+      )}
     </>
   )
 }
 
-function AdjustStockModal({ target, onClose }: { target: AdjustTarget; onClose: () => void }) {
-  const locations = useStockLocations(target.branchId)
-  const adjust = useAdjust()
-  const [locationId, setLocationId] = useState('')
-  const [newQty, setNewQty] = useState(formatQty(target.currentQty).replace(/\s/g, '').replace(',', '.'))
+function SetQuantityModal({
+  row,
+  onConflict,
+  onClose,
+}: {
+  row: BranchStockRow
+  onConflict: () => void
+  onClose: () => void
+}) {
+  const setQty = useSetQuantity()
+  const locations = row.locations
+  const [locationId, setLocationId] = useState(locations[0]?.id ?? '')
+  const selectedLoc = locations.find((l) => l.id === locationId) ?? locations[0]
+  const lots = selectedLoc?.lots ?? []
+  const [lotId, setLotId] = useState(lots[0]?.lot_id ?? '')
+  const selectedLot = lots.find((l) => l.lot_id === lotId) ?? lots[0]
+
+  // expected_qty MUST match the selected location (or lot), never the branch total
+  const expectedQty = selectedLot ? selectedLot.on_hand : (selectedLoc?.on_hand ?? '0')
+  const [counted, setCounted] = useState(formatQty(expectedQty).replace(/\s/g, '').replace(',', '.'))
   const [note, setNote] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
+  const [conflictMsg, setConflictMsg] = useState<string | null>(null)
 
-  const locList = locations.data ?? []
-  const chosenLoc = locList.some((l) => l.id === locationId) ? locationId : (locList[0]?.id ?? '')
-  const current = Number(target.currentQty)
-  const parsed = Number(newQty.replace(',', '.'))
-  const validNum = newQty.trim() !== '' && Number.isFinite(parsed) && parsed >= 0
+  const handleLocationChange = (nextLocId: string) => {
+    setLocationId(nextLocId)
+    const loc = locations.find((l) => l.id === nextLocId)
+    const firstLot = loc?.lots[0]
+    setLotId(firstLot?.lot_id ?? '')
+    const base = firstLot ? firstLot.on_hand : (loc?.on_hand ?? '0')
+    setCounted(formatQty(base).replace(/\s/g, '').replace(',', '.'))
+    setLocalError(null)
+    setConflictMsg(null)
+  }
+
+  const handleLotChange = (nextLotId: string) => {
+    setLotId(nextLotId)
+    const lot = lots.find((l) => l.lot_id === nextLotId)
+    if (lot) setCounted(formatQty(lot.on_hand).replace(/\s/g, '').replace(',', '.'))
+    setLocalError(null)
+    setConflictMsg(null)
+  }
+
+  const current = Number(expectedQty)
+  const parsed = Number(counted.replace(',', '.'))
+  const validNum = counted.trim() !== '' && Number.isFinite(parsed) && parsed >= 0
   const delta = validNum ? Math.round((parsed - current) * 1000) / 1000 : 0
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!chosenLoc) return setLocalError("Bu filialda faol ombor lokatsiyasi topilmadi")
+    if (!selectedLoc) return setLocalError("Bu filialda faol ombor lokatsiyasi topilmadi")
     if (!validNum) return setLocalError("0 yoki undan katta son kiriting")
     if (delta === 0) return setLocalError("Yangi qoldiq hozirgisidan farq qilishi kerak")
-    if (!note.trim()) return setLocalError("Qoldiqni tuzatish sababini yozing")
+    if (note.trim().length < 3) return setLocalError("Sababni kiriting (kamida 3 ta belgi)")
     setLocalError(null)
-    adjust.mutate(
+    setConflictMsg(null)
+    setQty.mutate(
       {
-        location_id: chosenLoc,
-        reason: current === 0 && parsed > 0 ? 'opening' : 'correction',
+        variant_id: row.variant_id,
+        location_id: selectedLoc.id,
+        counted_qty: String(parsed),
+        expected_qty: expectedQty,
+        lot_id: selectedLot?.lot_id ?? null,
         note: note.trim(),
-        lines: [{ variant_id: target.variantId, qty_delta: String(delta) }],
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: onClose,
+        onError: (err) => {
+          if (httpStatus(err) === 409) {
+            setConflictMsg(`${errorMessage(err)}. Qoldiq yangilandi — yangi sonni tekshirib qayta kiriting.`)
+            onConflict()
+          }
+        },
+      },
     )
   }
 
@@ -226,26 +266,39 @@ function AdjustStockModal({ target, onClose }: { target: AdjustTarget; onClose: 
     <Modal
       open
       onClose={onClose}
-      title={`Qoldiqni tuzatish — ${target.branchName}`}
-      description={`${target.variantName} · Hozirgi qoldiq: ${formatQty(target.currentQty)}`}
+      title={`Qoldiqni tuzatish — ${row.branch}`}
+      description={`${row.variant} · Hozirgi qoldiq: ${formatQty(expectedQty)}`}
       size="sm"
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        {locations.isError && <Alert>{errorMessage(locations.error)}</Alert>}
-        {locList.length > 1 && (
+        {locations.length > 1 && (
           <Select
             label="Ombor lokatsiyasi"
-            value={chosenLoc}
-            onChange={setLocationId}
-            options={locList.map((l) => ({ value: l.id, label: l.name }))}
+            value={selectedLoc?.id ?? ''}
+            onChange={handleLocationChange}
+            options={locations.map((l) => ({
+              value: l.id,
+              label: `${l.name} (${formatQty(l.on_hand)})`,
+            }))}
+          />
+        )}
+        {lots.length > 0 && (
+          <Select
+            label="Partiya"
+            value={selectedLot?.lot_id ?? ''}
+            onChange={handleLotChange}
+            options={lots.map((l) => ({
+              value: l.lot_id,
+              label: `${l.name} (${formatQty(l.on_hand)})`,
+            }))}
           />
         )}
         <TextField
-          label="Yangi qoldiq"
+          label="Yangi (sanalgan) qoldiq"
           inputMode="decimal"
-          value={newQty}
+          value={counted}
           onChange={(e) => {
-            setNewQty(e.target.value.replace(',', '.'))
+            setCounted(e.target.value.replace(',', '.'))
             setLocalError(null)
           }}
           hint={
@@ -265,12 +318,15 @@ function AdjustStockModal({ target, onClose }: { target: AdjustTarget; onClose: 
           placeholder="Masalan: qayta sanash natijasi"
           required
         />
-        {(localError || adjust.error) && <Alert>{localError ?? errorMessage(adjust.error)}</Alert>}
+        {conflictMsg && <Alert tone="warn">{conflictMsg}</Alert>}
+        {(localError || (setQty.error && httpStatus(setQty.error) !== 409)) && (
+          <Alert>{localError ?? errorMessage(setQty.error)}</Alert>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Bekor qilish
           </Button>
-          <Button type="submit" loading={adjust.isPending} disabled={locations.isPending || !chosenLoc}>
+          <Button type="submit" loading={setQty.isPending} disabled={!selectedLoc}>
             Saqlash
           </Button>
         </div>

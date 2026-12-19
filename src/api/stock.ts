@@ -193,6 +193,15 @@ export function useAdjust() {
   });
 }
 
+export function useSetQuantity() {
+  const invalidate = useInvalidateStock();
+  return useMutation({
+    mutationFn: async (body: Schemas["SetQuantityIn"]) =>
+      (await api.post<Schemas["SetQuantityOut"]>("/stock/set-quantity", body)).data,
+    onSuccess: invalidate,
+  });
+}
+
 export function useScrap() {
   const invalidate = useInvalidateStock();
   return useMutation({
