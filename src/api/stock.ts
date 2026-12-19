@@ -57,8 +57,14 @@ export const stockKeys = {
   counts: (branchId: string, offset: number) =>
     ["stock", "counts", branchId, offset] as const,
   count: (id: string) => ["stock", "count", id] as const,
-  transfers: (branchId: string, status: TransferStatus | "", offset: number) =>
-    ["stock", "transfers", branchId, status, offset] as const,
+  transfers: (
+    branchId: string,
+    status: TransferStatus | "",
+    offset: number,
+    q = "",
+    dateFrom = "",
+    dateTo = "",
+  ) => ["stock", "transfers", branchId, status, q, dateFrom, dateTo, offset] as const,
   transfer: (id: string) => ["stock", "transfer", id] as const,
 };
 
@@ -315,23 +321,31 @@ export function useTransfers(
   branchId: string | undefined,
   status: TransferStatus | "",
   offset: number,
+  filters?: { q?: string; dateFrom?: string; dateTo?: string },
 ) {
+  const q = filters?.q?.trim() ?? "";
+  const dateFrom = filters?.dateFrom ?? "";
+  const dateTo = filters?.dateTo ?? "";
   return useQuery({
-    queryKey: stockKeys.transfers(branchId ?? "", status, offset),
-    queryFn: async () =>
+    queryKey: stockKeys.transfers(branchId ?? "", status, offset, q, dateFrom, dateTo),
+    queryFn: async ({ signal }) =>
       (
         await api.get<Page<Transfer>>("/transfers", {
+          signal,
           params: {
             branch_id: branchId,
             status: status || undefined,
+            q: q || undefined,
+            date_from: dateFrom || undefined,
+            date_to: dateTo || undefined,
             limit: PAGE,
             offset,
           },
         })
       ).data,
     enabled: Boolean(branchId),
-    placeholderData: (prev, q) =>
-      sameBranch(branchId ?? "", q?.queryKey[2]) ? prev : undefined,
+    placeholderData: (prev, query) =>
+      sameBranch(branchId ?? "", query?.queryKey[2]) ? prev : undefined,
   });
 }
 

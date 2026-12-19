@@ -17,6 +17,7 @@ import { CURRENCIES, FIN_TYPE_LABEL } from './labels'
 
 export function AccountsPage() {
   const me = useMe().data
+  const canRead = hasPerm(me, 'treasury.read')
   const canManage = hasPerm(me, 'treasury.manage')
   const accounts = useFinAccounts()
   const branchName = useBranchNames()
@@ -62,16 +63,20 @@ export function AccountsPage() {
                   {/* balance = so'mdagi qiymat; balance_currency = hisob o'z valyutasidagi summa (API shunday qaytaradi) */}
                   {a.balance != null && a.currency !== 'UZS' && <p className="text-xs text-muted">so'mda: {moneyIn(a.balance, 'UZS')}</p>}
                 </div>
-                <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
-                  <Link className="font-medium text-coat hover:underline" to={`/treasury/statement?account=${a.id}`}>
-                    Kassa kitobi
-                  </Link>
-                  {canManage && (
-                    <Button className="ml-auto" variant="ghost" size="sm" icon={<IconEdit size={14} />} onClick={() => setEditing(a)} aria-label={`${a.name} hisobini tahrirlash`}>
-                      Tahrirlash
-                    </Button>
-                  )}
-                </div>
+                {(canRead || canManage) && (
+                  <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
+                    {canRead && (
+                      <Link className="font-medium text-coat hover:underline" to={`/treasury/statement?account=${a.id}`}>
+                        Kassa kitobi
+                      </Link>
+                    )}
+                    {canManage && (
+                      <Button className="ml-auto" variant="ghost" size="sm" icon={<IconEdit size={14} />} onClick={() => setEditing(a)} aria-label={`${a.name} hisobini tahrirlash`}>
+                        Tahrirlash
+                      </Button>
+                    )}
+                  </div>
+                )}
               </Card>
             </li>
           ))}

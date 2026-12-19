@@ -18,6 +18,7 @@ export type ReturnIn = Schemas['ReturnIn']
 export type Receipt = Schemas['ReceiptOut']
 export type Decl = Schemas['DeclOut']
 export type DeclIn = Schemas['DeclIn']
+export type LastPrice = Schemas['LastPriceOut']
 
 export const purchaseKeys = { all: ['purchase'] as const }
 
@@ -25,20 +26,65 @@ export interface PoFilters {
   status: string
   supplierId: string
   branchId: string
+  q?: string
+  dateFrom?: string
+  dateTo?: string
   offset: number
 }
 
-export function usePurchaseOrders(f: PoFilters) {
+export function usePurchaseOrders(f: PoFilters, enabled = true) {
   return useQuery({
     queryKey: ['purchase', 'orders', f],
     queryFn: async ({ signal }) =>
       (
         await api.get<Page<PurchaseOrder>>('/purchase-orders', {
           signal,
-          params: clean({ status: f.status, supplier_id: f.supplierId, branch_id: f.branchId, limit: 50, offset: f.offset }),
+          params: clean({
+            status: f.status,
+            supplier_id: f.supplierId,
+            branch_id: f.branchId,
+            q: f.q?.trim(),
+            date_from: f.dateFrom,
+            date_to: f.dateTo,
+            limit: 50,
+            offset: f.offset,
+          }),
         })
       ).data,
+    enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+const LAST_PRICE_CHUNK = 200
+
+/** Last confirmed purchase price per variant from one supplier (FastAPI expects repeated `variant_id=` keys). */
+export function lastPricesQuery(supplierId: string, variantIds: string[]) {
+  const uniqueIds = [...new Set(variantIds)].sort()
+  return {
+    queryKey: ['purchase', 'last-prices', supplierId, uniqueIds] as const,
+    staleTime: 60_000,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Map<string, LastPrice>> => {
+      const result = new Map<string, LastPrice>()
+      if (!supplierId || uniqueIds.length === 0) return result
+      for (let i = 0; i < uniqueIds.length; i += LAST_PRICE_CHUNK) {
+        const chunk = uniqueIds.slice(i, i + LAST_PRICE_CHUNK)
+        const params = new URLSearchParams()
+        params.set('supplier_id', supplierId)
+        for (const vid of chunk) params.append('variant_id', vid)
+        const rows = (await api.get<LastPrice[]>('/purchase-orders/last-prices', { signal, params })).data
+        for (const row of rows) result.set(row.variant_id, row)
+      }
+      return result
+    },
+  }
+}
+
+export function useLastPrices(supplierId: string, variantIds: string[], enabled = true) {
+  const uniqueIds = [...new Set(variantIds)].sort()
+  return useQuery({
+    ...lastPricesQuery(supplierId, uniqueIds),
+    enabled: enabled && Boolean(supplierId) && uniqueIds.length > 0,
   })
 }
 

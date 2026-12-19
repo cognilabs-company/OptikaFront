@@ -22,6 +22,7 @@ import { Select } from '@/components/Select'
 import { IconPlus, IconTrash } from '@/components/icons'
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CardHeader,
@@ -34,12 +35,14 @@ import {
   TextField,
 } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
+import { formatMoney } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
 import { toast } from '@/lib/toast'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
 import { DESIGN_LABEL, TYPE_LABEL } from './labels'
+import { ProductThumb } from './ProductThumb'
 import { VariantsTable } from './VariantsTable'
 import { BranchStock } from '@/features/stock/BranchStock'
 
@@ -108,6 +111,8 @@ function toDraft(p: ProductFull | undefined): Draft {
 
 export function ProductPage() {
   const { id } = useParams<{ id: string }>()
+  const me = useMe().data
+  const canManage = hasPerm(me, 'catalog.manage')
   const isNew = !id
   const product = useProduct(id)
   const crumbs = [
@@ -122,7 +127,118 @@ export function ProductPage() {
         <ErrorState message={errorMessage(product.error)} onRetry={() => void product.refetch()} />
       )}
       {isNew && <ProductForm key="new" />}
-      {product.data && <ProductForm key={product.data.id} product={product.data} />}
+      {product.data &&
+        (canManage ? (
+          <ProductForm key={product.data.id} product={product.data} />
+        ) : (
+          <ProductReadOnlyView key={product.data.id} product={product.data} />
+        ))}
+    </div>
+  )
+}
+
+function ProductReadOnlyView({ product }: { product: ProductFull }) {
+  const me = useMe().data
+  const showCost = hasPerm(me, 'cost.view')
+  const canSeeStock = hasPerm(me, 'stock.read') || hasPerm(me, 'pos.sell')
+  const categories = useCategoryList().data ?? []
+  const brands = useBrands().data ?? []
+  const uoms = useUoms().data ?? []
+  const categoryName = categories.find((c) => c.id === product.category_id)?.full_name
+  const brandName = product.brand_id ? brands.find((b) => b.id === product.brand_id)?.name : null
+  const uomName = product.uom_id ? uoms.find((u) => u.id === product.uom_id)?.name : null
+  const single = product.variants.length === 1 ? product.variants[0] : undefined
+  const imgSrc = product.image_url ?? product.thumb_url
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Card as="div" className="p-4 sm:p-5">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <ProductThumb src={imgSrc} alt={product.name} size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold text-ink">{product.name}</h2>
+              {product.is_active ? <Badge tone="ok">Faol</Badge> : <Badge tone="muted">Nofaol</Badge>}
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-2xl font-semibold text-ink tabular-nums">{formatMoney(product.sale_price)}</span>
+              {product.label_discount_price && (
+                <span className="text-sm text-muted line-through tabular-nums">
+                  {formatMoney(product.label_discount_price)}
+                </span>
+              )}
+            </div>
+
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+              {categoryName && (
+                <>
+                  <dt className="text-muted">Kategoriya</dt>
+                  <dd className="text-ink">{categoryName}</dd>
+                </>
+              )}
+              {brandName && (
+                <>
+                  <dt className="text-muted">Brend</dt>
+                  <dd className="text-ink">{brandName}</dd>
+                </>
+              )}
+              <dt className="text-muted">Turi</dt>
+              <dd className="text-ink">{TYPE_LABEL[product.type]}</dd>
+              {uomName && (
+                <>
+                  <dt className="text-muted">O'lchov birligi</dt>
+                  <dd className="text-ink">{uomName}</dd>
+                </>
+              )}
+              {single && (
+                <>
+                  <dt className="text-muted">Shtrix-kod</dt>
+                  <dd className="font-mono text-ink tabular-nums">{single.barcode ?? '—'}</dd>
+                  {single.sku && (
+                    <>
+                      <dt className="text-muted">SKU</dt>
+                      <dd className="font-mono text-ink tabular-nums">{single.sku}</dd>
+                    </>
+                  )}
+                  {showCost && single.avg_cost != null && (
+                    <>
+                      <dt className="text-muted">O'rtacha tannarx</dt>
+                      <dd className="text-ink tabular-nums">{formatMoney(single.avg_cost)}</dd>
+                    </>
+                  )}
+                </>
+              )}
+              {product.mxik_code && (
+                <>
+                  <dt className="text-muted">MXIK kodi</dt>
+                  <dd className="font-mono text-ink tabular-nums">{product.mxik_code}</dd>
+                </>
+              )}
+            </dl>
+
+            {product.description && (
+              <p className="border-t border-line-soft pt-3 text-sm break-words whitespace-pre-line text-muted">
+                {product.description}
+              </p>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {product.variants.length > 1 && (
+        <Card>
+          <CardHeader title="Variantlar" />
+          <VariantsTable product={product} canManage={false} showCost={showCost} />
+        </Card>
+      )}
+
+      {product.type === 'stock' && canSeeStock && (
+        <Card>
+          <CardHeader title="Filiallar bo'yicha qoldiq" />
+          <BranchStock productId={product.id} />
+        </Card>
+      )}
     </div>
   )
 }
@@ -230,6 +346,14 @@ function ProductForm({ product }: { product?: ProductFull }) {
           <Card>
             <CardHeader title="Asosiy ma'lumot" />
             <div className="grid gap-4 p-4 sm:grid-cols-2">
+              {product && (
+                <div className="flex items-center gap-4 sm:col-span-2">
+                  <ProductThumb src={product.image_url ?? product.thumb_url} alt={product.name} size="lg" />
+                  <p className="text-xs text-muted">
+                    {product.image_url ? 'Mahsulot rasmi' : "Rasm biriktirilmagan"}
+                  </p>
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <TextField
                   label="Nom"

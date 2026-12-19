@@ -16,12 +16,15 @@ import {
   useLensCounts,
   useOpenSessions,
   usePreorders,
+  usePurchaseOrderCount,
   useSellerRanking,
+  useTransferCount,
 } from '@/api/dashboard'
 import { errorMessage } from '@/api/errors'
 import { useRegisters } from '@/api/pos'
 import {
   IconBank,
+  IconCart,
   IconChevronRight,
   IconClipboard,
   IconClock,
@@ -32,6 +35,7 @@ import {
   IconPercent,
   IconReceipt,
   IconRegister,
+  IconTruck,
   IconWallet,
 } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
@@ -41,7 +45,7 @@ import { NAV, navVisible } from '@/layout/nav'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { monthStart, todayIso } from '@/lib/dates'
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
-import { canReadKpi, hasPerm } from '@/lib/permissions'
+import { canReadKpi, hasAnyPerm, hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
 
 /**
@@ -57,6 +61,8 @@ export function HomePage() {
   const canWorkshop = hasPerm(me, 'workshop.read')
   const canLenses = hasPerm(me, 'crm.reminder.read')
   const canTreasury = hasPerm(me, 'treasury.read')
+  const canTransfers = hasAnyPerm(me, ['stock.read', 'transfer.manage', 'transfer.receive'])
+  const canPurchase = hasPerm(me, 'purchase.read')
   const kpiAll = hasPerm(me, 'kpi.read_all')
   const canKpi = canReadKpi(me)
   const shortcuts = NAV.filter((n) => n.to !== '/' && navVisible(me, n))
@@ -87,6 +93,10 @@ export function HomePage() {
       />
 
       {canReports && branch && <SalesStats branchId={branch.id} today={today} showMargin={hasPerm(me, 'cost.view')} />}
+
+      {!canReports && branch && (canTransfers || canPurchase) && (
+        <WarehouseStats branchId={branch.id} canTransfers={canTransfers} canPurchase={canPurchase} />
+      )}
 
       {blocks.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -220,6 +230,72 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
             to={`/reports?from=${monthStart(today)}&to=${today}`}
             tone="warn"
             value={loading ? dash : formatMoney(sumMoney(m, (r) => r.discount))}
+          />
+        )}
+      </dl>
+    </section>
+  )
+}
+
+function WarehouseStats({
+  branchId,
+  canTransfers,
+  canPurchase,
+}: {
+  branchId: string
+  canTransfers: boolean
+  canPurchase: boolean
+}) {
+  const sent = useTransferCount(branchId, 'sent', canTransfers)
+  const draft = useTransferCount(branchId, 'draft', canTransfers)
+  const confirmed = usePurchaseOrderCount(branchId, 'confirmed', canPurchase)
+  const partial = usePurchaseOrderCount(branchId, 'partial', canPurchase)
+  const poLoading = confirmed.isPending || partial.isPending
+  const poError = confirmed.isError || partial.isError
+  const confirmedCount = confirmed.data ?? 0
+  const partialCount = partial.data ?? 0
+  const poTotal = confirmedCount + partialCount
+  const poTargetStatus = confirmedCount > 0 || partialCount === 0 ? 'confirmed' : 'partial'
+  const poHint = poError
+    ? "Ma'lumot olinmadi"
+    : poLoading
+      ? undefined
+      : confirmedCount > 0 && partialCount > 0
+        ? `Tasdiqlangan: ${confirmedCount} · Qisman: ${partialCount}`
+        : partialCount > 0
+          ? 'Qisman qabul qilingan'
+          : 'Tasdiqlangan buyurtmalar'
+
+  return (
+    <section aria-label="Ombor vazifalari">
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {canTransfers && (
+          <>
+            <StatCard
+              icon={<IconTruck size={18} />}
+              tone={sent.data ? 'warn' : undefined}
+              label="Qabul qilinadigan o'tkazmalar"
+              to="/stock/transfers?status=sent"
+              value={sent.isError ? '—' : sent.isPending ? '…' : <CountUp value={sent.data ?? 0} />}
+              hint={sent.isError ? "Ma'lumot olinmadi" : "Yo'lda / qabul kutilmoqda"}
+            />
+            <StatCard
+              icon={<IconClipboard size={18} />}
+              label="Qoralama o'tkazmalar"
+              to="/stock/transfers?status=draft"
+              value={draft.isError ? '—' : draft.isPending ? '…' : <CountUp value={draft.data ?? 0} />}
+              hint={draft.isError ? "Ma'lumot olinmadi" : "Jo'natilmagan o'tkazmalar"}
+            />
+          </>
+        )}
+        {canPurchase && (
+          <StatCard
+            icon={<IconCart size={18} />}
+            tone={poTotal > 0 ? 'ok' : undefined}
+            label="Kelishi kutilayotgan xaridlar"
+            to={`/purchase?status=${poTargetStatus}&branch=${branchId}`}
+            value={poError ? '—' : poLoading ? '…' : <CountUp value={poTotal} />}
+            hint={poHint}
           />
         )}
       </dl>

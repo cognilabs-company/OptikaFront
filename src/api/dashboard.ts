@@ -195,3 +195,35 @@ export function useFailedNotifications(enabled: boolean) {
     refetchInterval: POLL,
   })
 }
+
+/** Transfers of a branch in one status (count only, limit=1). */
+export function useTransferCount(branchId: string | undefined, status: 'sent' | 'draft', enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'transfers', branchId, status],
+    queryFn: async ({ signal }) =>
+      countOnly.parse(
+        (await api.get('/transfers', { signal, params: { branch_id: branchId, status, limit: 1 } })).data,
+      ).total,
+    enabled: enabled && Boolean(branchId),
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}
+
+/** Purchase orders of a branch in one status (count only, limit=1). */
+export function usePurchaseOrderCount(
+  branchId: string | undefined,
+  status: 'confirmed' | 'partial',
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ['dashboard', 'purchase-orders', branchId, status],
+    queryFn: async ({ signal }) =>
+      countOnly.parse(
+        (await api.get('/purchase-orders', { signal, params: { branch_id: branchId, status, limit: 1 } })).data,
+      ).total,
+    enabled: enabled && Boolean(branchId),
+    staleTime: FRESH,
+    refetchInterval: POLL,
+  })
+}

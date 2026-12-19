@@ -85,7 +85,9 @@ export function SuppliersPage() {
                     <td className={`${TD} whitespace-nowrap`}>{s.phone ?? '—'}</td>
                     <td className={TD}>{s.currency}</td>
                     <td className={`${TD} ${NUM}`}>{s.payment_term_days}</td>
-                    <td className={`${TD} ${NUM}`}>{d === undefined ? (balances.isError ? '—' : '…') : formatMoney(d)}</td>
+                    <td className={`${TD} ${NUM}`}>
+                      {d !== undefined ? formatMoney(d) : balances.isError ? '—' : balances.isPending ? '…' : formatMoney('0')}
+                    </td>
                     <td className={TD}>
                       <Badge tone={s.is_active ? 'ok' : 'muted'}>{s.is_active ? 'Faol' : 'Nofaol'}</Badge>
                     </td>

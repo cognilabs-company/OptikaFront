@@ -526,19 +526,27 @@ function ExamView({ exam }: { exam: Exam }) {
             </tr>
           </thead>
           <tbody>
-            {exam.eyes.map((e) => (
-              <tr key={e.eye}>
-                <th scope="row" className={`${TD} text-left font-semibold`}>
-                  <span translate="no">{e.eye}</span>
-                  <span className="block text-xs font-normal text-muted">{EYE_SIDE[e.eye]}</span>
-                </th>
-                {EYE_FIELDS.map((f) => (
-                  <td key={f} className={`${TD} ${NUM}`}>
-                    {shown(f, e[f])}
-                  </td>
-                ))}
+            {exam.eyes.length === 0 ? (
+              <tr>
+                <td colSpan={EYE_FIELDS.length + 1} className={`${TD} py-6 text-center text-muted`}>
+                  Natija kiritilmagan
+                </td>
               </tr>
-            ))}
+            ) : (
+              exam.eyes.map((e) => (
+                <tr key={e.eye}>
+                  <th scope="row" className={`${TD} text-left font-semibold`}>
+                    <span translate="no">{e.eye}</span>
+                    <span className="block text-xs font-normal text-muted">{EYE_SIDE[e.eye]}</span>
+                  </th>
+                  {EYE_FIELDS.map((f) => (
+                    <td key={f} className={`${TD} ${NUM}`}>
+                      {shown(f, e[f])}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </ScrollArea>

@@ -27,7 +27,7 @@ export function ViewModeToggle() {
     const c = CHILDREN.get(h.path)
     return c ? navVisible(me, c.section) && navChildVisible(me, c.page) : false
   })
-  if (!me || !affects) return null
+  if (!me?.user.is_superuser || !affects) return null
   return (
     <div
       title={mode === 'full' ? "Faqat ishlatiladigan bo'limlar" : "Barcha bo'limlar ko'rinadi"}
@@ -40,22 +40,30 @@ export function ViewModeToggle() {
 
 /** Shown instead of a page that full mode hides (a bookmarked link, a typed address). */
 export function HiddenPage() {
+  const me = useMe().data
+  const isSuperuser = Boolean(me?.user.is_superuser)
   const [, setMode] = useViewMode()
   return (
     <div className="p-4 sm:p-6">
       <EmptyState
         icon={<IconEye size={22} />}
         title="Bu bo'lim To'liq rejimda yashirilgan"
-        hint="Do'kon bu bo'limni ishlatmaydi. Hamma bo'limlarni ko'rish uchun Demo rejimga o'ting."
+        hint={
+          isSuperuser
+            ? "Do'kon bu bo'limni ishlatmaydi. Hamma bo'limlarni ko'rish uchun Demo rejimga o'ting."
+            : "Do'kon bu bo'limni ishlatmaydi."
+        }
         action={
           <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setMode('demo')}
-              className="text-sm font-medium text-coat hover:underline"
-            >
-              Demo rejimga o'tish
-            </button>
+            {isSuperuser && (
+              <button
+                type="button"
+                onClick={() => setMode('demo')}
+                className="text-sm font-medium text-coat hover:underline"
+              >
+                Demo rejimga o'tish
+              </button>
+            )}
             <Link to="/" className="text-sm font-medium text-muted hover:text-ink hover:underline">
               Bosh sahifa
             </Link>

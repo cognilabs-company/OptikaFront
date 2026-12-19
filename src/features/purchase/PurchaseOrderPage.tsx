@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import {
+  lastPricesQuery,
   type POLine,
   type PurchaseOrder,
   type Receipt,
   useCancelPO,
   useConfirmPO,
+  useLastPrices,
   usePOReceipts,
   usePurchaseOrder,
   useReceivePO,
@@ -44,7 +47,7 @@ import { VariantPicker } from '@/features/stock/VariantPicker'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
 import { formatDate, formatQty } from '@/lib/format'
-import { QTY, fromTiyin, isDecimal, lineTotal, normalizeAmount, normalizeQty, toMilli, fromMilli } from '@/lib/money'
+import { QTY, fromTiyin, isDecimal, lineTotal, normalizeAmount, normalizeQty, toInputDecimal, toMilli, fromMilli } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { useHiddenPage } from '@/lib/viewMode'
@@ -102,6 +105,7 @@ const rowTotal = (r: Row): bigint => {
 
 function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const branches = useBranches().data ?? []
   const suppliers = useSupplierOptions().data ?? []
   const save = useSavePO()
@@ -119,6 +123,13 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
   const [dirty, setDirty] = useState(false)
   useUnsavedGuard(dirty && !save.isSuccess)
 
+  const activeSupplierId = po?.supplier_id ?? supplierId
+  const activeCurrency = po?.currency ?? currency
+  const activeRef = useRef({ supplierId: activeSupplierId, currency: activeCurrency })
+  useEffect(() => {
+    activeRef.current = { supplierId: activeSupplierId, currency: activeCurrency }
+  }, [activeSupplierId, activeCurrency])
+
   // existing lines come from the order; names are looked up (the API sends only ids)
   const rows: Row[] = [
     ...(po?.lines ?? [])
@@ -133,6 +144,53 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
       })),
     ...added.map((r) => ({ ...r, ...edited[r.key] })),
   ]
+  const lastPrices = useLastPrices(
+    activeSupplierId,
+    rows.map((r) => r.variantId),
+  )
+
+  const fillLastPrices = async (targetSupplierId: string, variantIds: string[], targetCurrency: string) => {
+    if (!targetSupplierId || variantIds.length === 0) return
+    try {
+      const prices = await qc.fetchQuery(lastPricesQuery(targetSupplierId, variantIds))
+      // Ignore stale responses if the user switched supplier or currency while the request was in flight
+      if (activeRef.current.supplierId !== targetSupplierId || activeRef.current.currency !== targetCurrency) return
+      const targets = new Map<string, string>()
+      for (const vid of variantIds) {
+        const lp = prices.get(vid)
+        if (lp && lp.currency === targetCurrency) targets.set(vid, toInputDecimal(lp.unit_price))
+      }
+      if (targets.size === 0) return
+      const poLinesByKey = new Map((po?.lines ?? []).map((l) => [l.id, l]))
+      setEdited((prev) => {
+        let next: Record<string, Partial<Row>> | null = null
+        for (const r of rows) {
+          const fill = targets.get(r.variantId)
+          if (!fill) continue
+          const basePrice = poLinesByKey.get(r.key)?.unit_price ?? ''
+          const currentPrice = prev[r.key]?.price ?? basePrice
+          if (currentPrice !== '') continue
+          next ??= { ...prev }
+          next[r.key] = { ...next[r.key], price: fill }
+        }
+        // Also check newly added rows that were appended in the same event tick
+        for (const vid of variantIds) {
+          const fill = targets.get(vid)
+          if (!fill) continue
+          const newKey = `new-${vid}`
+          if (rows.some((r) => r.variantId === vid)) continue
+          const currentPrice = prev[newKey]?.price ?? ''
+          if (currentPrice !== '') continue
+          next ??= { ...prev }
+          next[newKey] = { ...next[newKey], price: fill }
+        }
+        return next ?? prev
+      })
+    } catch {
+      // Price hint query already surfaces errors gracefully; auto-fill must never block order entry
+    }
+  }
+
   const touch = () => setDirty(true)
   const patch = (key: string, p: Partial<Row>) => {
     touch()
@@ -148,6 +206,7 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
     const same = rows.find((r) => r.variantId === v.id)
     if (same) return patch(same.key, { qty: String(Number(normalizeQty(same.qty) || '0') + 1) })
     setAdded((a) => [...a, { key: `new-${v.id}`, variantId: v.id, name: v.name, qty: '1', price: '' }])
+    if (activeSupplierId) void fillLastPrices(activeSupplierId, [v.id], activeCurrency)
   }
 
   const total = rows.reduce((s, r) => s + rowTotal(r), 0n)
@@ -219,7 +278,10 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
                   touch()
                   setSupplierId(v)
                   const s = suppliers.find((x) => x.id === v)
+                  const nextCurrency = s ? s.currency : currency
                   if (s) setCurrency(s.currency)
+                  activeRef.current = { supplierId: v, currency: nextCurrency }
+                  if (rows.length > 0) void fillLastPrices(v, rows.map((r) => r.variantId), nextCurrency)
                 }}
                 options={suppliers.filter((s) => s.is_active).map((s) => ({ value: s.id, label: s.name }))}
               />
@@ -271,21 +333,32 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {rows.map((r) => {
+                    const lp = lastPrices.data?.get(r.variantId)
+                    const otherCurrency = lp && lp.currency !== activeCurrency
+                    return (
                     <tr key={r.key}>
                       <td className={`${TD} font-medium`}>{r.name}</td>
                       <td className={`${TD} ${NUM}`}>
                         <AmountInput aria-label={`${r.name}: soni`} className={`${CELL_INPUT} w-24`} value={r.qty} aria-invalid={!QTY.test(normalizeQty(r.qty)) || undefined} onChange={(e) => patch(r.key, { qty: e.target.value })} />
                       </td>
                       <td className={`${TD} ${NUM}`}>
-                        <AmountInput aria-label={`${r.name}: narxi`} className={`${CELL_INPUT} w-32`} value={r.price} aria-invalid={!isDecimal(normalizeAmount(r.price)) || undefined} onChange={(e) => patch(r.key, { price: e.target.value })} />
+                        <div className="flex flex-col items-end gap-1">
+                          <AmountInput aria-label={`${r.name}: narxi`} className={`${CELL_INPUT} w-32`} value={r.price} aria-invalid={!isDecimal(normalizeAmount(r.price)) || undefined} onChange={(e) => patch(r.key, { price: e.target.value })} />
+                          {lp && (
+                            <span className={`text-xs whitespace-nowrap ${otherCurrency ? 'text-warn' : 'text-muted'}`}>
+                              Oxirgi narx: {moneyIn(lp.unit_price, lp.currency)}, {formatDate(lp.order_date)} ({lp.po_number})
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className={`${TD} ${NUM}`}>{moneyIn(fromTiyin(rowTotal(r)), po?.currency ?? currency)}</td>
+                      <td className={`${TD} ${NUM}`}>{moneyIn(fromTiyin(rowTotal(r)), activeCurrency)}</td>
                       <td className={`${TD} text-right`}>
                         <DeleteButton aria-label={`${r.name}ni olib tashlash`} onClick={() => remove(r)} />
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
                 <tfoot>
                   <tr>

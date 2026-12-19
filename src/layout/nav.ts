@@ -85,6 +85,8 @@ const CATALOG_PAGES: readonly NavChild[] = [
   { to: '/catalog/products/new', end: true, label: 'Yangi mahsulot', perms: ['catalog.manage'] },
 ]
 
+const SALES_NAV_CHILDREN = SALES_TABS.filter((t) => t.to !== '/workshop' && t.to !== '/customers')
+
 /**
  * Menu groups (compact: a heading appears only when the user sees at least one item in it).
  * Permissions mirror the backend `require` of each section's main list endpoint.
@@ -95,10 +97,16 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     title: 'Savdo',
     items: [
       { to: '/pos', label: 'Kassa', perms: ['pos.sell'], icon: IconRegister },
-      { to: '/sales', label: 'Savdo nuqtasi', perms: SALES_PERMS, icon: IconReceipt, children: SALES_TABS },
+      { to: '/sales', label: 'Savdo nuqtasi', perms: SALES_PERMS, icon: IconReceipt, children: SALES_NAV_CHILDREN },
       { to: '/exams', label: "Ko'riklar", perms: ['exam.read'], icon: IconEye, children: EXAM_PAGES },
       { to: '/customers', label: 'Mijozlar', perms: ['customer.read'], icon: IconUsers, children: CUSTOMERS_TABS },
-      { to: '/doctors', label: 'Shifokorlar', perms: ['customer.read', 'exam.read'], icon: IconUser },
+      {
+        to: '/doctors',
+        label: 'Shifokorlar',
+        perms: ['customer.read', 'exam.read'],
+        visible: (me) => !hasPerm(me, 'customer.read'),
+        icon: IconUser,
+      },
       { to: '/workshop', label: 'Ustaxona', perms: ['workshop.read'], icon: IconWrench },
       { to: '/crm', label: 'Call-center', perms: ['crm.reminder.read'], icon: IconPhone, children: CRM_TABS },
     ],

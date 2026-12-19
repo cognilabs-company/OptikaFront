@@ -1,18 +1,20 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useCreateTransfer, useTransferDestinations, useTransfers } from '@/api/stock'
 import type { Branch, TransferStatus } from '@/api/types'
+import { DateField } from '@/components/DateField'
 import { Pager } from '@/components/Pager'
-import { IconPlus, IconTruck } from '@/components/icons'
+import { IconPlus, IconSearch, IconTruck } from '@/components/icons'
 import { Select } from '@/components/Select'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageSpinner, SkeletonRows } from '@/components/ui'
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, FIELD, LABEL, PageSpinner, SkeletonRows } from '@/components/ui'
+import { FilterCard } from '@/features/reports/Filters'
 import { useCurrentBranch } from '@/lib/currentBranch'
 
 import { hasPerm } from '@/lib/permissions'
-import { useChoiceParam, usePaging } from '@/lib/urlParams'
+import { useChoiceParam, usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { TRANSFER_STATUS_LABEL, TRANSFER_STATUS_TONE } from './labels'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
@@ -20,29 +22,76 @@ import { formatDateTimeShort, formatMoney } from '@/lib/format'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const TRANSFER_STATUSES = Object.keys(TRANSFER_STATUS_LABEL) as TransferStatus[]
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const validDate = (v: string | null) => (v && ISO_DATE.test(v) && !Number.isNaN(Date.parse(v)) ? v : '')
 
 export function TransfersPage() {
   const me = useMe().data
   const { branch } = useCurrentBranch()
+  const [params] = useSearchParams()
+  const setParams = useSetParams()
   const [status, setStatus] = useChoiceParam<TransferStatus | ''>('status', TRANSFER_STATUSES, '')
+  const [text, q, setQ] = useSearchParam('q')
+  const dateFrom = validDate(params.get('from'))
+  const dateTo = validDate(params.get('to'))
+  const badRange = Boolean(dateFrom && dateTo && dateFrom > dateTo)
   const [offset, setOffset] = usePaging()
-  const transfers = useTransfers(branch?.id, status, offset)
+  const transfers = useTransfers(badRange ? undefined : branch?.id, status, offset, {
+    q,
+    dateFrom,
+    dateTo,
+  })
   if (!branch) return null
   const page = transfers.data
   const showValue = hasPerm(me, 'cost.view')
+  const hasFilters = Boolean(text || q || dateFrom || dateTo || status)
 
   return (
     <div className="flex flex-col gap-5">
       {hasPerm(me, 'transfer.manage') && <NewTransfer key={branch.id} branch={branch} />}
       <section aria-labelledby="transfers-title" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="transfers-title" className="text-base font-semibold text-ink">
-            O'tkazmalar (shu filialdan va shu filialga)
-          </h2>
+        <h2 id="transfers-title" className="text-base font-semibold text-ink">
+          O'tkazmalar (shu filialdan va shu filialga)
+        </h2>
+        <FilterCard>
+          <div className="flex w-full min-w-56 flex-col gap-1.5 sm:w-72">
+            <label htmlFor="transfer-q" className={LABEL}>
+              Qidirish
+            </label>
+            <div className="relative">
+              <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+              <input
+                id="transfer-q"
+                type="search"
+                value={text}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Raqam, mahsulot yoki shtrix-kod"
+                className={`${FIELD} pl-9`}
+                autoComplete="off"
+              />
+            </div>
+          </div>
+          <div className="w-full sm:w-44">
+            <DateField
+              label="Sanadan"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(iso) => setParams({ from: iso })}
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <DateField
+              label="Sanagacha"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(iso) => setParams({ to: iso })}
+              error={badRange ? 'Boshlanish sanasi oxiridan keyin' : undefined}
+            />
+          </div>
           <Select
             id="transfer-status"
             label="Holat"
-            className="w-full sm:w-56"
+            className="w-full sm:w-52"
             value={status}
             onChange={(v) => setStatus(v as TransferStatus | '')}
             options={[
@@ -50,12 +99,25 @@ export function TransfersPage() {
               ...Object.entries(TRANSFER_STATUS_LABEL).map(([k, v]) => ({ value: k, label: v })),
             ]}
           />
-        </div>
-        {transfers.isError && (
+          {hasFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setQ('')
+                setParams({ q: '', status: '', from: '', to: '' })
+              }}
+            >
+              Tozalash
+            </Button>
+          )}
+        </FilterCard>
+        {badRange && <ErrorState message="Boshlanish sanasi oxiridan keyin" />}
+        {!badRange && transfers.isError && (
           <ErrorState message={errorMessage(transfers.error)} onRetry={() => void transfers.refetch()} />
         )}
-        {transfers.isPending && <SkeletonRows />}
-        {page && page.items.length === 0 && (
+        {!badRange && transfers.isPending && <SkeletonRows />}
+        {!badRange && page && page.items.length === 0 && (
           <EmptyState
             icon={<IconTruck size={22} />}
             title="O'tkazma yo'q"

@@ -39,6 +39,7 @@ export function OrdersPage() {
   const staff = useSalesStaff().data ?? []
   const methods = useSaleMethods().data ?? []
   const branches = useBranches().data ?? []
+  const showBranch = branches.length > 1
   const sellerId = staff.some((e) => e.id === params.get('seller')) ? (params.get('seller') ?? '') : ''
   const methodId = methods.some((m) => m.id === params.get('method')) ? (params.get('method') ?? '') : ''
   const [openId, setOpenId] = useState<string | null>(null)
@@ -93,12 +94,12 @@ export function OrdersPage() {
       {page && page.items.length > 0 && (
         <>
           <ScrollArea className={WRAP} aria-busy={orders.isPlaceholderData || undefined}>
-            <table className={`${TABLE} min-w-[64rem]`}>
+            <table className={`${TABLE} ${showBranch ? 'min-w-[64rem]' : 'min-w-[52rem]'}`}>
               <thead>
                 <tr>
                   <th className={TH}>Raqam</th>
                   <th className={TH}>Sana</th>
-                  <th className={TH}>Filial</th>
+                  {showBranch && <th className={TH}>Filial</th>}
                   <th className={TH}>Kassir</th>
                   <th className={TH}>Mijoz</th>
                   <th className={TH}>Holat</th>
@@ -121,7 +122,7 @@ export function OrdersPage() {
                       </button>
                     </td>
                     <td className={`${TD} whitespace-nowrap`}>{formatDateTime(o.completed_at ?? o.created_at)}</td>
-                    <td className={TD}>{branchName(o.branch_id)}</td>
+                    {showBranch && <td className={TD}>{branchName(o.branch_id)}</td>}
                     <td className={`${TD} whitespace-nowrap`}>{o.seller_name ?? '—'}</td>
                     <td className={`${TD} whitespace-nowrap`}>
                       {o.customer_name ?? <span className="text-muted">—</span>}

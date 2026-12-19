@@ -45,12 +45,14 @@ const useModeStore = create<ModeState>()(
   ),
 )
 
-/** The signed-in user's mode (full until they pick demo) and its setter. */
+/** The signed-in user's mode (always full except for superusers) and its setter. */
 export function useViewMode(): [ViewMode, (m: ViewMode) => void] {
-  const userId = useMe().data?.user.id
-  const mode = useModeStore((s) => (userId ? s.byUser[userId] : undefined)) ?? 'full'
+  const me = useMe().data
+  const userId = me?.user.id
+  const isSuperuser = Boolean(me?.user.is_superuser)
+  const stored = useModeStore((s) => (userId ? s.byUser[userId] : undefined)) ?? 'full'
   const setMode = useModeStore((s) => s.set)
-  return [mode, (m) => userId && setMode(userId, m)]
+  return [isSuperuser ? stored : 'full', (m) => isSuperuser && userId && setMode(userId, m)]
 }
 
 /** `hidden(path)`: true when the current mode hides that page (for menus and tabs). */

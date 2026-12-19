@@ -27,7 +27,7 @@ export function DoctorPage() {
           title="Shifokor"
           crumbs={[{ label: 'Shifokorlar', to: '/doctors' }, { label: "Ma'lumot" }]}
         />
-        <Alert tone="info">Shifokor komissiyasi va statistikasi faqat ruxsati (`commission.read`) bor foydalanuvchilarga ko‘rinadi.</Alert>
+        <Alert tone="info">Bu bo'limga ruxsatingiz yo'q</Alert>
       </div>
     )
   }

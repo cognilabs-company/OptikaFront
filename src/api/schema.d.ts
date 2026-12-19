@@ -1503,6 +1503,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders/last-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shu yetkazib beruvchidan oxirgi xarid narxi (yangi qatorga taklif) */
+        get: operations["last_prices_api_v1_purchase_orders_last_prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/{po_id}": {
         parameters: {
             query?: never;
@@ -5006,6 +5023,25 @@ export interface components {
          * @enum {string}
          */
         Lang: "uz" | "ru" | "tg";
+        /** LastPriceOut */
+        LastPriceOut: {
+            /**
+             * Variant Id
+             * Format: uuid
+             */
+            variant_id: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Order Date
+             * Format: date
+             */
+            order_date: string;
+            /** Po Number */
+            po_number: string;
+        };
         /**
          * LensDesign
          * @enum {string}
@@ -11596,6 +11632,10 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["TransferStatus"] | null;
                 branch_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                /** @description O'tkazma raqami yoki ichidagi mahsulot nomi/shtrix-kodi */
+                q?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -12036,6 +12076,10 @@ export interface operations {
                 status?: components["schemas"]["POStatus"] | null;
                 supplier_id?: string | null;
                 branch_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                /** @description Buyurtma raqami yoki yetkazib beruvchi nomi */
+                q?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -12085,6 +12129,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["POOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_prices_api_v1_purchase_orders_last_prices_get: {
+        parameters: {
+            query: {
+                supplier_id: string;
+                variant_id: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastPriceOut"][];
                 };
             };
             /** @description Validation Error */

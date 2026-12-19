@@ -35,7 +35,9 @@ type ActiveFilter = 'yes' | 'no' | 'all'
 export function DoctorsPage() {
   const me = useMe().data
   const canManage = hasPerm(me, 'doctor.manage')
-  const branches = useBranches().data ?? []
+  const canReadCommission = hasPerm(me, 'commission.read')
+  const branchesQuery = useBranches()
+  const branches = branchesQuery.data ?? []
   const [text, q, setQ] = useSearchParam('q')
   const [params] = useSearchParams()
   const setParams = useSetParams()
@@ -120,12 +122,21 @@ export function DoctorsPage() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((d) => (
+              {list.data.map((d) => {
+                const knownBranches = d.branch_ids
+                  .map((id) => ({ id, name: branchName(id) }))
+                  .filter((b): b is { id: string; name: string } => Boolean(b.name))
+                const hiddenBranches = d.branch_ids.length - knownBranches.length
+                return (
                 <tr key={d.id}>
                   <td className={`${TD} font-medium`}>
-                    <Link to={`/doctors/${d.id}`} className="text-coat hover:underline">
-                      {d.full_name}
-                    </Link>
+                    {canReadCommission ? (
+                      <Link to={`/doctors/${d.id}`} className="text-coat hover:underline">
+                        {d.full_name}
+                      </Link>
+                    ) : (
+                      d.full_name
+                    )}
                   </td>
                   <td className={TD}>{d.clinic ?? '—'}</td>
                   <td className={`${TD} whitespace-nowrap`}>
@@ -134,13 +145,18 @@ export function DoctorsPage() {
                   <td className={TD}>
                     {d.branch_ids.length === 0 ? (
                       <Badge tone="muted">Hamma filialda</Badge>
+                    ) : branchesQuery.isPending ? (
+                      <span className="text-muted">…</span>
                     ) : (
                       <div className="flex flex-wrap gap-1">
-                        {d.branch_ids.map((id) => (
-                          <Badge key={id} tone="neutral">
-                            {branchName(id) ?? '—'}
+                        {knownBranches.map((b) => (
+                          <Badge key={b.id} tone="neutral">
+                            {b.name}
                           </Badge>
                         ))}
+                        {hiddenBranches > 0 && (
+                          <Badge tone="muted">+{hiddenBranches} filial</Badge>
+                        )}
                       </div>
                     )}
                   </td>
@@ -153,7 +169,8 @@ export function DoctorsPage() {
                     </td>
                   )}
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </ScrollArea>

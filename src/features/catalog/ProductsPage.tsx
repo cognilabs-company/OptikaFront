@@ -22,6 +22,7 @@ import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
 import { TYPE_LABEL } from './labels'
+import { ProductThumb } from './ProductThumb'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const TYPES = Object.keys(TYPE_LABEL) as ProductType[]
@@ -156,9 +157,12 @@ export function ProductsPage() {
               {page.items.map((p) => (
                 <tr key={p.id}>
                   <td className={TD}>
-                    <Link className="font-medium text-coat hover:underline" to={`/catalog/products/${p.id}`}>
-                      {p.name}
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <ProductThumb src={p.thumb_url} size="sm" />
+                      <Link className="font-medium text-coat hover:underline" to={`/catalog/products/${p.id}`}>
+                        {p.name}
+                      </Link>
+                    </div>
                   </td>
                   <td className={TD}>{categoryName(p.category_id)}</td>
                   <td className={TD}>{brandName(p.brand_id ?? null)}</td>
