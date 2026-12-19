@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { useAddRate, useRates } from '@/api/accounting'
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
+import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { IconCoins, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Badge, Button, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { FilterCard } from '@/features/reports/Filters'
 import { todayIso } from '@/lib/dates'
 import { formatDate, formatQty } from '@/lib/format'
@@ -92,7 +93,7 @@ function RateModal({ onClose }: { onClose: () => void }) {
       >
         <Select label="Valyuta" value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
         <DateField label="Sana" value={date} onChange={setDate} />
-        <TextField label="Kurs (1 birlik = ? so'm)" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} required />
+        <AmountField label="Kurs (1 birlik = ? so'm)" value={rate} onChange={(e) => setRate(e.target.value)} required />
         <ErrorAlert error={add.error} />
       </form>
     </Modal>

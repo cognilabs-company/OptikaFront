@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { type Decl, type PurchaseOrder, useConfirmDecl, useCreateDecl, useCustoms, usePoOptions, useVariantNames } from '@/api/purchase'
+import { AmountField, AmountInput } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
@@ -254,8 +255,8 @@ function DeclModal({ pos, presetPo, onClose }: { pos: PurchaseOrder[]; presetPo:
             options={pos.filter((p) => p.status !== 'cancelled').map((p) => ({ value: p.id, label: p.number, hint: p.currency }))}
           />
           <DateField label="Sana" value={date} onChange={setDate} />
-          <TextField label="CBU kursi" hint="Bo'sh = sanadagi kurs" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
-          <TextField label="Yig'im (so'm)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+          <AmountField label="CBU kursi" hint="Bo'sh = sanadagi kurs" value={rate} onChange={(e) => setRate(e.target.value)} />
+          <AmountField label="Yig'im (so'm)" value={fee} onChange={(e) => setFee(e.target.value)} />
           <div className="flex items-end pb-2">
             <Checkbox label="QQS qaytariladi" checked={recoverable} onChange={(e) => setRecoverable(e.target.checked)} />
           </div>
@@ -281,14 +282,24 @@ function DeclModal({ pos, presetPo, onClose }: { pos: PurchaseOrder[]; presetPo:
                     <td className={TD}>{names?.get(r.variantId)?.name ?? '…'}</td>
                     {(['qty', 'value', 'duty', 'excise', 'vat'] as const).map((k) => (
                       <td key={k} className={TD}>
-                        <input
-                          aria-label={`${names?.get(r.variantId)?.name ?? 'Qator'}: ${{ qty: 'soni', value: 'bojxona qiymati', duty: 'boj %', excise: 'aksiz %', vat: 'QQS %' }[k]}`}
-                          inputMode="decimal"
-                          value={r[k]}
-                          aria-invalid={!dec(r[k]) || undefined}
-                          onChange={(e) => patch(i, { [k]: e.target.value })}
-                          className="h-9 w-24 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums aria-invalid:border-danger"
-                        />
+                        {k === 'value' || k === 'qty' ? (
+                          <AmountInput
+                            aria-label={`${names?.get(r.variantId)?.name ?? 'Qator'}: ${k === 'value' ? 'bojxona qiymati' : 'soni'}`}
+                            value={r[k]}
+                            aria-invalid={!dec(r[k]) || undefined}
+                            onChange={(e) => patch(i, { [k]: e.target.value })}
+                            className={`h-9 ${k === 'value' ? 'w-28' : 'w-24'} rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums aria-invalid:border-danger`}
+                          />
+                        ) : (
+                          <input
+                            aria-label={`${names?.get(r.variantId)?.name ?? 'Qator'}: ${{ qty: 'soni', value: 'bojxona qiymati', duty: 'boj %', excise: 'aksiz %', vat: 'QQS %' }[k]}`}
+                            inputMode="decimal"
+                            value={r[k]}
+                            aria-invalid={!dec(r[k]) || undefined}
+                            onChange={(e) => patch(i, { [k]: e.target.value })}
+                            className="h-9 w-24 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums aria-invalid:border-danger"
+                          />
+                        )}
                       </td>
                     ))}
                     <td className={TD}>

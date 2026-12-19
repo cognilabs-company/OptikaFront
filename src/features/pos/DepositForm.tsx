@@ -6,7 +6,7 @@ import { Alert, Button } from '@/components/ui'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { cashFirst } from '@/features/pos/orderLabels'
 import { formatMoney } from '@/lib/format'
-import { fromTiyin, isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
+import { fromTiyin, isDecimal, normalizeAmount, toInputDecimal, toTiyin } from '@/lib/money'
 
 /** The first deposit must reach the till's minimum: a percent of the total or a fixed sum, whichever is larger. */
 function minimumDeposit(order: Order, register: Register): bigint {
@@ -88,7 +88,7 @@ export function DepositForm({
             aria-describedby={problem ? `${id}-p` : undefined}
           />
         </div>
-        <Button variant="secondary" className="mb-px" onClick={() => setAmount(fromTiyin(min))}>
+        <Button variant="secondary" className="mb-px" onClick={() => setAmount(toInputDecimal(fromTiyin(min)))}>
           Minimal
         </Button>
       </div>

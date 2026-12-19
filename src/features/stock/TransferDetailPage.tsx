@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
+import { AmountInput } from '@/components/AmountInput'
 import { useAvailability } from '@/api/pos'
 import {
   useCancelTransfer,
@@ -204,11 +205,10 @@ function DraftLines({ t }: { t: Transfer }) {
                     <td className={`${TD} ${NUM}`}>{have != null ? formatQty(have) : '—'}</td>
                     <td className={`${TD} ${NUM}`}>
                       {canManage ? (
-                        <input
+                        <AmountInput
                           aria-label={`${r.name}: soni`}
                           aria-invalid={bad || undefined}
                           aria-describedby={bad ? `err-${r.variantId}` : undefined}
-                          inputMode="decimal"
                           disabled={busy}
                           className={`${CELL_INPUT} w-28`}
                           value={r.qty}
@@ -366,11 +366,10 @@ function SentTransfer({ t }: { t: Transfer }) {
                   <td className={`${TD} ${NUM}`}>{formatQty(l.qty)}</td>
                   {canReceive && (
                     <td className={`${TD} ${NUM}`}>
-                      <input
+                      <AmountInput
                         aria-label={`${l.variant_name}: keldi`}
                         aria-invalid={bad || undefined}
                         aria-describedby={bad ? `err-${l.id}` : undefined}
-                        inputMode="decimal"
                         disabled={busy}
                         className={`${CELL_INPUT} w-28`}
                         value={v}

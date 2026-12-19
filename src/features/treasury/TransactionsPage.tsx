@@ -4,6 +4,7 @@ import { useMe } from '@/api/auth'
 import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { type FlowType, type Tx, useCreateTx, useFinAccounts, useTransactions, useTxAction, useTxCategories } from '@/api/treasury'
+import { AmountField, AmountInput } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
@@ -239,7 +240,7 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
           <Select label="Turi" value={type} onChange={(v) => { setType(v as FlowType); setLines([blank('')]) }} options={Object.entries(FLOW_LABEL).map(([value, label]) => ({ value, label }))} />
           <Select label={type === 'income' ? 'Qaysi hisobga' : 'Qaysi hisobdan'} value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: a.currency }))} />
           <DateField label="Sana" value={date} onChange={setDate} />
-          {account && account.currency !== 'UZS' && <TextField label={`Kurs (1 ${account.currency} = ? so'm)`} hint="Bo'sh = CBU kursi" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
+          {account && account.currency !== 'UZS' && <AmountField label={`Kurs (1 ${account.currency} = ? so'm)`} hint="Bo'sh = CBU kursi" value={rate} onChange={(e) => setRate(e.target.value)} />}
         </div>
         <ScrollArea className={WRAP}>
           <table className={TABLE}>
@@ -261,7 +262,7 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
                     <Select label={`${i + 1}-qator: filial`} hideLabel value={l.branchId} onChange={(v) => patch(l.key, { branchId: v })} options={[{ value: '', label: 'Hisob filiali' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} />
                   </td>
                   <td className={`${TD} ${NUM}`}>
-                    <input aria-label={`${i + 1}-qator: summa`} inputMode="decimal" className={`${CELL_INPUT} w-36`} value={l.amount} aria-invalid={(l.amount !== '' && !amountOk(l.amount)) || undefined} onChange={(e) => patch(l.key, { amount: e.target.value })} />
+                    <AmountInput aria-label={`${i + 1}-qator: summa`} className={`${CELL_INPUT} w-36`} value={l.amount} aria-invalid={(l.amount !== '' && !amountOk(l.amount)) || undefined} onChange={(e) => patch(l.key, { amount: e.target.value })} />
                   </td>
                   <td className={`${TD} text-right`}>
                     <DeleteButton aria-label={`${i + 1}-qatorni olib tashlash`} disabled={lines.length <= 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />

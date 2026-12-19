@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { type CustomerFull, type CustomerPatch, useDistricts, useRegions } from '@/api/customers'
+import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
 import { Alert, Button, TextAreaField, TextField } from '@/components/ui'
@@ -193,9 +194,8 @@ export function CustomerForm({
           hint="Telegram va SMS xabarlari shu tilda ketadi"
         />
         {withCredit && (
-          <TextField
+          <AmountField
             label="Nasiya limiti (so'm)"
-            inputMode="decimal"
             placeholder="Bo'sh = standart limit"
             value={draft.credit_limit}
             onChange={(e) => set('credit_limit', e.target.value)}

@@ -1,10 +1,11 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { errorMessage, httpStatus } from '@/api/errors'
 import { draftState, receiptUrl, useCancelDraft, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
-import { IconCheck, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
+import { AmountInput } from '@/components/AmountInput'
+import { IconCheck, IconClose, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
@@ -13,7 +14,7 @@ import { Segmented } from '@/components/Segmented'
 import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { confirmAction } from '@/lib/confirm'
 import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from '@/features/pos/discount'
-import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toTiyin } from '@/lib/money'
+import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toInputDecimal, toTiyin } from '@/lib/money'
 import { formatMoney, formatPercent, formatQty } from '@/lib/format'
 
 /**
@@ -293,14 +294,16 @@ export function PaymentForm({
 }) {
   const problemId = useId()
   const sorted = [...methods].sort((a, b) => METHOD_ORDER[a.type] - METHOD_ORDER[b.type])
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   // to collect now: total minus deposits already taken (due_amount is the credit balance AFTER paying, not this)
   const due = toTiyin(order.amount_total) - toTiyin(order.deposit_total)
 
   const parsed = sorted.map((m) => {
-    const raw = normalizeAmount(amounts[m.id] ?? '')
+    const active = selectedIds.includes(m.id)
+    const raw = active ? normalizeAmount(amounts[m.id] ?? '') : ''
     const ok = raw === '' || (isDecimal(raw) && toTiyin(raw) >= 0n)
-    return { m, raw, ok, value: ok && raw !== '' ? toTiyin(raw) : 0n }
+    return { m, active, raw, ok, value: ok && raw !== '' ? toTiyin(raw) : 0n }
   })
   const paid = parsed.reduce((s, p) => s + p.value, 0n)
   const cashPaid = parsed.filter((p) => p.m.type === 'cash').reduce((s, p) => s + p.value, 0n)
@@ -314,11 +317,47 @@ export function PaymentForm({
   else if (change > cashPaid) problem = "Ortiqcha to'lov faqat naqd puldan qaytim bo'lishi mumkin"
   else if (creditUsed && !hasCustomer) problem = 'Nasiya uchun mijoz tanlang'
 
+  const addOrFillMethod = (m: PayMethod) => {
+    const others = parsed.filter((p) => p.m.id !== m.id).reduce((s, p) => s + p.value, 0n)
+    const rest = due - others
+    setSelectedIds((prev) => (prev.includes(m.id) ? prev : [...prev, m.id]))
+    if (rest > 0n) {
+      setAmounts((a) => ({ ...a, [m.id]: toInputDecimal(fromTiyin(rest)) }))
+    }
+  }
+
+  const removeMethod = (methodId: string) => {
+    setSelectedIds((prev) => prev.filter((id) => id !== methodId))
+    setAmounts((a) => {
+      const next = { ...a }
+      delete next[methodId]
+      return next
+    })
+  }
+
   const fillRest = (methodId: string) => {
     const others = parsed.filter((p) => p.m.id !== methodId).reduce((s, p) => s + p.value, 0n)
     const rest = due - others
-    setAmounts((a) => ({ ...a, [methodId]: rest > 0n ? fromTiyin(rest) : '' }))
+    setAmounts((a) => ({ ...a, [methodId]: rest > 0n ? toInputDecimal(fromTiyin(rest)) : '' }))
   }
+
+  // F1–F4 shortcuts (Billz style) for instant single-tap / hotkey payment selection
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const match = /^F([1-4])$/.exec(e.key)
+      if (!match) return
+      const idx = Number(match[1]) - 1
+      const m = sorted[idx]
+      if (!m) return
+      if (m.type === 'credit' && !hasCustomer) return
+      e.preventDefault()
+      addOrFillMethod(m)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const activeRows = parsed.filter((p) => p.active)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -327,49 +366,112 @@ export function PaymentForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {/* the one big number on the screen: what the customer pays now */}
-      <div className="flex flex-col gap-1">
-        <span className="text-sm text-muted">To'lanadi ({order.number})</span>
-        <output className="text-2xl font-bold sm:text-display tracking-tight text-ink tabular-nums" aria-live="polite">
-          {formatMoney(due)}
-        </output>
-        {toTiyin(order.discount_total) > 0n && (
-          <div className="text-sm text-muted tabular-nums">Chegirma: {formatMoney(order.discount_total)}</div>
-        )}
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+      {/* Header: Total vs Remaining (Billz style) */}
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line-soft bg-paper p-3 tabular-nums">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs text-muted">Jami ({order.number})</span>
+          <output className="text-lg font-bold text-ink" aria-live="polite">
+            {formatMoney(due)}
+          </output>
+        </div>
+        <div className="flex flex-col gap-0.5 text-right">
+          <span className="text-xs text-muted">Qoldi</span>
+          <output
+            className={`text-lg font-bold ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
+            aria-live="polite"
+          >
+            {remaining <= 0n ? formatMoney(0n) : formatMoney(remaining)}
+          </output>
+        </div>
       </div>
-      <div className="flex flex-col gap-2">
-        {parsed.map(({ m, ok }) => {
-          const inputId = `${problemId}-${m.id}`
+      {toTiyin(order.discount_total) > 0n && (
+        <div className="-mt-1 text-xs text-muted tabular-nums">Chegirma: {formatMoney(order.discount_total)}</div>
+      )}
+
+      {/* Big touch-friendly payment method picker (Billz F1–F4 cards) */}
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="To'lov usullari">
+        {sorted.map((m, idx) => {
+          const isSelected = selectedIds.includes(m.id)
+          const disabledCredit = m.type === 'credit' && !hasCustomer
           return (
-            <div
+            <button
               key={m.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border border-line-soft bg-paper px-3 py-2"
+              type="button"
+              disabled={disabledCredit}
+              onClick={() => addOrFillMethod(m)}
+              className={`flex min-h-12 items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-45 ${
+                isSelected
+                  ? 'border-coat bg-coat-soft text-coat-strong'
+                  : 'border-line bg-surface text-ink hover:border-field hover:bg-paper'
+              }`}
             >
-              <label htmlFor={inputId} className="min-w-24 flex-1 text-sm font-medium text-ink">
-                {m.name}
-              </label>
-              <input
-                id={inputId}
-                value={amounts[m.id] ?? ''}
-                onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-invalid={!ok || undefined}
-                className={`${FIELD} w-40 text-right text-base tabular-nums`}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => fillRest(m.id)}
-                aria-label={`${m.name}: qolgan summa`}
-              >
-                Qolgani
-              </Button>
-            </div>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{m.name}</span>
+                {idx < 4 && (
+                  <kbd className="hidden rounded-sm border border-line bg-paper px-1 text-[10px] font-normal text-muted sm:inline">
+                    F{idx + 1}
+                  </kbd>
+                )}
+              </span>
+              <IconPlus size={15} className={`shrink-0 ${isSelected ? 'text-coat' : 'text-muted'}`} />
+            </button>
           )
         })}
       </div>
+
+      {/* Selected payment method cards with one-tap remove × */}
+      {activeRows.length === 0 ? (
+        <p className="rounded-md border border-dashed border-line py-3 text-center text-xs text-muted">
+          To'lov usulini tanlang (F1–F4 yoki bosing)
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {activeRows.map(({ m, ok }) => {
+            const inputId = `${problemId}-${m.id}`
+            return (
+              <div
+                key={m.id}
+                className="flex flex-col gap-2 rounded-md border border-coat-tint bg-surface p-3 shadow-card"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor={inputId} className="text-sm font-semibold text-ink">
+                    {m.name}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {remaining > 0n && (
+                      <button
+                        type="button"
+                        onClick={() => fillRest(m.id)}
+                        className="rounded-sm bg-coat-soft px-2 py-0.5 text-xs font-medium text-coat-strong hover:bg-coat-tint"
+                      >
+                        Qolgani
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`${m.name}: olib tashlash`}
+                      onClick={() => removeMethod(m.id)}
+                      className="flex size-7 items-center justify-center rounded-sm text-muted hover:bg-danger-soft hover:text-danger"
+                    >
+                      <IconClose size={15} />
+                    </button>
+                  </div>
+                </div>
+                <AmountInput
+                  id={inputId}
+                  value={amounts[m.id] ?? ''}
+                  onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
+                  aria-invalid={!ok || undefined}
+                  onFocus={(e) => e.target.select()}
+                  className={`${FIELD} h-11 text-right text-lg font-semibold tabular-nums`}
+                />
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {change > 0n && cashPaid >= change && (
         <div
           className="flex items-baseline justify-between gap-3 rounded-md border border-ok/30 bg-ok-soft px-3 py-2 font-semibold text-ok tabular-nums"
@@ -379,16 +481,7 @@ export function PaymentForm({
           <span className="text-2xl">{formatMoney(change)}</span>
         </div>
       )}
-      {remaining > 0n && paid > 0n && (
-        <div
-          className="flex items-baseline justify-between gap-3 rounded-md border border-danger-line bg-danger-soft px-3 py-2 font-semibold text-danger tabular-nums"
-          aria-hidden="true"
-        >
-          <span className="text-base">Yetishmayapti</span>
-          <span className="text-2xl">{formatMoney(remaining)}</span>
-        </div>
-      )}
-      <p id={problemId} className="min-h-5 text-sm text-muted" aria-live="polite">
+      <p id={problemId} className="min-h-5 text-xs text-muted" aria-live="polite">
         {problem}
       </p>
       {error && <Alert>{error}</Alert>}
@@ -516,11 +609,9 @@ function ReceiptDiscount({
         <label htmlFor={id} className="sr-only">
           {by === 'amount' ? 'Umumiy chegirma summasi' : 'Yakuniy jami summa'}
         </label>
-        <input
+        <AmountInput
           id={id}
           value={text}
-          inputMode="decimal"
-          autoComplete="off"
           placeholder={by === 'amount' ? 'masalan 20 000' : 'masalan 300 000'}
           onChange={(e) => setText(e.target.value)}
           aria-invalid={(text !== '' && !ok) || undefined}

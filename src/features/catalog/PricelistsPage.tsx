@@ -11,6 +11,7 @@ import {
   useSavePriceList,
 } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
+import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
@@ -367,9 +368,8 @@ function ItemEditor({
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
-        <TextField
+        <AmountField
           label="Qat'iy narx (so'm)"
-          inputMode="decimal"
           value={item.fixed_price}
           onChange={(e) => onChange({ fixed_price: e.target.value })}
         />
@@ -379,7 +379,7 @@ function ItemEditor({
           value={item.discount_pct}
           onChange={(e) => onChange({ discount_pct: e.target.value })}
         />
-        <TextField label="Minimal miqdor" inputMode="decimal" value={item.min_qty} onChange={(e) => onChange({ min_qty: e.target.value })} />
+        <AmountField label="Minimal miqdor" value={item.min_qty} onChange={(e) => onChange({ min_qty: e.target.value })} />
         <DateField label="Boshlanish sanasi" value={item.date_from} onChange={(v) => onChange({ date_from: v })} max={item.date_to || undefined} />
         <DateField label="Tugash sanasi" value={item.date_to} onChange={(v) => onChange({ date_to: v })} min={item.date_from || undefined} />
       </div>

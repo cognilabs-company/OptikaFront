@@ -70,6 +70,33 @@ export function normalizeAmount(raw: string): string {
   return raw.replace(/[\s\u00a0]/g, '').replace(',', '.')
 }
 
+const INPUT_NUM_RE = /^(-?)(\d*)([.,]\d*)?$/
+
+/** "5000000" -> "5 000 000", "1250000,5" -> "1 250 000,5". Leaves invalid text untouched so validation shows errors. */
+export function formatAmountInput(raw: string): string {
+  const clean = raw.replace(/[\s\u00a0]/g, '')
+  const m = INPUT_NUM_RE.exec(clean)
+  if (!m) return raw
+  const [, sign = '', intPart = '', fracPart = ''] = m
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+  return `${sign}${grouped}${fracPart}`
+}
+
+/** Caret index in `formatted` matching the same count of non-space chars before `rawCaret` in `raw`. */
+export function caretAfterAmountFormat(raw: string, rawCaret: number, formatted: string): number {
+  const before = raw.slice(0, rawCaret).replace(/[\s\u00a0]/g, '').length
+  if (before === 0) return 0
+  let seen = 0
+  for (let i = 0; i < formatted.length; i++) {
+    const ch = formatted[i]
+    if (ch !== ' ' && ch !== '\u00a0') {
+      seen++
+      if (seen === before) return i + 1
+    }
+  }
+  return formatted.length
+}
+
 /** Quantity typed on a phone keypad: "2,5" -> "2.5" (spaces dropped). */
 export function normalizeQty(raw: string): string {
   return raw.replace(/\s/g, '').replace(',', '.')

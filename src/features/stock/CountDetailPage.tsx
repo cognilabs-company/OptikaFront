@@ -5,6 +5,7 @@ import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useApplyCount, useCancelCount, useCount, useSaveCountLines } from '@/api/stock'
 import type { Count, CountLineSet, Variant } from '@/api/types'
+import { AmountInput } from '@/components/AmountInput'
 import { ShowMore } from '@/components/ShowMore'
 import { IconCheck, IconSearch } from '@/components/icons'
 import { Alert, Badge, Button, Card, ErrorState, LABEL, PageSpinner, StatCard } from '@/components/ui'
@@ -364,11 +365,10 @@ const CountRow = memo(function CountRow({
       <td className={`${TD} ${NUM}`}>
         {open ? (
           <>
-            <input
+            <AmountInput
               aria-label={`${name}${lot ? ` (${lot})` : ''}: sanaldi`}
               aria-invalid={bad || undefined}
               aria-describedby={bad ? errId : undefined}
-              inputMode="decimal"
               disabled={busy}
               className={`${CELL_INPUT} w-28`}
               value={v}

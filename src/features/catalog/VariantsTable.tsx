@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { type ProductFull, type VariantBrief, useUpdateVariant } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
+import { AmountInput } from '@/components/AmountInput'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
@@ -114,9 +115,8 @@ function VariantRowEditor({
           <input aria-label={`${name}: SKU`} className={CELL} value={sku} onChange={(e) => setSku(e.target.value)} aria-invalid={fail?.fields.sku ? true : undefined} />
         </td>
         <td className={`${TD} ${NUM}`}>
-          <input
+          <AmountInput
             aria-label={`${name}: narx farqi`}
-            inputMode="decimal"
             className={`${CELL} text-right`}
             value={extra}
             onChange={(e) => setExtra(e.target.value)}

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { type FinTransfer, useCreateFinTransfer, useFinAccounts, useFinTransferAction, useFinTransfers } from '@/api/treasury'
+import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
@@ -164,9 +165,9 @@ function TransferModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: 
         <div className="grid gap-3 sm:grid-cols-2">
           <Select label="Qaysi hisobdan" value={from} onChange={setFrom} options={opts} />
           <Select label="Qaysi hisobga" value={to} onChange={setTo} options={opts.filter((o) => o.value !== from)} />
-          <TextField label={`Beriladigan summa${a ? ` (${a.currency})` : ''}`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-          {exchange && b && <TextField label={`Olinadigan summa (${b.currency})`} hint="Valyuta ayirboshlash: kurs farqi avtomatik hisoblanadi" inputMode="decimal" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} required />}
-          <TextField label="Komissiya" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0" />
+          <AmountField label={`Beriladigan summa${a ? ` (${a.currency})` : ''}`} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          {exchange && b && <AmountField label={`Olinadigan summa (${b.currency})`} hint="Valyuta ayirboshlash: kurs farqi avtomatik hisoblanadi" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} required />}
+          <AmountField label="Komissiya" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0" />
           <DateField label="Sana" value={date} onChange={setDate} />
         </div>
         <Checkbox label="Filiallararo qarzni yopish" hint="Eng eski qarzdan boshlab yopiladi" checked={settle} onChange={(e) => setSettle(e.target.checked)} />
