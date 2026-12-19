@@ -313,6 +313,11 @@ function CountSheet({ count }: { count: Count }) {
               Bekor qilish
             </Button>
           </div>
+          {!canApply && (
+            <p className="text-xs font-medium text-muted">
+              Qo'llashni menejer tasdiqlaydi.
+            </p>
+          )}
           {uncounted > 0 && canApply && !uncountedAsZero && (
             <p className="text-xs text-muted">
               Qo'llash uchun hamma qatorni sanang yoki "Sanalmaganlar = 0" ni belgilang.

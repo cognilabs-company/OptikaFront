@@ -53,7 +53,8 @@ export function BalancesPage() {
                 <th className={TH}>Filial</th>
                 <th className={`${TH} ${NUM}`}>Hisoblangan</th>
                 <th className={`${TH} ${NUM}`}>To'langan</th>
-                <th className={`${TH} ${NUM}`}>Qarzimiz</th>
+                <th className={`${TH} ${NUM}`}>Kutilmoqda</th>
+                <th className={`${TH} ${NUM}`}>Qarzimiz (faol)</th>
                 {canPay && <th className={TH}><span className="sr-only">Amallar</span></th>}
               </tr>
             </thead>
@@ -65,6 +66,9 @@ export function BalancesPage() {
                   <td className={TD}>{branchName(b.branch_id)}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(b.accrued)}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(b.paid)}</td>
+                  <td className={`${TD} ${NUM} ${toTiyin(b.pending) > 0n ? 'text-warn' : 'text-muted'}`}>
+                    {toTiyin(b.pending) > 0n ? formatMoney(b.pending) : '—'}
+                  </td>
                   <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(b.balance)}</td>
                   {canPay && (
                     <td className={`${TD} text-right`}>

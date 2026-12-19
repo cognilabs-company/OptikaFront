@@ -25,7 +25,7 @@ export interface CustomerFormValues {
   inn: string | null
   lang: Lang
   note: string | null
-  credit_limit: string
+  credit_limit?: string
 }
 
 /**
@@ -74,7 +74,7 @@ export function CustomerForm({
     inn: customer?.inn ?? '',
     lang: customer?.lang ?? 'uz',
     note: customer?.note ?? '',
-    credit_limit: '0',
+    credit_limit: '',
   })
   const [localError, setLocalError] = useState<string | null>(null)
   const region = draft.region ?? initialRegion
@@ -88,7 +88,9 @@ export function CustomerForm({
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft.full_name.trim()) return setLocalError('F.I.Sh.ni kiriting')
-    if (withCredit && !isDecimal(normalizeAmount(draft.credit_limit))) return setLocalError("Nasiya limiti noto'g'ri")
+    const creditText = draft.credit_limit.trim()
+    if (withCredit && creditText !== '' && !isDecimal(normalizeAmount(creditText)))
+      return setLocalError("Nasiya limiti noto'g'ri")
     setLocalError(null)
     onSubmit({
       full_name: draft.full_name.trim(),
@@ -102,7 +104,8 @@ export function CustomerForm({
       inn: orNull(draft.inn),
       lang: draft.lang,
       note: orNull(draft.note),
-      credit_limit: withCredit ? normalizeAmount(draft.credit_limit) : '0',
+      // Omit credit_limit when left empty so backend applies customer.default_credit_limit
+      ...(withCredit && creditText !== '' ? { credit_limit: normalizeAmount(creditText) } : {}),
     })
   }
 
@@ -193,6 +196,7 @@ export function CustomerForm({
           <TextField
             label="Nasiya limiti (so'm)"
             inputMode="decimal"
+            placeholder="Bo'sh = standart limit"
             value={draft.credit_limit}
             onChange={(e) => set('credit_limit', e.target.value)}
             error={err('credit_limit')}

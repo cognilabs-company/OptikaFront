@@ -14,7 +14,7 @@ interface Def {
   key: string
   title: string
   hint: string
-  kind: 'bool' | 'base' | 'date' | 'int' | 'text'
+  kind: 'bool' | 'base' | 'date' | 'int' | 'money' | 'text'
   /** what the backend uses while the key is not set */
   fallback: Value
 }
@@ -26,6 +26,7 @@ const DEFS: Def[] = [
   { key: 'commission.lock_date', title: 'Komissiya qulf sanasi', hint: 'Shu sanagacha komissiya qayta hisoblanmaydi. Bo‘sh = qulf yo‘q.', kind: 'date', fallback: null },
   { key: 'commission.auto_lock_months', title: 'Avtomatik qulf (oy)', hint: 'Necha oy ochiq qoladi. 0 = o‘chiq.', kind: 'int', fallback: 2 },
   { key: 'crm.lens_reminder_days', title: 'Linza eslatmasi (kun)', hint: 'Linza muddati tugashiga necha kun qolganda mijozga eslatiladi.', kind: 'int', fallback: 3 },
+  { key: 'customer.default_credit_limit', title: 'Standart nasiya limiti', hint: 'Yangi mijozga avtomatik beriladigan nasiya limiti (so‘m).', kind: 'money', fallback: 0 },
   { key: 'report.daily_revenue_chat_id', title: 'Kunlik tushum chati', hint: 'Kunlik tushum hisoboti yuboriladigan Telegram chat ID. Bo‘sh = yuborilmaydi.', kind: 'text', fallback: null },
 ]
 
@@ -70,6 +71,10 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
     else if (def.kind === 'int') {
       if (!/^\d{1,3}$/.test(text.trim())) return setErr('0 dan katta yoki teng butun son kiriting')
       value = Number(text)
+    } else if (def.kind === 'money') {
+      const cleaned = text.replace(/\s/g, '').replace(',', '.')
+      if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return setErr('0 yoki undan katta summa kiriting')
+      value = Number(cleaned)
     } else value = text.trim() === '' ? null : text.trim()
     save.mutate({ key: def.key, branch_id: null, value }, { onSuccess: () => setSaved(true) })
   }
@@ -87,8 +92,9 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
       )}
       {def.kind === 'date' && <DateField label="Sana" value={text} onChange={setText} />}
       {def.kind === 'int' && <TextField label="Qiymat" value={text} onChange={(e) => setText(e.target.value)} inputMode="numeric" error={err} />}
+      {def.kind === 'money' && <TextField label="Summa (so'm)" value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" error={err} />}
       {def.kind === 'text' && <TextField label="Chat ID" value={text} onChange={(e) => setText(e.target.value)} inputMode="text" />}
-      {err && def.kind !== 'int' && <Alert>{err}</Alert>}
+      {err && def.kind !== 'int' && def.kind !== 'money' && <Alert>{err}</Alert>}
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       {saved && !dirty && <Alert tone="ok">Saqlandi</Alert>}
       <div className="flex items-center gap-3">

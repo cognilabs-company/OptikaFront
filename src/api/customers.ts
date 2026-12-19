@@ -4,7 +4,8 @@ import { api } from '@/api/client'
 import type { Exam, Page, Schemas } from '@/api/types'
 
 export type CustomerFull = Schemas['CustomerOut']
-export type CustomerCreate = Schemas['CustomerIn']
+// Omit credit_limit when left empty so backend applies customer.default_credit_limit (G4)
+export type CustomerCreate = Omit<Schemas['CustomerIn'], 'credit_limit'> & { credit_limit?: number | string }
 export type CustomerPatch = Schemas['CustomerUpdate']
 export type Region = Schemas['RegionOut']
 export type District = Schemas['DistrictOut']

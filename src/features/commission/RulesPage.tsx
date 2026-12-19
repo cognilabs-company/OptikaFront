@@ -4,6 +4,7 @@ import { useMe } from '@/api/auth'
 import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { type CommissionBase, type CommissionRole, type Rule, useChangeRule, useCreateRule, useRules } from '@/api/commission'
+import { useDoctorList } from '@/api/customers'
 import { useCategories } from '@/api/stock'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
@@ -27,11 +28,11 @@ interface Group {
   versions: Rule[] // newest first
 }
 
-/** Versions of one rule share role × category × branch; the newest is the current one. */
+/** Versions of one rule share role × doctor × category × branch; the newest is the current one. */
 function group(rules: Rule[]): Group[] {
   const map = new Map<string, Rule[]>()
   for (const r of rules) {
-    const k = `${r.role}|${r.category_id ?? ''}|${r.branch_id ?? ''}`
+    const k = `${r.role}|${r.doctor_id ?? ''}|${r.category_id ?? ''}|${r.branch_id ?? ''}`
     map.set(k, [...(map.get(k) ?? []), r])
   }
   return [...map.entries()]
@@ -45,7 +46,9 @@ export function RulesPage() {
   const me = useMe().data
   const canEdit = hasPerm(me, 'commission.rules')
   const [role, setRole] = useUrlParam('role')
-  const rules = useRules(role)
+  const [personalParam, setPersonalParam] = useUrlParam('personal')
+  const personal = personalParam === 'true' ? true : personalParam === 'false' ? false : undefined
+  const rules = useRules(role, personal)
   const branchName = useBranchNames()
   const [creating, setCreating] = useState(false)
   const [changing, setChanging] = useState<Rule | null>(null)
@@ -59,6 +62,20 @@ export function RulesPage() {
         <div className="w-full sm:w-52">
           <Select label="Rol" value={role} onChange={setRole} options={[{ value: '', label: 'Hammasi' }, ...Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))]} />
         </div>
+        {(role === '' || role === 'doctor') && (
+          <div className="w-full sm:w-44">
+            <Select
+              label="Shifokor qoidasi"
+              value={personalParam}
+              onChange={setPersonalParam}
+              options={[
+                { value: '', label: 'Hammasi' },
+                { value: 'true', label: 'Shaxsiy' },
+                { value: 'false', label: 'Umumiy' },
+              ]}
+            />
+          </div>
+        )}
         {canEdit && (
           <Button className="sm:ml-auto" icon={<IconPlus size={16} />} onClick={() => setCreating(true)}>
             Yangi qoida
@@ -75,6 +92,7 @@ export function RulesPage() {
               <tr>
                 <th className={TH}><span className="sr-only">Versiyalar</span></th>
                 <th className={TH}>Rol</th>
+                <th className={TH}>Shifokor</th>
                 <th className={TH}>Kategoriya</th>
                 <th className={TH}>Filial</th>
                 <th className={`${TH} ${NUM}`}>Foiz</th>
@@ -98,6 +116,17 @@ export function RulesPage() {
                         )}
                       </td>
                       <td className={`${TD} font-medium`}>{ROLE_LABEL[cur.role]}</td>
+                      <td className={TD}>
+                        {cur.role === 'doctor' ? (
+                          cur.doctor_name ? (
+                            <Badge tone="coat">{cur.doctor_name}</Badge>
+                          ) : (
+                            <span className="text-muted">Hamma shifokor</span>
+                          )
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td className={TD}>{cur.category_name ?? 'Hamma kategoriya'}</td>
                       <td className={TD}>{cur.branch_id ? branchName(cur.branch_id) : 'Hamma filial'}</td>
                       <td className={`${TD} ${NUM} font-semibold`}>{formatPercent(cur.pct)}</td>
@@ -116,7 +145,7 @@ export function RulesPage() {
                     </tr>
                     {open === g.key && (
                       <tr>
-                        <td colSpan={8} className="border-b border-line-soft bg-paper px-3 py-3">
+                        <td colSpan={9} className="border-b border-line-soft bg-paper px-3 py-3">
                           <p className="mb-2 text-xs font-medium text-muted">Versiyalar tarixi (eski sotuvlar o'z davridagi foizda qoladi)</p>
                           <ul className="flex flex-col gap-1.5 text-sm">
                             {g.versions.map((v) => (
@@ -149,7 +178,9 @@ function RuleModal({ onClose }: { onClose: () => void }) {
   const create = useCreateRule()
   const branches = useBranches().data ?? []
   const categories = useCategories().data ?? []
+  const doctors = useDoctorList({ q: '', active: true }).data ?? []
   const [role, setRole] = useState<CommissionRole>('seller')
+  const [doctorId, setDoctorId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [branchId, setBranchId] = useState('')
   const [pct, setPct] = useState('')
@@ -165,11 +196,45 @@ function RuleModal({ onClose }: { onClose: () => void }) {
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault()
-          if (valid) create.mutate({ role, category_id: categoryId || null, branch_id: branchId || null, pct: normalizeAmount(pct), base, valid_from: from, valid_to: to || null, note: note.trim() || null }, { onSuccess: onClose })
+          if (valid)
+            create.mutate(
+              {
+                role,
+                doctor_id: role === 'doctor' ? doctorId || null : null,
+                category_id: categoryId || null,
+                branch_id: branchId || null,
+                pct: normalizeAmount(pct),
+                base,
+                valid_from: from,
+                valid_to: to || null,
+                note: note.trim() || null,
+              },
+              { onSuccess: onClose },
+            )
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Select label="Rol" value={role} onChange={(v) => setRole(v as CommissionRole)} options={Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))} />
+          <Select
+            label="Rol"
+            value={role}
+            onChange={(v) => {
+              setRole(v as CommissionRole)
+              if (v !== 'doctor') setDoctorId('')
+            }}
+            options={Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))}
+          />
+          {role === 'doctor' && (
+            <Select
+              label="Shifokor (ixtiyoriy)"
+              value={doctorId}
+              onChange={setDoctorId}
+              options={[
+                { value: '', label: 'Hamma shifokor (umumiy)' },
+                ...doctors.map((d) => ({ value: d.id, label: d.full_name })),
+              ]}
+              hint="Shaxsiy foiz har doim umumiydan ustun"
+            />
+          )}
           <Select label="Baza" value={base} onChange={(v) => setBase(v as CommissionBase)} options={Object.entries(BASE_LABEL).map(([value, label]) => ({ value, label }))} />
           <Select label="Kategoriya" value={categoryId} onChange={setCategoryId} options={[{ value: '', label: 'Hamma kategoriya' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} />
           <Select label="Filial" value={branchId} onChange={setBranchId} options={[{ value: '', label: 'Hamma filial' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} />

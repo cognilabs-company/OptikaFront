@@ -24,12 +24,22 @@ export type PayoutIn = Schemas['PayoutIn']
 
 export const commissionKeys = { all: ['commission'] as const }
 
-export const useRules = (role: string) =>
+export const useRules = (role: string, personal?: boolean, doctorId?: string) =>
   useQuery({
-    queryKey: ['commission', 'rules', role],
+    queryKey: ['commission', 'rules', role, personal, doctorId],
     // the backend caps a page at 200 rules; every version of a rule is a row
     queryFn: async ({ signal }) =>
-      (await api.get<Page<Rule>>('/commission/rules', { signal, params: clean({ role, limit: 200 }) })).data,
+      (
+        await api.get<Page<Rule>>('/commission/rules', {
+          signal,
+          params: clean({
+            role,
+            personal: personal === undefined ? undefined : String(personal),
+            doctor_id: doctorId,
+            limit: 200,
+          }),
+        })
+      ).data,
   })
 
 export function useCreateRule() {
