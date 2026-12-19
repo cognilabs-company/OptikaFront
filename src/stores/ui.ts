@@ -9,6 +9,9 @@ interface UiState {
   sidebarOpen: boolean
   navCollapsed: boolean // desktop: icon rail instead of the full menu (a preference, kept across sessions)
   toggleNav: () => void
+  posMode: boolean // dedicated touch/monoblock/tablet POS terminal mode (terminal preference)
+  setPosMode: (on: boolean) => void
+  togglePosMode: () => void
   navOpen: Record<string, boolean> // sidebar sections the user opened or closed (absent = open only when current);
   // opening one closes the others (accordion: the menu stays short)
   /** open: this section only (the current one, `active`, closes too); close: just this one */
@@ -28,6 +31,9 @@ export const useUi = create<UiState>()(
       sidebarOpen: false,
       navCollapsed: false,
       toggleNav: () => set((s) => ({ navCollapsed: !s.navCollapsed })),
+      posMode: false,
+      setPosMode: (posMode) => set({ posMode }),
+      togglePosMode: () => set((s) => ({ posMode: !s.posMode })),
       navOpen: {},
       setNavOpen: (section, open, active) =>
         set((s) => ({
@@ -41,7 +47,7 @@ export const useUi = create<UiState>()(
       closeSidebar: () => set({ sidebarOpen: false }),
       reset: () => set({ branchId: null, sidebarOpen: false }), // the menu width is the terminal's, not the user's
     }),
-    { name: 'optika-ui', partialize: (s) => ({ branchId: s.branchId, navCollapsed: s.navCollapsed, navOpen: s.navOpen }) },
+    { name: 'optika-ui', partialize: (s) => ({ branchId: s.branchId, navCollapsed: s.navCollapsed, navOpen: s.navOpen, posMode: s.posMode }) },
   ),
 )
 

@@ -17,6 +17,7 @@ import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from 
 import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toInputDecimal, toTiyin } from '@/lib/money'
 import { formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { toast } from '@/lib/toast'
+import { useUi } from '@/stores/ui'
 
 /**
  * Two steps: "To'lovga o'tish" saves the cart as a server draft (server prices and totals are authoritative),
@@ -52,6 +53,7 @@ export function Checkout({ register, session }: { register: Register; session: S
   // a pre-order (deposit now, the rest at pickup) needs a customer and a till that allows it
   const [mode, setMode] = useState<'pay' | 'preorder'>('pay')
   const [noteOpen, setNoteOpen] = useState(false)
+  const posMode = useUi((s) => s.posMode)
   const canPreorder = register.preorder_enabled && customer !== null
   const preorder = mode === 'preorder' && canPreorder
 
@@ -226,7 +228,7 @@ export function Checkout({ register, session }: { register: Register; session: S
               disabled={!cartOk || needNote}
               loading={save.isPending}
               icon={<IconWallet size={20} />}
-              className="w-full text-lg"
+              className={`w-full touch-manipulation text-lg ${posMode ? 'h-14 font-semibold active:scale-[0.98]' : ''}`}
             >
               To'lovga o'tish
             </Button>
@@ -314,6 +316,7 @@ export function PaymentForm({
   onPay: (payments: { method_id: string; amount: string }[]) => void
 }) {
   const problemId = useId()
+  const posMode = useUi((s) => s.posMode)
   const sorted = [...methods].sort((a, b) => METHOD_ORDER[a.type] - METHOD_ORDER[b.type])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [amounts, setAmounts] = useState<Record<string, string>>({})
@@ -367,6 +370,11 @@ export function PaymentForm({
     const others = parsed.filter((p) => p.m.id !== methodId).reduce((s, p) => s + p.value, 0n)
     const rest = due - others
     setAmounts((a) => ({ ...a, [methodId]: rest > 0n ? toInputDecimal(fromTiyin(rest)) : '' }))
+  }
+
+  const addCashPreset = (methodId: string, addTiyin: bigint) => {
+    const cur = parsed.find((p) => p.m.id === methodId)?.value ?? 0n
+    setAmounts((a) => ({ ...a, [methodId]: toInputDecimal(fromTiyin(cur + addTiyin)) }))
   }
 
   // F1–F4 shortcuts (Billz style) for instant single-tap / hotkey payment selection
@@ -429,7 +437,7 @@ export function PaymentForm({
               disabled={disabledCredit}
               title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : undefined}
               onClick={() => addOrFillMethod(m)}
-              className={`flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`flex min-h-12 touch-manipulation items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-sm font-medium transition-[transform,background-color,border-color,color] select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected
                   ? 'border-coat bg-coat-soft text-coat-strong'
                   : 'border-line bg-surface text-ink hover:border-field hover:bg-paper'
@@ -464,36 +472,66 @@ export function PaymentForm({
             return (
               <div
                 key={m.id}
-                className="flex items-center gap-2 rounded-md border border-coat-tint bg-surface px-2.5 py-2 shadow-card"
+                className="flex flex-col gap-1.5 rounded-md border border-coat-tint bg-surface px-2.5 py-2 shadow-card"
               >
-                <label htmlFor={inputId} className="min-w-0 max-w-28 shrink-0 truncate text-sm font-semibold text-ink">
-                  {m.name}
-                </label>
-                <AmountInput
-                  id={inputId}
-                  value={amounts[m.id] ?? ''}
-                  onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
-                  aria-invalid={!ok || undefined}
-                  onFocus={(e) => e.target.select()}
-                  className={`${FIELD} h-10 min-w-0 flex-1 text-right text-base font-semibold tabular-nums`}
-                />
-                {remaining > 0n && (
+                <div className="flex items-center gap-2">
+                  <label htmlFor={inputId} className="min-w-0 max-w-28 shrink-0 truncate text-sm font-semibold text-ink">
+                    {m.name}
+                  </label>
+                  <AmountInput
+                    id={inputId}
+                    value={amounts[m.id] ?? ''}
+                    onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
+                    aria-invalid={!ok || undefined}
+                    onFocus={(e) => e.target.select()}
+                    className={`${FIELD} h-10 min-w-0 flex-1 text-right text-base font-semibold tabular-nums`}
+                  />
+                  {remaining > 0n && (
+                    <button
+                      type="button"
+                      onClick={() => fillRest(m.id)}
+                      className="shrink-0 rounded-sm bg-coat-soft px-2 py-1 text-xs font-medium text-coat-strong hover:bg-coat-tint"
+                    >
+                      Qolgani
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => fillRest(m.id)}
-                    className="shrink-0 rounded-sm bg-coat-soft px-2 py-1 text-xs font-medium text-coat-strong hover:bg-coat-tint"
+                    aria-label={`${m.name}: olib tashlash`}
+                    onClick={() => removeMethod(m.id)}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-danger-soft hover:text-danger"
                   >
-                    Qolgani
+                    <IconClose size={15} />
                   </button>
+                </div>
+                {posMode && m.type === 'cash' && (
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => fillRest(m.id)}
+                      className="h-8 flex-1 touch-manipulation rounded-sm border border-line bg-paper px-2 text-xs font-semibold text-ink transition-colors hover:border-coat hover:bg-coat-soft hover:text-coat-strong active:scale-95"
+                    >
+                      Aniq
+                    </button>
+                    {(
+                      [
+                        ['+50k', 5_000_000n],
+                        ['+100k', 10_000_000n],
+                        ['+200k', 20_000_000n],
+                        ['+500k', 50_000_000n],
+                      ] as const
+                    ).map(([label, add]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => addCashPreset(m.id, add)}
+                        className="h-8 flex-1 touch-manipulation rounded-sm border border-line bg-paper px-1.5 text-xs font-semibold text-ink tabular-nums transition-colors hover:border-coat hover:bg-coat-soft hover:text-coat-strong active:scale-95"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 )}
-                <button
-                  type="button"
-                  aria-label={`${m.name}: olib tashlash`}
-                  onClick={() => removeMethod(m.id)}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-danger-soft hover:text-danger"
-                >
-                  <IconClose size={15} />
-                </button>
               </div>
             )
           })}
@@ -521,7 +559,7 @@ export function PaymentForm({
         disabled={problem !== null}
         loading={pending}
         aria-describedby={problem ? problemId : undefined}
-        className="w-full text-lg"
+        className="h-13 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]"
       >
         To'lash
       </Button>
@@ -617,6 +655,17 @@ function ReceiptDiscount({
     setDiscounts(spread)
     setText('')
   }
+
+  const quickPcts = [5, 10, 15, 20].filter((p) => maxDiscount === null || p <= maxDiscount)
+  const applyQuickPct = (p: number) => {
+    if (!validCart || gross <= 0n) return
+    const targetOff = (gross * BigInt(p)) / 100n
+    const nextSpread = spreadDiscount(lines, targetOff, maxDiscount)
+    if (!nextSpread) return
+    setDiscounts(nextSpread)
+    setText('')
+  }
+
   return (
     <form
       className="flex flex-col gap-2 rounded-md border border-line-soft p-3"
@@ -635,6 +684,29 @@ function ReceiptDiscount({
           { id: 'final', label: 'Yakuniy jami' },
         ]}
       />
+      {quickPcts.length > 0 && (
+        <div className="flex gap-1.5" role="group" aria-label="Tezkor chegirmalar">
+          {quickPcts.map((p) => {
+            const targetOff = gross > 0n ? (gross * BigInt(p)) / 100n : 0n
+            const isActive = discount > 0n && gross > 0n && (discount >= targetOff ? discount - targetOff : targetOff - discount) <= 100n
+            return (
+              <button
+                key={p}
+                type="button"
+                disabled={!validCart || gross <= 0n}
+                onClick={() => applyQuickPct(p)}
+                className={`h-8 flex-1 touch-manipulation rounded-sm border text-xs font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
+                  isActive
+                    ? 'border-coat bg-coat-soft text-coat-strong'
+                    : 'border-line bg-paper text-ink hover:border-coat hover:bg-coat-soft hover:text-coat-strong'
+                }`}
+              >
+                {p}%
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div className="flex gap-2">
         <label htmlFor={id} className="sr-only">
           {by === 'amount' ? 'Umumiy chegirma summasi' : 'Yakuniy jami summa'}

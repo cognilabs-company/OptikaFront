@@ -4,16 +4,18 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '@/api/auth'
 import { useCompany } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
-import { IconClose, IconLens, IconMenu, IconSidebar } from '@/components/icons'
+import { IconClose, IconLens, IconMenu, IconRegister, IconSidebar } from '@/components/icons'
 import { DocumentScrollbar, ScrollArea } from '@/components/ScrollArea'
 import { Alert, PageSpinner } from '@/components/ui'
 import { BranchSelect } from '@/layout/BranchSelect'
 import { NAV_FOOTER, NAV_GROUPS, navVisible } from '@/layout/nav'
+import { PosRail } from '@/layout/PosRail'
 import { SidebarNav } from '@/layout/SidebarNav'
 import { UserMenu } from '@/layout/UserMenu'
 import { HiddenPage, ViewModeToggle } from '@/layout/ViewModeToggle'
 import { useCurrentPageHidden } from '@/lib/viewMode'
 import { ThemeToggle } from '@/components/ThemeToggle'
+import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useUi } from '@/stores/ui'
 
@@ -31,12 +33,35 @@ export function AppLayout() {
   const closeSidebar = useUi((s) => s.closeSidebar)
   const collapsed = useUi((s) => s.navCollapsed)
   const toggleNav = useUi((s) => s.toggleNav)
+  const posMode = useUi((s) => s.posMode)
+  const setPosMode = useUi((s) => s.setPosMode)
+  const canPos = hasPerm(me, 'pos.sell')
   const firstLink = useRef<HTMLAnchorElement>(null)
   const pageHidden = useCurrentPageHidden()
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => navVisible(me, n)) })).filter(
     (g) => g.items.length > 0,
   )
   const footer = NAV_FOOTER.filter((n) => navVisible(me, n))
+
+  // sync <html data-pos-mode="true"> so POS-mode styling stays cleanly scoped
+  useEffect(() => {
+    if (posMode) document.documentElement.dataset.posMode = 'true'
+    else delete document.documentElement.dataset.posMode
+    return () => {
+      delete document.documentElement.dataset.posMode
+    }
+  }, [posMode])
+
+  const enterPosMode = () => {
+    setPosMode(true)
+    closeSidebar()
+    if (canPos) void navigate('/pos')
+  }
+
+  const exitPosMode = () => {
+    setPosMode(false)
+    closeSidebar()
+  }
 
   // mobile menu: focus moves into it on open, Escape closes it
   useEffect(() => {
@@ -56,7 +81,11 @@ export function AppLayout() {
     )
 
   // rail = icons only: on tablets (md..lg) always, on desktops when the user collapsed it; never in the phone drawer
-  const rail = collapsed ? 'md:w-[4.5rem]' : 'md:w-[4.5rem] lg:w-60'
+  const rail = posMode
+    ? 'md:w-[5.5rem] xl:w-[6rem]'
+    : collapsed
+      ? 'md:w-[4.5rem]'
+      : 'md:w-[4.5rem] lg:w-60'
   const showText = collapsed ? 'md:hidden' : 'md:max-lg:hidden'
 
   return (
@@ -70,53 +99,77 @@ export function AppLayout() {
       </a>
       <aside
         id="sidebar"
-        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface/85 backdrop-blur-xl transition-[transform,width] md:visible md:sticky md:top-0 md:h-dvh md:translate-x-0 ${rail} ${sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface/85 backdrop-blur-xl transition-[transform,width] duration-200 md:visible md:sticky md:top-0 md:h-dvh md:translate-x-0 ${rail} ${sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full'}`}
       >
-        <div className={`flex h-14 items-center gap-2.5 border-b border-line-soft px-4 ${collapsed ? 'md:justify-center md:px-0' : 'md:max-lg:justify-center md:max-lg:px-0'}`}>
-          <span className="flex size-8 items-center justify-center rounded-md bg-coat text-on-coat">
-            <IconLens size={18} />
-          </span>
-          <div className={`min-w-0 leading-tight ${showText}`}>
-            <p className="truncate text-sm font-semibold text-ink">{company?.name ?? 'Optika ERP'}</p>
-            <p className="text-xs text-muted">Optika ERP</p>
-          </div>
-          <button
-            type="button"
-            onClick={closeSidebar}
-            aria-label="Menyuni yopish"
-            className="ml-auto flex size-8 items-center justify-center rounded-md text-muted hover:bg-line-soft md:hidden"
-          >
-            <IconClose size={18} />
-          </button>
-        </div>
-        {/* the working branch lives here, not in the top bar (the top bar stays minimal) */}
-        <div className="border-b border-line-soft px-3 py-3">
-          <div className={showText}>
-            <BranchSelect />
-          </div>
-          <div className={`hidden ${collapsed ? 'md:block' : 'md:max-lg:block'}`}>
-            <BranchSelect compact />
-          </div>
-        </div>
-        <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="flex flex-col">
-        <SidebarNav groups={groups} footer={footer} onNavigate={closeSidebar} firstLinkRef={firstLink} />
-        </ScrollArea>
-        <button
-          type="button"
-          onClick={toggleNav}
-          title={collapsed ? 'Menyuni yoyish' : undefined}
-          className="mx-3 mb-2 hidden h-8 items-center gap-3 rounded-md px-3 text-xs text-muted hover:bg-line-soft hover:text-ink lg:flex"
-        >
-          <IconSidebar size={18} />
-          <span className={collapsed ? 'sr-only' : ''}>{collapsed ? 'Menyuni yoyish' : "Menyuni yig'ish"}</span>
-        </button>
+        {posMode ? (
+          <PosRail onExit={exitPosMode} onNavigate={closeSidebar} />
+        ) : (
+          <>
+            <div className={`flex h-14 items-center gap-2.5 border-b border-line-soft px-4 ${collapsed ? 'md:justify-center md:px-0' : 'md:max-lg:justify-center md:max-lg:px-0'}`}>
+              <span className="flex size-8 items-center justify-center rounded-md bg-coat text-on-coat">
+                <IconLens size={18} />
+              </span>
+              <div className={`min-w-0 leading-tight ${showText}`}>
+                <p className="truncate text-sm font-semibold text-ink">{company?.name ?? 'Optika ERP'}</p>
+                <p className="text-xs text-muted">Optika ERP</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeSidebar}
+                aria-label="Menyuni yopish"
+                className="ml-auto flex size-8 items-center justify-center rounded-md text-muted hover:bg-line-soft md:hidden"
+              >
+                <IconClose size={18} />
+              </button>
+            </div>
+            {/* Prominent one-tap switch into POS Touch / Monoblock / Tablet mode */}
+            {canPos && (
+              <div className="border-b border-line-soft px-3 pt-2.5 pb-1">
+                <button
+                  type="button"
+                  onClick={enterPosMode}
+                  title="POS rejimiga o'tish (planshet va monoblock uchun)"
+                  className={`flex h-10 w-full touch-manipulation items-center gap-2.5 rounded-md border border-coat-tint bg-coat-soft px-3 text-sm font-semibold text-coat-strong transition-[transform,background-color,border-color,color] select-none hover:border-coat hover:bg-coat hover:text-on-coat active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat ${collapsed ? 'md:justify-center md:px-0' : 'md:max-lg:justify-center md:max-lg:px-0'}`}
+                >
+                  <IconRegister size={18} />
+                  <span className={showText}>POS rejimiga o'tish</span>
+                </button>
+              </div>
+            )}
+            {/* the working branch lives here, not in the top bar (the top bar stays minimal) */}
+            <div className="border-b border-line-soft px-3 py-3">
+              <div className={showText}>
+                <BranchSelect />
+              </div>
+              <div className={`hidden ${collapsed ? 'md:block' : 'md:max-lg:block'}`}>
+                <BranchSelect compact />
+              </div>
+            </div>
+            <ScrollArea className="min-h-0 flex-1 overflow-y-auto" viewportClassName="flex flex-col">
+              <SidebarNav groups={groups} footer={footer} onNavigate={closeSidebar} firstLinkRef={firstLink} />
+            </ScrollArea>
+            <button
+              type="button"
+              onClick={toggleNav}
+              title={collapsed ? 'Menyuni yoyish' : undefined}
+              className="mx-3 mb-2 hidden h-8 items-center gap-3 rounded-md px-3 text-xs text-muted hover:bg-line-soft hover:text-ink lg:flex"
+            >
+              <IconSidebar size={18} />
+              <span className={collapsed ? 'sr-only' : ''}>{collapsed ? 'Menyuni yoyish' : "Menyuni yig'ish"}</span>
+            </button>
+          </>
+        )}
       </aside>
       {sidebarOpen && (
         <div className="fixed inset-0 z-20 bg-scrim md:hidden" onClick={closeSidebar} aria-hidden="true" />
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-surface/70 px-3 backdrop-blur-xl sm:px-5">
+        <header
+          className={`sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-surface/70 px-3 backdrop-blur-xl sm:px-5 ${
+            posMode ? 'h-12' : 'h-14'
+          }`}
+        >
           <button
             type="button"
             className="flex size-9 items-center justify-center rounded-md text-ink hover:bg-line-soft md:hidden"
@@ -127,8 +180,23 @@ export function AppLayout() {
           >
             <IconMenu size={20} />
           </button>
+          {posMode && (
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-sm bg-coat-soft px-2.5 py-1 text-xs font-semibold text-coat-strong">
+                <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" />
+                POS rejim
+              </span>
+              <button
+                type="button"
+                onClick={exitPosMode}
+                className="hidden h-8 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-muted transition-colors hover:border-field hover:text-ink sm:inline-flex"
+              >
+                ERP ga qaytish
+              </button>
+            </div>
+          )}
           <div className="ml-auto flex items-center gap-2">
-            <ViewModeToggle />
+            {!posMode && <ViewModeToggle />}
             <ThemeToggle />
             <UserMenu onLogout={onLogout} loggingOut={logout.isPending} />
           </div>

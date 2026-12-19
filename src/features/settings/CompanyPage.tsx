@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/errors'
 import { useCompanyCard, useSaveCompany } from '@/api/settings'
 import type { Company } from '@/api/settings'
 import { Alert, Button, Card, CardHeader, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { toast } from '@/lib/toast'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { hasPerm } from '@/lib/permissions'
 
@@ -26,7 +27,6 @@ function CompanyForm({ company }: { company: Company }) {
   const [currency, setCurrency] = useState(company.currency)
   const [address, setAddress] = useState(company.address ?? '')
   const [phone, setPhone] = useState(company.phone ?? '')
-  const [saved, setSaved] = useState(false)
   const dirty =
     name !== company.name ||
     inn !== (company.inn ?? '') ||
@@ -44,10 +44,9 @@ function CompanyForm({ company }: { company: Company }) {
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
-          setSaved(false)
           save.mutate(
             { name: name.trim(), inn: orNull(inn), currency: currency.trim(), address: orNull(address), phone: orNull(phone) },
-            { onSuccess: () => setSaved(true) },
+            { onSuccess: () => toast.success("Kompaniya ma'lumotlari saqlandi") },
           )
         }}
       >
@@ -59,7 +58,6 @@ function CompanyForm({ company }: { company: Company }) {
           <TextField label="Manzil" value={address} onChange={(e) => setAddress(e.target.value)} error={fe.address} disabled={!canEdit} />
         </div>
         {save.error && <Alert>{Object.keys(fe).length ? "Maydonlardagi xatolarni tuzating" : errorMessage(save.error)}</Alert>}
-        {saved && !dirty && <Alert tone="ok">Saqlandi</Alert>}
         {canEdit && (
           <div>
             <Button type="submit" loading={save.isPending} disabled={!dirty || !name.trim()}>

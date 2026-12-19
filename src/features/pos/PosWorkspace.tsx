@@ -1,5 +1,6 @@
 import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { api } from '@/api/client'
 import { checkoutKey } from '@/api/pos'
@@ -9,6 +10,7 @@ import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
 import { normalizeAmount, PCT, sumQtys, toInputDecimal } from '@/lib/money'
 import { toast } from '@/lib/toast'
+import { useUi } from '@/stores/ui'
 import { OrdersView } from '@/features/pos/OrdersView'
 import { PosCustomersTab } from '@/features/pos/PosCustomersTab'
 import { PosPaymentsTab } from '@/features/pos/PosPaymentsTab'
@@ -24,7 +26,16 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
-export function PosWorkspace({ register, session }: { register: Register; session: Session }) {
+export function PosWorkspace({
+  register,
+  session,
+  headerBadge,
+}: {
+  register: Register
+  session: Session
+  headerBadge?: ReactNode
+}) {
+  const posMode = useUi((s) => s.posMode)
   const [tab, setTab] = useState<Tab>('sale')
   const [ordersSeed, setOrdersSeed] = useState<{ key: number; q: string }>({ key: 0, q: '' })
   const bind = useCart((s) => s.bind)
@@ -109,30 +120,68 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
   }
 
   return (
-    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:gap-3">
-      <div className={`${TAB_BAR} shrink-0 overflow-x-auto`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
-        {TABS.map((t) => (
-          <TabButton
-            key={t.id}
-            id={`pos-tab-${t.id}`}
-            icon={t.icon}
-            selected={tab === t.id}
-            aria-controls={`pos-panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
-            disabled={busy && tab !== t.id}
+    <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 lg:gap-2.5">
+      {posMode ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-1.5 shadow-card">
+          <div
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            role="tablist"
+            aria-label="Kassa bo'limlari"
+            onKeyDown={onKeyDown}
           >
-            {t.label}
-            {t.id === 'session' && ` · ${session.number}`}
-          </TabButton>
-        ))}
-      </div>
+            {TABS.map((t) => {
+              const Icon = t.icon
+              const selected = tab === t.id
+              return (
+                <button
+                  key={t.id}
+                  id={`pos-tab-${t.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={`pos-panel-${t.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setTab(t.id)}
+                  disabled={busy && !selected}
+                  className={`inline-flex h-10 shrink-0 touch-manipulation items-center gap-2 rounded-md px-3.5 text-sm font-semibold whitespace-nowrap transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
+                    selected
+                      ? 'bg-coat text-on-coat shadow-card'
+                      : 'text-muted hover:bg-line-soft hover:text-ink'
+                  }`}
+                >
+                  <Icon size={17} />
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+          {headerBadge && <div className="hidden shrink-0 items-center pr-1 sm:flex">{headerBadge}</div>}
+        </div>
+      ) : (
+        <div className={`${TAB_BAR} shrink-0 overflow-x-auto`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
+          {TABS.map((t) => (
+            <TabButton
+              key={t.id}
+              id={`pos-tab-${t.id}`}
+              icon={t.icon}
+              selected={tab === t.id}
+              aria-controls={`pos-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              disabled={busy && tab !== t.id}
+            >
+              {t.label}
+              {t.id === 'session' && ` · ${session.number}`}
+            </TabButton>
+          ))}
+        </div>
+      )}
       <div
         id="pos-panel-sale"
         role="tabpanel"
         aria-labelledby="pos-tab-sale"
         hidden={tab !== 'sale'}
-        className="lg:min-h-0 lg:flex-1"
+        className={posMode ? 'md:min-h-0 md:flex-1' : 'lg:min-h-0 lg:flex-1'}
       >
         <SaleView register={register} session={session} active={tab === 'sale'} />
       </div>
@@ -141,7 +190,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
         role="tabpanel"
         aria-labelledby="pos-tab-orders"
         hidden={tab !== 'orders'}
-        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className={posMode ? 'md:min-h-0 md:flex-1 md:overflow-y-auto' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'}
       >
         {tab === 'orders' && (
           <OrdersView
@@ -158,7 +207,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
         role="tabpanel"
         aria-labelledby="pos-tab-payments"
         hidden={tab !== 'payments'}
-        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className={posMode ? 'md:min-h-0 md:flex-1 md:overflow-y-auto' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'}
       >
         {tab === 'payments' && <PosPaymentsTab register={register} />}
       </div>
@@ -167,7 +216,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
         role="tabpanel"
         aria-labelledby="pos-tab-session"
         hidden={tab !== 'session'}
-        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className={posMode ? 'md:min-h-0 md:flex-1 md:overflow-y-auto' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'}
       >
         {tab === 'session' && <SessionView register={register} session={session} />}
       </div>
@@ -176,7 +225,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
         role="tabpanel"
         aria-labelledby="pos-tab-customers"
         hidden={tab !== 'customers'}
-        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className={posMode ? 'md:min-h-0 md:flex-1 md:overflow-y-auto' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'}
       >
         {tab === 'customers' && <PosCustomersTab register={register} onSelectCustomer={openCustomerOrders} />}
       </div>

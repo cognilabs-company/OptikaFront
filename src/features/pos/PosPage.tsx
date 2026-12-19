@@ -22,6 +22,7 @@ import { SummaryTable } from "@/features/pos/SessionView";
 import { confirmAction } from "@/lib/confirm";
 import { useCurrentBranch } from "@/lib/currentBranch";
 import { hasPerm } from "@/lib/permissions";
+import { useUi } from "@/stores/ui";
 
 const PAGE = "flex flex-col gap-5 p-4 sm:p-6";
 
@@ -37,6 +38,7 @@ export function PosPage() {
   const session = useOpenSession(register?.id);
   const closed = usePosUi((s) => s.closed);
   const dismissClosed = usePosUi((s) => s.dismissClosed);
+  const posMode = useUi((s) => s.posMode);
 
   const switchRegister = async (id: string) => {
     const unsaved = useCart.getState().lines.length > 0;
@@ -131,15 +133,19 @@ export function PosPage() {
     <div
       className={
         workspaceActive
-          ? "flex flex-col gap-3 p-3 sm:px-5 sm:py-3 lg:h-[calc(100dvh-4rem)] lg:gap-2.5 lg:overflow-hidden"
+          ? posMode
+            ? "flex flex-col gap-2.5 p-2.5 sm:px-3.5 sm:py-2.5 md:h-[calc(100dvh-3rem)] md:overflow-hidden"
+            : "flex flex-col gap-3 p-3 sm:px-5 sm:py-3 lg:h-[calc(100dvh-4rem)] lg:gap-2.5 lg:overflow-hidden"
           : PAGE
       }
     >
-      <PageHeader
-        title="Kassa"
-        subtitle={`Filial: ${branch.name}`}
-        actions={registerStrip}
-      />
+      {!(posMode && workspaceActive) && (
+        <PageHeader
+          title="Kassa"
+          subtitle={`Filial: ${branch.name}`}
+          actions={registerStrip}
+        />
+      )}
       {closed?.registerId === register.id ? (
         <Card
           className="mx-auto flex w-full max-w-md flex-col gap-4 p-4"
@@ -162,6 +168,7 @@ export function PosPage() {
           key={session.data.id}
           register={register}
           session={session.data}
+          headerBadge={posMode ? registerStrip : undefined}
         />
       ) : hasPerm(me, "pos.session.manage") ? (
         <OpenSessionForm register={register} />

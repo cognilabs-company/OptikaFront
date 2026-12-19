@@ -13,6 +13,7 @@ import { Checkout } from '@/features/pos/Checkout'
 import { CustomerPicker } from '@/features/pos/CustomerPicker'
 import { PrescriptionPanel } from '@/features/pos/PrescriptionPanel'
 import { ProductSearch } from '@/features/pos/ProductSearch'
+import { useUi } from '@/stores/ui'
 
 /**
  * Zero-scroll POS layout on desktop/monoblock (lg+):
@@ -22,6 +23,7 @@ import { ProductSearch } from '@/features/pos/ProductSearch'
 export function SaleView({ register, session, active }: { register: Register; session: Session; active: boolean }) {
   // while the draft is saved or paid, the cart can't change under it (no paying lines the cashier just edited)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
+  const posMode = useUi((s) => s.posMode)
   const [rxOpen, setRxOpen] = useState(false)
   const { doctorId, masterId, examCount, expectedDate } = useCart(
     useShallow((s) => ({
@@ -41,7 +43,13 @@ export function SaleView({ register, session, active }: { register: Register; se
 
   return (
     <>
-      <div className="grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_368px]">
+      <div
+        className={
+          posMode
+            ? 'grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_clamp(320px,31vw,440px)]'
+            : 'grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_368px]'
+        }
+      >
         <fieldset
           disabled={busy}
           aria-busy={busy || undefined}
@@ -54,7 +62,11 @@ export function SaleView({ register, session, active }: { register: Register; se
           <CartTable register={register} />
         </fieldset>
         <aside
-          className="flex min-h-0 min-w-0 flex-col gap-2.5 lg:overflow-y-auto"
+          className={
+            posMode
+              ? 'flex min-h-0 min-w-0 flex-col gap-2.5 md:overflow-y-auto'
+              : 'flex min-h-0 min-w-0 flex-col gap-2.5 lg:overflow-y-auto'
+          }
           aria-label="Mijoz va to'lov"
         >
           <fieldset disabled={busy} className="min-w-0 shrink-0">

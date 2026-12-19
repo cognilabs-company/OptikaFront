@@ -60,14 +60,12 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
   const stored: Value = row ? row.value : def.fallback
   const [text, setText] = useState(asText(stored))
   const [flag, setFlag] = useState(stored === true || stored === 'true')
-  const [saved, setSaved] = useState(false)
   const [err, setErr] = useState('')
 
   const dirty = def.kind === 'bool' ? flag !== (stored === true || stored === 'true') : text !== asText(stored)
 
   const submit = () => {
     setErr('')
-    setSaved(false)
     let value: Value
     if (def.kind === 'bool') value = flag
     else if (def.kind === 'int') {
@@ -79,10 +77,7 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
       value = Number(cleaned)
     } else value = text.trim() === '' ? null : text.trim()
     save.mutate({ key: def.key, branch_id: null, value }, {
-      onSuccess: () => {
-        setSaved(true)
-        toast.success('Sozlama saqlandi')
-      },
+      onSuccess: () => toast.success('Sozlama saqlandi'),
     })
   }
 
@@ -103,7 +98,6 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
       {def.kind === 'text' && <TextField label="Chat ID" value={text} onChange={(e) => setText(e.target.value)} inputMode="text" />}
       {err && def.kind !== 'int' && def.kind !== 'money' && <Alert>{err}</Alert>}
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
-      {saved && !dirty && <Alert tone="ok">Saqlandi</Alert>}
       <div className="flex items-center gap-3">
         <Button loading={save.isPending} disabled={!dirty} onClick={submit}>
           Saqlash

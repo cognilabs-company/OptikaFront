@@ -107,7 +107,6 @@ export function CustomerPage() {
 function InfoTab({ customer, canEdit }: { customer: CustomerFull; canEdit: boolean }) {
   const update = useUpdateCustomer(customer.id)
   const [dirty, setDirty] = useState(false)
-  const [saved, setSaved] = useState(false)
   useUnsavedGuard(dirty)
 
   if (!canEdit) {
@@ -132,23 +131,18 @@ function InfoTab({ customer, canEdit }: { customer: CustomerFull; canEdit: boole
     <Card>
       <CardHeader title="Ma'lumotni tahrirlash" />
       <div className="flex flex-col gap-3 p-4">
-        {saved && !dirty && <Alert tone="ok">Saqlandi</Alert>}
         <CustomerForm
           key={`${customer.id}-${customer.created_at}`}
           customer={customer}
           submitLabel="Saqlash"
           loading={update.isPending}
           fail={formFail(update.error)}
-          onDirty={(d) => {
-            setDirty(d)
-            setSaved(false)
-          }}
+          onDirty={setDirty}
           onSubmit={(v) =>
             // the limit has its own tab (customer.credit): never send it from here, it would reset it to 0
             update.mutate({ ...v, credit_limit: undefined }, {
               onSuccess: () => {
                 setDirty(false)
-                setSaved(true)
                 toast.success("Mijoz ma'lumotlari saqlandi")
               },
             })

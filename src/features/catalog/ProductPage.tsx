@@ -143,13 +143,11 @@ function ProductForm({ product }: { product?: ProductFull }) {
   const initial = toDraft(product)
   const [d, setD] = useState<Draft>(initial)
   const [local, setLocal] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
   const [guardOff, setGuardOff] = useState(false)
   const dirty = JSON.stringify(d) !== JSON.stringify(initial)
   useUnsavedGuard(dirty && !guardOff)
   const fail = formFail(save.error)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
-    setSaved(false)
     setD((x) => ({ ...x, [k]: v }))
   }
   const kind = categories.find((c) => c.id === d.category_id)?.kind
@@ -201,7 +199,6 @@ function ProductForm({ product }: { product?: ProductFull }) {
       lens_spec: lensSpec,
     }
     const onSuccess = (p: ProductFull) => {
-      setSaved(true)
       toast.success(product ? 'Mahsulot saqlandi' : 'Mahsulot yaratildi')
       if (product) setD(toDraft(p))
       else {
@@ -487,7 +484,6 @@ function ProductForm({ product }: { product?: ProductFull }) {
         </fieldset>
 
         {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
-        {saved && !dirty && <Alert tone="ok">Saqlandi</Alert>}
         {canManage && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={() => void navigate('/catalog')}>
