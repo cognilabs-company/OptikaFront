@@ -445,14 +445,25 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   await page.reload() // the till loaded its doctor list before this test added one
   await expect(page.getByRole('tab', { name: 'Sotuv' })).toBeVisible()
   await addByName(page, 'Kids', /Kids-01/)
-  const panel = page.getByRole('region', { name: /Shifokor va retsept/ })
+  // doctor, master and prescription live in a dialog opened from the checkout column
+  const openPanel = page.getByRole('button', { name: /^Shifokor, usta va retsept/ })
+  const panel = page.getByRole('dialog', { name: /Shifokor, usta va retsept/ })
+  const closePanel = async () => {
+    await panel.getByRole('button', { name: 'Tayyor' }).click()
+    await expect(panel).toBeHidden()
+  }
+  await openPanel.click()
   await expect(panel).toContainText("Retseptni bog'lash uchun mijozni tanlang")
+  await closePanel()
   await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await openPanel.click()
   const examBox = panel.getByRole('checkbox', { name: new RegExp(exam) })
   await expect(panel.getByRole('table', { name: new RegExp(exam) })).toContainText('-2,00')
   await examBox.check()
   await pick(page, "Yo'llagan shifokor", doctor)
   await expect(panel.getByRole('combobox', { name: "Yo'llanma turi" })).toContainText("Retsept (ko'zoynak)")
+  await closePanel()
+  await expect(openPanel).toContainText('1 ta retsept')
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
   await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
@@ -470,8 +481,10 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   // the exam is taken now: another sale for the same customer cannot link it again
   await page.getByRole('tab', { name: 'Sotuv' }).click()
   await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await openPanel.click()
   await expect(panel.getByRole('checkbox', { name: new RegExp(exam) })).toBeDisabled()
   await expect(panel).toContainText("boshqa buyurtmaga bog'langan")
+  await closePanel()
   await page.getByRole('button', { name: 'Olib tashlash' }).click()
 })
 
