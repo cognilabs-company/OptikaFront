@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { errorMessage } from '@/api/errors'
 import { useCustomerExams, useDoctors } from '@/api/pos'
 import type { DiagnosisType, Exam, Register } from '@/api/types'
+import { useMasters } from '@/api/workshop'
 import { IconGlasses } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { Alert, Badge, Card, CardHeader } from '@/components/ui'
@@ -16,20 +17,23 @@ import { formatDate } from '@/lib/format'
  * A glasses sale is made by a prescription: the cashier links the customer's eye exam to the order and names
  * the referring doctor (it decides the doctor's commission). Both are optional for a plain sale.
  */
-export function PrescriptionPanel({ register }: { register: Register }) {
+export function PrescriptionPanel({ register, bare = false }: { register: Register; bare?: boolean }) {
   const id = useId()
-  const { customer, doctorId, diagnosis, examIds, draftId } = useCart(
+  const { customer, doctorId, masterId, diagnosis, examIds, draftId } = useCart(
     useShallow((s) => ({
       customer: s.customer,
       doctorId: s.doctorId,
+      masterId: s.masterId,
       diagnosis: s.diagnosis,
       examIds: s.examIds,
       draftId: s.draft?.id ?? null,
     })),
   )
   const setDoctor = useCart((s) => s.setDoctor)
+  const setMaster = useCart((s) => s.setMaster)
   const toggleExam = useCart((s) => s.toggleExam)
   const doctors = useDoctors(register.branch_id)
+  const masters = useMasters(register.branch_id)
   const exams = useCustomerExams(customer?.id ?? null)
 
   const pickExam = (e: Exam, on: boolean) => {
@@ -40,33 +44,45 @@ export function PrescriptionPanel({ register }: { register: Register }) {
     if (on && !doctorId && e.doctor_id && known) setDoctor(e.doctor_id, e.diagnosis_type)
   }
 
-  return (
-    <Card aria-labelledby={`${id}-h`} className="flex flex-col">
-      <CardHeader id={`${id}-h`} title="Shifokor va retsept (ixtiyoriy)" icon={<IconGlasses size={16} />} />
-      <div className="flex flex-col gap-3 p-4">
-        {doctors.isError && <Alert>{errorMessage(doctors.error)}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-2">
+  const body = (
+    <div className={`flex flex-col gap-3 ${bare ? '' : 'p-4'}`}>
+      {doctors.isError && <Alert>{errorMessage(doctors.error)}</Alert>}
+      {masters.isError && <Alert>{errorMessage(masters.error)}</Alert>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Select
+          label="Yo'llagan shifokor"
+          value={doctorId ?? ''}
+          onChange={(v) => setDoctor(v || null, diagnosis ?? 'retsept')}
+          options={[
+            { value: '', label: 'Shifokorsiz' },
+            ...(doctors.data ?? []).map((d) => ({
+              value: d.id,
+              label: `${d.full_name}${d.clinic ? `, ${d.clinic}` : ''}`,
+            })),
+          ]}
+        />
+        <Select
+          label="Usta (bonus uchun)"
+          value={masterId ?? ''}
+          onChange={(v) => setMaster(v || null)}
+          options={[
+            { value: '', label: 'Ustasiz' },
+            ...(masters.data ?? []).map((m) => ({
+              value: m.id,
+              label: m.full_name,
+            })),
+          ]}
+          hint="Tanlansa ustaxona ishi yaratiladi va bonus ustaga yoziladi"
+        />
+        {doctorId && (
           <Select
-            label="Yo'llagan shifokor"
-            value={doctorId ?? ''}
-            onChange={(v) => setDoctor(v || null, diagnosis ?? 'retsept')}
-            options={[
-              { value: '', label: 'Shifokorsiz' },
-              ...(doctors.data ?? []).map((d) => ({
-                value: d.id,
-                label: `${d.full_name}${d.clinic ? `, ${d.clinic}` : ''}`,
-              })),
-            ]}
+            label="Yo'llanma turi"
+            value={diagnosis ?? 'retsept'}
+            onChange={(v) => setDoctor(doctorId, v as DiagnosisType)}
+            options={Object.entries(DIAGNOSIS).map(([v, label]) => ({ value: v, label }))}
           />
-          {doctorId && (
-            <Select
-              label="Yo'llanma turi"
-              value={diagnosis ?? 'retsept'}
-              onChange={(v) => setDoctor(doctorId, v as DiagnosisType)}
-              options={Object.entries(DIAGNOSIS).map(([v, label]) => ({ value: v, label }))}
-            />
-          )}
-        </div>
+        )}
+      </div>
 
         {!customer ? (
           <p className="text-xs text-muted">Retseptni bog'lash uchun mijozni tanlang.</p>
@@ -113,10 +129,17 @@ export function PrescriptionPanel({ register }: { register: Register }) {
               })}
           </ul>
         )}
-        {exams.data && exams.data.length > 5 && (
-          <p className="text-xs text-muted">Oxirgi 5 ta ko'rik ko'rsatilgan (jami {exams.data.length} ta).</p>
-        )}
-      </div>
+      {exams.data && exams.data.length > 5 && (
+        <p className="text-xs text-muted">Oxirgi 5 ta ko'rik ko'rsatilgan (jami {exams.data.length} ta).</p>
+      )}
+    </div>
+  )
+
+  if (bare) return body
+  return (
+    <Card aria-labelledby={`${id}-h`} className="flex flex-col">
+      <CardHeader id={`${id}-h`} title="Shifokor va retsept (ixtiyoriy)" icon={<IconGlasses size={16} />} />
+      {body}
     </Card>
   )
 }

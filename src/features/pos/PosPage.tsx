@@ -125,8 +125,16 @@ export function PosPage() {
       </div>
     );
 
+  const workspaceActive = Boolean(session.data) && closed?.registerId !== register.id;
+
   return (
-    <div className={PAGE}>
+    <div
+      className={
+        workspaceActive
+          ? "flex flex-col gap-4 p-4 sm:p-5 lg:h-[calc(100dvh-3.5rem)] lg:gap-3 lg:overflow-hidden"
+          : PAGE
+      }
+    >
       <PageHeader
         title="Kassa"
         subtitle={`Filial: ${branch.name}`}

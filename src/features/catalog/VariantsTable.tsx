@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { type ProductFull, type VariantBrief, useUpdateVariant } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Button, Checkbox } from '@/components/ui'
+import { Alert, Badge, Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { formatMoney } from '@/lib/format'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
@@ -21,6 +21,14 @@ export function VariantsTable({
   canManage: boolean
   showCost: boolean
 }) {
+  const [savedId, setSavedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!savedId) return
+    const timer = window.setTimeout(() => setSavedId(null), 3000)
+    return () => window.clearTimeout(timer)
+  }, [savedId])
+
   if (product.variants.length === 0) return <p className="p-4 text-sm text-muted">Variant yo'q.</p>
   return (
     <ScrollArea className={`${WRAP} rounded-none border-0`}>
@@ -42,7 +50,15 @@ export function VariantsTable({
         </thead>
         <tbody>
           {product.variants.map((v) => (
-            <VariantRowEditor key={`${v.id}-${v.barcode}-${v.sku}-${v.price_extra}-${v.is_active}`} productId={product.id} v={v} canManage={canManage} showCost={showCost} />
+            <VariantRowEditor
+              key={`${v.id}-${v.barcode}-${v.sku}-${v.price_extra}-${v.is_active}`}
+              productId={product.id}
+              v={v}
+              canManage={canManage}
+              showCost={showCost}
+              justSaved={savedId === v.id}
+              onSaved={() => setSavedId(v.id)}
+            />
           ))}
         </tbody>
       </table>
@@ -55,11 +71,15 @@ function VariantRowEditor({
   v,
   canManage,
   showCost,
+  justSaved,
+  onSaved,
 }: {
   productId: string
   v: VariantBrief
   canManage: boolean
   showCost: boolean
+  justSaved: boolean
+  onSaved: () => void
 }) {
   const update = useUpdateVariant(productId)
   const [barcode, setBarcode] = useState(v.barcode ?? '')
@@ -108,20 +128,26 @@ function VariantRowEditor({
           <Checkbox label={<span className="sr-only">{name}: faol</span>} checked={active} onChange={(e) => setActive(e.target.checked)} />
         </td>
         <td className={`${TD} text-right`}>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!dirty || !extraOk}
-            loading={update.isPending}
-            onClick={() =>
-              update.mutate({
-                id: v.id,
-                body: { barcode: orNull(barcode), sku: orNull(sku), price_extra: normalizeAmount(extra), is_active: active },
-              })
-            }
-          >
-            Saqlash
-          </Button>
+          <div className="inline-flex items-center justify-end gap-2">
+            {justSaved && !dirty && <Badge tone="ok">Saqlandi</Badge>}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!dirty || !extraOk}
+              loading={update.isPending}
+              onClick={() =>
+                update.mutate(
+                  {
+                    id: v.id,
+                    body: { barcode: orNull(barcode), sku: orNull(sku), price_extra: normalizeAmount(extra), is_active: active },
+                  },
+                  { onSuccess: onSaved },
+                )
+              }
+            >
+              Saqlash
+            </Button>
+          </div>
         </td>
       </tr>
       {update.error && (

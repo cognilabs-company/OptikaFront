@@ -115,6 +115,7 @@ export function Select({
   const onTriggerKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' && open) {
       e.preventDefault()
+      e.stopPropagation()
       close()
     } else if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
       e.preventDefault()

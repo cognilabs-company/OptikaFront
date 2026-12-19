@@ -24,7 +24,8 @@ import {
 } from '@/components/ui'
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
-import { useChoiceParam, useSearchParam } from '@/lib/urlParams'
+import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
+import { useSearchParams } from 'react-router-dom'
 
 import { formFail, orNull } from './formErrors'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -36,8 +37,11 @@ export function DoctorsPage() {
   const canManage = hasPerm(me, 'doctor.manage')
   const branches = useBranches().data ?? []
   const [text, q, setQ] = useSearchParam('q')
+  const [params] = useSearchParams()
+  const setParams = useSetParams()
+  const branchId = branches.some((b) => b.id === params.get('branch')) ? (params.get('branch') ?? '') : ''
   const [active, setActive] = useChoiceParam<ActiveFilter>('active', ['yes', 'no', 'all'], 'yes')
-  const list = useDoctorList({ q, active: active === 'all' ? null : active === 'yes' })
+  const list = useDoctorList({ q, active: active === 'all' ? null : active === 'yes', branchId: branchId || undefined })
   const [editing, setEditing] = useState<DoctorRow | 'new' | null>(null)
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name
 
@@ -61,6 +65,16 @@ export function DoctorsPage() {
             />
           </div>
         </div>
+        <Select
+          label="Filial"
+          className="w-full sm:w-48"
+          value={branchId}
+          onChange={(v) => setParams({ branch: v })}
+          options={[
+            { value: '', label: 'Hamma filial' },
+            ...branches.map((b) => ({ value: b.id, label: b.name })),
+          ]}
+        />
         <Select
           label="Holat"
           className="w-full sm:w-44"
@@ -114,9 +128,17 @@ export function DoctorsPage() {
                     {d.phone ? <a href={`tel:${d.phone}`}>{d.phone}</a> : '—'}
                   </td>
                   <td className={TD}>
-                    {d.branch_ids.length === 0
-                      ? 'Hamma filialda'
-                      : d.branch_ids.map((id) => branchName(id) ?? '—').join(', ')}
+                    {d.branch_ids.length === 0 ? (
+                      <Badge tone="muted">Hamma filialda</Badge>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {d.branch_ids.map((id) => (
+                          <Badge key={id} tone="neutral">
+                            {branchName(id) ?? '—'}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                   </td>
                   <td className={TD}>{d.is_active ? <Badge tone="ok">Faol</Badge> : <Badge tone="muted">Nofaol</Badge>}</td>
                   {canManage && (

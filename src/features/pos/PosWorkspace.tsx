@@ -37,8 +37,8 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className={TAB_BAR} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
+    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:gap-3">
+      <div className={`${TAB_BAR} shrink-0`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
         {TABS.map((t) => (
           <TabButton
             key={t.id}
@@ -55,13 +55,31 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
           </TabButton>
         ))}
       </div>
-      <div id="pos-panel-sale" role="tabpanel" aria-labelledby="pos-tab-sale" hidden={tab !== 'sale'}>
+      <div
+        id="pos-panel-sale"
+        role="tabpanel"
+        aria-labelledby="pos-tab-sale"
+        hidden={tab !== 'sale'}
+        className="lg:min-h-0 lg:flex-1"
+      >
         <SaleView register={register} session={session} active={tab === 'sale'} />
       </div>
-      <div id="pos-panel-orders" role="tabpanel" aria-labelledby="pos-tab-orders" hidden={tab !== 'orders'}>
+      <div
+        id="pos-panel-orders"
+        role="tabpanel"
+        aria-labelledby="pos-tab-orders"
+        hidden={tab !== 'orders'}
+        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+      >
         {tab === 'orders' && <OrdersView register={register} session={session} />}
       </div>
-      <div id="pos-panel-session" role="tabpanel" aria-labelledby="pos-tab-session" hidden={tab !== 'session'}>
+      <div
+        id="pos-panel-session"
+        role="tabpanel"
+        aria-labelledby="pos-tab-session"
+        hidden={tab !== 'session'}
+        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+      >
         {tab === 'session' && <SessionView register={register} session={session} />}
       </div>
     </div>

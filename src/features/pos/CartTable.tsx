@@ -1,6 +1,6 @@
 import { useAvailability } from '@/api/pos'
 import type { Register } from '@/api/types'
-import { IconBox } from '@/components/icons'
+import { IconBox, IconMinus, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
@@ -11,9 +11,19 @@ import { normalizeAmount, QTY } from '@/lib/money'
 import { formatMoney, formatQty } from '@/lib/format'
 import { ScrollArea } from '@/components/ScrollArea'
 
-/** Compact numeric input (h-9) for the cart rows. */
+/** Touch-friendly numeric input (h-11 = 44px) for cart rows on monoblocks and tablets. */
 const CELL_INPUT =
-  'h-9 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger'
+  'h-11 rounded-md border border-field bg-surface px-2 text-right text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger'
+
+const STEP_BTN =
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink transition-colors hover:border-field hover:bg-paper active:bg-line-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-45'
+
+function stepQty(raw: string, delta: number): string {
+  const n = Number(raw.replace(',', '.'))
+  const current = Number.isFinite(n) && n > 0 ? n : 1
+  const next = Math.max(1, Math.round((current + delta) * 1000) / 1000)
+  return String(next)
+}
 
 export function CartTable({ register }: { register: Register }) {
   const lines = useCart((s) => s.lines)
@@ -39,10 +49,10 @@ export function CartTable({ register }: { register: Register }) {
   }
 
   return (
-    <Card className="flex flex-1 flex-col">
+    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <CardHeader title={`Savat · ${lines.length} xil mahsulot`} icon={<IconBox size={16} />} />
-      <ScrollArea className={`${WRAP} relative flex-1 rounded-none border-0 shadow-none`}>
-        <table className={`${TABLE} min-w-[34rem]!`}>
+      <ScrollArea className={`${WRAP} relative min-h-0 flex-1 overflow-y-auto rounded-none border-0 shadow-none`}>
+        <table className={`${TABLE} min-w-0!`}>
           <caption className="sr-only">Savatdagi mahsulotlar</caption>
           <thead>
             <tr>
@@ -87,14 +97,33 @@ export function CartTable({ register }: { register: Register }) {
                     {short && <div className="text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
                   </td>
                   <td className={`${TD} ${NUM}`}>
-                    <input
-                      aria-label={`${l.variant.name}: soni`}
-                      value={l.qty}
-                      inputMode="decimal"
-                      onChange={(e) => setQty(l.key, e.target.value.replace(',', '.'))}
-                      aria-invalid={!QTY.test(l.qty) || Number(l.qty) <= 0 || undefined}
-                      className={`${CELL_INPUT} w-20`}
-                    />
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        aria-label={`${l.variant.name}: kamaytirish`}
+                        disabled={Number(l.qty.replace(',', '.')) <= 1}
+                        onClick={() => setQty(l.key, stepQty(l.qty, -1))}
+                        className={STEP_BTN}
+                      >
+                        <IconMinus size={16} />
+                      </button>
+                      <input
+                        aria-label={`${l.variant.name}: soni`}
+                        value={l.qty}
+                        inputMode="decimal"
+                        onChange={(e) => setQty(l.key, e.target.value.replace(',', '.'))}
+                        aria-invalid={!QTY.test(l.qty) || Number(l.qty) <= 0 || undefined}
+                        className={`${CELL_INPUT} w-14 text-center`}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`${l.variant.name}: oshirish`}
+                        onClick={() => setQty(l.key, stepQty(l.qty, 1))}
+                        className={STEP_BTN}
+                      >
+                        <IconPlus size={16} />
+                      </button>
+                    </div>
                   </td>
                   {maxDiscount !== 0 && (
                     <>
@@ -105,7 +134,7 @@ export function CartTable({ register }: { register: Register }) {
                           label="chegirma summasi"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-24"
+                          width="w-22"
                         />
                       </td>
                       <td className={`${TD} ${NUM}`}>
@@ -130,20 +159,24 @@ export function CartTable({ register }: { register: Register }) {
                           label="yakuniy summa"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-28 font-semibold"
+                          width="w-26 font-semibold"
                         />
                         {lineDiscount(l)?.amount ? (
                           <div className="mt-0.5 text-xs text-muted line-through">{formatMoney(lineGross(l))}</div>
                         ) : null}
                       </>
                     ) : (
-                      <span className="inline-block pt-2 font-semibold text-ink">
+                      <span className="inline-block pt-3 font-semibold text-ink">
                         {valid ? formatMoney(lineDiscount(l)?.net ?? 0n) : '—'}
                       </span>
                     )}
                   </td>
                   <td className={`${TD} text-right`}>
-                    <DeleteButton onClick={() => remove(l.key)} aria-label={`${l.variant.name}: o'chirish`} />
+                    <DeleteButton
+                      onClick={() => remove(l.key)}
+                      aria-label={`${l.variant.name}: o'chirish`}
+                      className="size-11!"
+                    />
                   </td>
                 </tr>
               )

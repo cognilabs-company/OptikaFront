@@ -7,4 +7,6 @@ export const SALES_TABS: SectionTab[] = [
   { to: '/sales/orders', label: 'Buyurtmalar', perms: SALES_PERMS },
   { to: '/sales/sessions', label: 'Sessiyalar', perms: SALES_PERMS },
   { to: '/sales/payments', label: "To'lovlar", perms: SALES_PERMS },
+  { to: '/workshop', label: 'Ustaxona', perms: ['workshop.read'] },
+  { to: '/customers', label: 'Mijozlar', perms: ['customer.read'] },
 ]

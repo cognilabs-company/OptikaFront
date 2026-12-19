@@ -27,6 +27,7 @@ export function ProductSearch({ register, active }: { register: Register; active
   const q = useDebounce(text.trim(), 300)
   const add = useCart((s) => s.add)
   const saleNo = useCart((s) => s.saleNo)
+  const cartCount = useCart((s) => s.lines.length)
   const search = useVariantSearch(register.branch_id, q)
   // results only for what is typed now (never a previous query's list)
   const found = q.length >= 2 && q === text.trim() ? (search.data ?? []) : []
@@ -51,6 +52,16 @@ export function ProductSearch({ register, active }: { register: Register; active
   useEffect(() => {
     if (active) inputRef.current?.focus()
   }, [active, saleNo])
+
+  // Derive visibility so deleting the last cart item hides "Savatga qo'shildi" immediately without cascading renders
+  const visibleNotice = notice && (notice.error || cartCount > 0) ? notice : null
+
+  // Auto-hide success notice after 4 seconds
+  useEffect(() => {
+    if (!visibleNotice || visibleNotice.error) return
+    const timer = window.setTimeout(() => setNotice(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [visibleNotice])
 
   const added = (v: Variant) => {
     add(v)
@@ -192,13 +203,13 @@ export function ProductSearch({ register, active }: { register: Register; active
         )}
       </div>
       <p id={`${id}-status`} aria-live="polite" className="min-h-5 text-sm">
-        {notice && !notice.error && <span className="text-ok">{notice.text}</span>}
+        {visibleNotice && !visibleNotice.error && <span className="text-ok">{visibleNotice.text}</span>}
         {scanning && <span className="sr-only">Qidirilmoqda…</span>}
         {q.length >= 2 && search.isSuccess && found.length > 0 && (
           <span className="sr-only">{results.length} ta natija</span>
         )}
       </p>
-      {notice?.error && <Alert>{notice.text}</Alert>}
+      {visibleNotice?.error && <Alert>{visibleNotice.text}</Alert>}
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {q.length >= 2 && q === text.trim() && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Hech narsa topilmadi</p>

@@ -26,8 +26,10 @@ interface CartState {
   lines: CartLine[]
   customer: Customer | null
   doctorId: string | null // referring doctor (commission)
+  masterId: string | null // workshop master/technician (commission)
   diagnosis: DiagnosisType | null
   examIds: string[] // the customer's prescriptions this sale is made by
+  note: string // optional sale note (e.g. reason for free item / discount)
   draft: Order | null
   draftOf: string | null
   done: Order | null
@@ -38,10 +40,14 @@ interface CartState {
   setDiscount: (key: string, by: DiscountBy, value: string) => void
   /** Many lines at once (a discount on the whole receipt, spread over the lines). */
   setDiscounts: (amounts: Record<string, string>) => void
+  /** Clear discounts on all cart lines at once. */
+  clearDiscounts: () => void
   remove: (key: string) => void
   setCustomer: (c: Customer | null) => void
   setDoctor: (doctorId: string | null, diagnosis: DiagnosisType | null) => void
+  setMaster: (masterId: string | null) => void
   toggleExam: (examId: string, on: boolean) => void
+  setNote: (note: string) => void
   setDraft: (o: Order, of: string) => void
   dropDraft: () => void
   finish: (o: Order) => void
@@ -52,8 +58,10 @@ const empty = {
   lines: [],
   customer: null,
   doctorId: null,
+  masterId: null,
   diagnosis: null,
   examIds: [],
+  note: '',
   draft: null,
   draftOf: null,
   done: null,
@@ -95,13 +103,19 @@ export const useCart = create<CartState>()((set) => ({
         l.key in amounts ? { ...l, discountBy: 'amount', discount: amounts[l.key] ?? '0' } : l,
       ),
     })),
+  clearDiscounts: () =>
+    set((s) => ({
+      lines: s.lines.map((l) => ({ ...l, discountBy: 'pct', discount: '0' })),
+    })),
   remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key) })),
   // exams belong to a customer: another customer means none of them is linked any more
   setCustomer: (customer) => set((s) => ({ customer, examIds: customer?.id === s.customer?.id ? s.examIds : [] })),
   // a referral always has a type: "retsept" unless said otherwise (the select never shows what isn't sent)
   setDoctor: (doctorId, diagnosis) => set({ doctorId, diagnosis: doctorId ? (diagnosis ?? 'retsept') : null }),
+  setMaster: (masterId) => set({ masterId }),
   toggleExam: (examId, on) =>
     set((s) => ({ examIds: on ? [...new Set([...s.examIds, examId])] : s.examIds.filter((x) => x !== examId) })),
+  setNote: (note) => set({ note }),
   setDraft: (draft, draftOf) => set({ draft, draftOf }),
   dropDraft: () => set({ draft: null, draftOf: null }),
   finish: (done) => set({ ...empty, done }),
@@ -109,12 +123,16 @@ export const useCart = create<CartState>()((set) => ({
 }))
 
 /** What the server would get: compared with `draftOf` to know whether the draft is stale. */
-export function cartSignature(s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'diagnosis' | 'examIds'>): string {
+export function cartSignature(
+  s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'masterId' | 'diagnosis' | 'examIds' | 'note'>,
+): string {
   return JSON.stringify([
     s.customer?.id ?? null,
     s.doctorId,
+    s.masterId,
     s.diagnosis,
     [...s.examIds].sort(),
+    s.note.trim(),
     s.lines.map((l) => [l.key, l.qty, lineDiscountField(l)]), // the effective discount, not which field was typed
   ])
 }

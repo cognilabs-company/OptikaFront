@@ -162,8 +162,10 @@ export interface DraftInput {
   sessionId: string
   customerId: string | null
   doctorId: string | null
+  masterId: string | null
   diagnosisType: DiagnosisType | null
   examIds: string[]
+  note: string | null
   lines: LineIn[]
 }
 
@@ -191,8 +193,10 @@ export function useSaveDraft(sessionId: string) {
       const body = {
         customer_id: input.customerId,
         doctor_id: input.doctorId,
+        master_id: input.masterId,
         diagnosis_type: input.diagnosisType,
         exam_ids: input.examIds,
+        note: input.note,
         lines: input.lines,
       }
       if (draftId) return (await api.patch<Order>(`/pos/orders/${draftId}`, body)).data
@@ -277,6 +281,9 @@ export interface OrderFilter {
   branchId: string
   q: string
   view: 'all' | 'preorders'
+  dateFrom?: string
+  dateTo?: string
+  methodId?: string
   offset: number
 }
 
@@ -296,6 +303,9 @@ export function useOrders(f: OrderFilter) {
             branch_id: f.branchId,
             q: f.q || undefined,
             preorder: f.view === 'preorders' || undefined,
+            date_from: f.dateFrom || undefined,
+            date_to: f.dateTo || undefined,
+            method_id: f.methodId || undefined,
             limit: ORDERS_PAGE,
             offset: f.offset,
           },

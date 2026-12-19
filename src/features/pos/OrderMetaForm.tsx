@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
 import { useBranchEmployees } from '@/api/branches'
 import { useDoctors, useUpdateOrderMeta } from '@/api/pos'
 import type { DiagnosisType, Order } from '@/api/types'
+import { IconUser } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { Alert, Button } from '@/components/ui'
@@ -84,6 +86,19 @@ export function OrderMetaForm({ order, onClose }: { order: Order; onClose: () =>
           onChange={setDiagnosis}
           options={[{ value: '', label: 'Ko‘rsatilmagan' }, ...Object.entries(DIAGNOSIS).map(([v, l]) => ({ value: v, label: l }))]}
         />
+        {order.customer_id && (
+          <Link
+            to={`/customers/${order.customer_id}`}
+            onClick={onClose}
+            className="flex min-h-10 items-center justify-between gap-2 rounded-md border border-line bg-paper px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-field hover:bg-line-soft"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <IconUser size={16} className="shrink-0 text-coat" />
+              <span className="truncate">{order.customer_name ?? 'Mijoz'}</span>
+            </span>
+            <span className="shrink-0 text-xs text-coat">Mijozni tahrirlash →</span>
+          </Link>
+        )}
         {(doctors.isError || sellers.isError) && <Alert tone="warn">{errorMessage(doctors.error ?? sellers.error)}</Alert>}
         {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       </form>

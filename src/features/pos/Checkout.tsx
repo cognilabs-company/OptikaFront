@@ -4,8 +4,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { errorMessage, httpStatus } from '@/api/errors'
 import { draftState, receiptUrl, useCancelDraft, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
-import { IconCheck, IconPrinter, IconWallet } from '@/components/icons'
-import { Alert, Button, Card, FIELD } from '@/components/ui'
+import { IconCheck, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
+import { Modal } from '@/components/Modal'
+import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { Segmented } from '@/components/Segmented'
@@ -21,18 +22,21 @@ import { formatMoney, formatPercent, formatQty } from '@/lib/format'
  * the button rewrites it (PATCH) before paying, so stale lines are never paid.
  */
 export function Checkout({ register, session }: { register: Register; session: Session }) {
-  const { lines, customer, doctorId, diagnosis, examIds, draft, draftOf, done } = useCart(
+  const { lines, customer, doctorId, masterId, diagnosis, examIds, note, draft, draftOf, done } = useCart(
     useShallow((s) => ({
       lines: s.lines,
       customer: s.customer,
       doctorId: s.doctorId,
+      masterId: s.masterId,
       diagnosis: s.diagnosis,
       examIds: s.examIds,
+      note: s.note,
       draft: s.draft,
       draftOf: s.draftOf,
       done: s.done,
     })),
   )
+  const setNote = useCart((s) => s.setNote)
   const setDraft = useCart((s) => s.setDraft)
   const dropDraft = useCart((s) => s.dropDraft)
   const finish = useCart((s) => s.finish)
@@ -44,6 +48,7 @@ export function Checkout({ register, session }: { register: Register; session: S
   const deposit = useOrderAction(session.id)
   // a pre-order (deposit now, the rest at pickup) needs a customer and a till that allows it
   const [mode, setMode] = useState<'pay' | 'preorder'>('pay')
+  const [noteOpen, setNoteOpen] = useState(false)
   const canPreorder = register.preorder_enabled && customer !== null
   const preorder = mode === 'preorder' && canPreorder
 
@@ -70,7 +75,7 @@ export function Checkout({ register, session }: { register: Register; session: S
   }
   if (done) return <Done order={done} onNext={next} />
 
-  const signature = cartSignature({ lines, customer, doctorId, diagnosis, examIds })
+  const signature = cartSignature({ lines, customer, doctorId, masterId, diagnosis, examIds, note })
   const fresh = draft !== null && draftOf === signature
   const cartOk = lines.length > 0 && lines.every((l) => lineIsValid(l, maxDiscount))
 
@@ -91,8 +96,10 @@ export function Checkout({ register, session }: { register: Register; session: S
           sessionId: session.id,
           customerId: customer?.id ?? null,
           doctorId,
+          masterId,
           diagnosisType: diagnosis,
           examIds,
+          note: note.trim() || null,
           lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, ...lineDiscountField(l) })),
         },
       },
@@ -109,9 +116,16 @@ export function Checkout({ register, session }: { register: Register; session: S
   const total = validLines.reduce((sum, l) => sum + (lineDiscount(l)?.net ?? 0n), 0n)
   const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
   const discount = gross - total
+  const needNote = cartOk && gross > 0n && total === 0n && !note.trim()
   const units = formatQty(sumQtys(validLines.map((l) => l.qty)))
   const reason =
-    lines.length === 0 ? "Avval mahsulot qo'shing" : !cartOk ? "Savatda noto'g'ri soni yoki chegirma bor" : null
+    lines.length === 0
+      ? "Avval mahsulot qo'shing"
+      : !cartOk
+        ? "Savatda noto'g'ri soni yoki chegirma bor"
+        : needNote
+          ? "100% chegirma uchun sababini yozing (Izoh qo'shish)"
+          : null
 
   return (
     <Card className="flex flex-col gap-4 p-4">
@@ -147,13 +161,65 @@ export function Checkout({ register, session }: { register: Register; session: S
             )}
           </div>
           {maxDiscount !== 0 && lines.length > 0 && (
-            <ReceiptDiscount gross={gross} validCart={validLines.length === lines.length} maxDiscount={maxDiscount} />
+            <ReceiptDiscount
+              gross={gross}
+              discount={discount}
+              validCart={validLines.length === lines.length}
+              maxDiscount={maxDiscount}
+            />
           )}
+          <button
+            type="button"
+            onClick={() => setNoteOpen(true)}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-line bg-paper px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-field hover:bg-line-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+          >
+            {note.trim() ? (
+              <span className="truncate text-coat-strong">Izoh: {note.trim()}</span>
+            ) : (
+              <>
+                <IconPlus size={16} className="text-muted" />
+                <span>Izoh qo'shish</span>
+              </>
+            )}
+          </button>
+          <Modal
+            open={noteOpen}
+            onClose={() => setNoteOpen(false)}
+            title="Sotuvga izoh"
+            size="sm"
+            footer={
+              <>
+                {note.trim() && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setNote('')
+                      setNoteOpen(false)
+                    }}
+                    className="mr-auto text-danger hover:bg-danger-soft"
+                  >
+                    Olib tashlash
+                  </Button>
+                )}
+                <Button size="lg" onClick={() => setNoteOpen(false)}>
+                  Tayyor
+                </Button>
+              </>
+            }
+          >
+            <TextAreaField
+              label="Izoh"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Masalan: tekinga berildi, chegirma sababi..."
+              rows={4}
+            />
+          </Modal>
           <div className="flex flex-col gap-2">
             <Button
               size="lg"
               onClick={toPayment}
-              disabled={!cartOk}
+              disabled={!cartOk || needNote}
               loading={save.isPending}
               icon={<IconWallet size={20} />}
               className="w-full text-lg"
@@ -397,16 +463,19 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
  */
 function ReceiptDiscount({
   gross,
+  discount,
   validCart,
   maxDiscount,
 }: {
   gross: bigint
+  discount: bigint
   validCart: boolean
   maxDiscount: number | null
 }) {
   const id = useId()
   const lines = useCart((s) => s.lines)
   const setDiscounts = useCart((s) => s.setDiscounts)
+  const clearDiscounts = useCart((s) => s.clearDiscounts)
   const [by, setBy] = useState<'amount' | 'final'>('amount')
   const [text, setText] = useState('')
   const value = normalizeAmount(text)
@@ -459,6 +528,20 @@ function ReceiptDiscount({
           Qo'llash
         </Button>
       </div>
+      {discount > 0n && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            clearDiscounts()
+            setText('')
+          }}
+          className="self-start text-danger hover:bg-danger-soft"
+        >
+          Chegirmani olib tashlash ({formatMoney(discount)})
+        </Button>
+      )}
       {text !== '' && (
         <p className={`text-xs tabular-nums ${ok ? 'text-muted' : 'text-danger'}`}>
           {ok

@@ -25,9 +25,15 @@ export function Popover({
   align?: 'start' | 'end'
   className?: string
 } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className'>) {
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number; width: number; maxH: number } | null>(
-    null,
-  )
+  const [pos, setPos] = useState<{
+    top?: number
+    bottom?: number
+    left?: number
+    right?: number
+    width: number
+    maxH: number
+    target: Element
+  } | null>(null)
 
   useLayoutEffect(() => {
     if (!open) return
@@ -46,6 +52,7 @@ export function Popover({
         ...horizontal,
         width: minWidth === 'anchor' ? r.width : minWidth,
         maxH: Math.max(160, Math.min(360, (up ? above : below) - 4)),
+        target: el.closest('dialog') ?? document.body,
       })
     }
     place()
@@ -69,6 +76,6 @@ export function Popover({
         {children}
       </ScrollArea>
     </div>,
-    document.body,
+    pos.target,
   )
 }

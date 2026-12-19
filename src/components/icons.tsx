@@ -103,6 +103,7 @@ export const IconInfo = base(
   </>,
 )
 export const IconPlus = base(<path d="M12 5v14M5 12h14" />)
+export const IconMinus = base(<path d="M5 12h14" />)
 export const IconPrinter = base(
   <>
     <path d="M7 9V3h10v6" />

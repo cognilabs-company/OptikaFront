@@ -20,6 +20,15 @@ export function monthStart(iso: string): string {
   return `${iso.slice(0, 7)}-01`
 }
 
+/** Monday of the week containing an ISO date. */
+export function weekStart(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  const day = d.getUTCDay() // 0 = Sun, 1 = Mon, ...
+  const diff = day === 0 ? -6 : 1 - day
+  d.setUTCDate(d.getUTCDate() + diff)
+  return d.toISOString().slice(0, 10)
+}
+
 /** The whole previous month of an ISO date. */
 export function previousMonth(iso: string): [string, string] {
   const d = new Date(`${monthStart(iso)}T00:00:00Z`)
