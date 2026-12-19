@@ -48,7 +48,6 @@ test("omborchi: bo'limlar, qoldiq tannarxsiz, mahsulot tarixiga o'tish", async (
   await expect(tabs(page).getByRole('link')).toHaveText([
     'Qoldiqlar',
     'Harakatlar',
-    'Kirim / spisanie',
     'Inventarizatsiya',
     "O'tkazmalar",
   ])
@@ -97,7 +96,7 @@ test('Samarqand kassiri faqat o\'z filiali qoldig\'ini ko\'radi', async ({ page 
 })
 
 test("kirim va kamomad tuzatishi qoldiqni o'zgartiradi; noto'g'ri soni saqlanmaydi", async ({ page, baseURL }) => {
-  await login(page, 'stock')
+  await login(page, 'manager') // only manager and admin correct stock
   await openStock(page, 'Kirim / spisanie')
   await pick(page, 'Biotrue', BIO)
   await expect(page.getByRole('row', { name: new RegExp(BIO) }).getByRole('cell').nth(1)).toHaveText('30')
@@ -120,7 +119,7 @@ test("kirim va kamomad tuzatishi qoldiqni o'zgartiradi; noto'g'ri soni saqlanmay
 })
 
 test("saqlanmagan qatorlar bilan chiqishda so'raladi; filtrlar va sahifa URL'da qoladi", async ({ page }) => {
-  await login(page, 'stock')
+  await login(page, 'manager') // only manager and admin correct stock
   await openStock(page, 'Kirim / spisanie')
   await pick(page, 'Biotrue', BIO)
 
@@ -148,7 +147,7 @@ test("saqlanmagan qatorlar bilan chiqishda so'raladi; filtrlar va sahifa URL'da 
 })
 
 test('spisanie: hisobdan chiqadi va harakatlarda izohi bilan ko\'rinadi', async ({ page, baseURL }) => {
-  await login(page, 'stock')
+  await login(page, 'manager') // only manager and admin correct stock
   await openStock(page, 'Kirim / spisanie')
   await page.getByLabel('Spisanie (hisobdan chiqarish)').check()
   await pick(page, 'Biotrue', BIO)
@@ -208,7 +207,7 @@ test('partiyali mahsulot: kirimda partiya va muddat, spisanieda aniq partiya tan
   // new lots every run (the dev DB keeps earlier ones): a new lot asks for its expiry, an existing one does not
   const run = Date.now().toString(36)
   const [A, B] = [`A-${run}`, `B-${run}`]
-  await login(page, 'stock')
+  await login(page, 'manager') // only manager and admin correct stock
   await openStock(page, 'Kirim / spisanie')
 
   // incoming: the lot name is required, the expiry is asked for
@@ -257,7 +256,7 @@ test("inventarizatsiya: skaner +1, farq, qo'llash; ikkinchisi bloklanadi va beko
   baseURL,
 }) => {
   const barcode = await barcodeOf(baseURL ?? '', 'Biotrue')
-  await login(page, 'stock')
+  await login(page, 'manager') // only manager and admin correct stock
   await openStock(page, 'Inventarizatsiya')
   await pickOption(page, 'Kategoriya (ixtiyoriy)', 'Eritmalar')
   await page.getByRole('button', { name: 'Boshlash' }).click()
