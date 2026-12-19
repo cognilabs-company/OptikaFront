@@ -2252,6 +2252,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/commission/my-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O'z balansim: kutilmoqda / faol (har kim faqat o'zinikini ko'radi) */
+        get: operations["my_balance_api_v1_commission_my_balance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/commission/payouts": {
         parameters: {
             query?: never;
@@ -5177,6 +5194,56 @@ export interface components {
          * @enum {string}
          */
         MoveType: "purchase" | "purchase_return" | "sale" | "sale_return" | "transfer_out" | "transfer_in" | "transfer_loss" | "adjust" | "opening" | "scrap" | "internal";
+        /** MyBalance */
+        MyBalance: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Accrued
+             * @description Jami hisoblangan
+             */
+            accrued: string;
+            /**
+             * Paid
+             * @description Olgan
+             */
+            paid: string;
+            /**
+             * Pending
+             * @description Kutilmoqda: ko'zoynak hali topshirilmagan
+             */
+            pending: string;
+            /**
+             * Balance
+             * @description Faol: olishi mumkin
+             */
+            balance: string;
+            /** By Branch */
+            by_branch: components["schemas"]["MyBranchBalance"][];
+        };
+        /** MyBranchBalance */
+        MyBranchBalance: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string | null;
+            /** Accrued */
+            accrued: string;
+            /** Paid */
+            paid: string;
+            /** Pending */
+            pending: string;
+            /** Balance */
+            balance: string;
+        };
         /** NotificationOut */
         NotificationOut: {
             /**
@@ -13509,6 +13576,8 @@ export interface operations {
     runs_api_v1_commission_runs_get: {
         parameters: {
             query?: {
+                /** @description true: to'lov paytida yozilgan usta bonuslari ham (COMS-…) */
+                with_sales?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -13674,6 +13743,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_balance_api_v1_commission_my_balance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBalance"];
                 };
             };
         };
