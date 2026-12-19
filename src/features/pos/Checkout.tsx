@@ -78,11 +78,14 @@ export function Checkout({ register, session }: { register: Register; session: S
     if (draft) cancel.mutate(draft.id, { onSuccess: next, onError: (err) => void reconcile(err) })
     else next()
   }
-  if (done) return <Done order={done} onNext={next} />
-
   const signature = cartSignature({ lines, customer, doctorId, masterId, diagnosis, examIds, note, expectedDate })
   const fresh = draft !== null && draftOf === signature
   const cartOk = lines.length > 0 && lines.every((l) => lineIsValid(l, maxDiscount))
+  const validLines = lines.filter((l) => lineIsValid(l, maxDiscount))
+  const total = validLines.reduce((sum, l) => sum + (lineDiscount(l)?.net ?? 0n), 0n)
+  const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
+  const discount = gross - total
+  const needNote = cartOk && gross > 0n && total === 0n && !note.trim()
 
   const reconcile = async (err: unknown) => {
     const s = httpStatus(err)
@@ -117,12 +120,22 @@ export function Checkout({ register, session }: { register: Register; session: S
     )
   }
 
+  // F9 shortcut: go straight to payment without moving hand off keyboard/scanner
+  useEffect(() => {
+    if (done || fresh || !cartOk || needNote || save.isPending) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F9') return
+      if (document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      toPayment()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  if (done) return <Done order={done} onNext={next} />
+
   // what the cashier sees before paying: the server's draft is authoritative, this is the estimate from the cart
-  const validLines = lines.filter((l) => lineIsValid(l, maxDiscount))
-  const total = validLines.reduce((sum, l) => sum + (lineDiscount(l)?.net ?? 0n), 0n)
-  const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
-  const discount = gross - total
-  const needNote = cartOk && gross > 0n && total === 0n && !note.trim()
   const totalText = formatMoney(total)
   const totalSize =
     totalText.length >= 18
@@ -237,6 +250,9 @@ export function Checkout({ register, session }: { register: Register; session: S
               className={`w-full touch-manipulation text-lg ${posMode ? 'h-14 font-semibold active:scale-[0.98]' : ''}`}
             >
               To'lovga o'tish
+              <kbd className="ml-1 hidden rounded-sm border border-on-coat/35 bg-on-coat/15 px-1.5 py-0.5 text-[11px] font-medium sm:inline">
+                F9
+              </kbd>
             </Button>
             {reason && (
               <p className={`text-center text-sm ${lines.length > 0 ? 'text-danger' : 'text-muted'}`}>{reason}</p>
@@ -553,22 +569,24 @@ export function PaymentForm({
           <span className="text-2xl">{formatMoney(change)}</span>
         </div>
       )}
-      {problem && (
-        <p id={problemId} className="text-xs text-muted" aria-live="polite">
-          {problem}
-        </p>
-      )}
-      {error && <Alert>{error}</Alert>}
-      <Button
-        type="submit"
-        size="lg"
-        disabled={problem !== null}
-        loading={pending}
-        aria-describedby={problem ? problemId : undefined}
-        className="h-13 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]"
-      >
-        To'lash
-      </Button>
+      <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-line-soft bg-surface/95 pt-2.5 pb-1 backdrop-blur-sm">
+        {problem && (
+          <p id={problemId} className="text-xs text-muted" aria-live="polite">
+            {problem}
+          </p>
+        )}
+        {error && <Alert>{error}</Alert>}
+        <Button
+          type="submit"
+          size="lg"
+          disabled={problem !== null}
+          loading={pending}
+          aria-describedby={problem ? problemId : undefined}
+          className="h-13 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]"
+        >
+          To'lash
+        </Button>
+      </div>
     </form>
   )
 }
@@ -614,12 +632,12 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
         href={receiptUrl(order.id)}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+        className="inline-flex h-12 touch-manipulation items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-field hover:bg-paper active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
       >
-        <IconPrinter size={16} />
+        <IconPrinter size={18} />
         Chekni chop etish
       </a>
-      <Button size="lg" onClick={onNext} autoFocus>
+      <Button size="lg" onClick={onNext} autoFocus className="h-14 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]">
         Yangi sotuv
       </Button>
     </div>

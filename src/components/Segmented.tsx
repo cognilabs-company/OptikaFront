@@ -9,6 +9,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   disabled = false,
+  size = 'sm',
 }: {
   legend: string
   name: string
@@ -16,7 +17,12 @@ export function Segmented<T extends string>({
   value: T
   onChange: (id: T) => void
   disabled?: boolean
+  size?: 'sm' | 'md'
 }) {
+  const itemCls =
+    size === 'md'
+      ? 'h-10 touch-manipulation px-4 text-sm font-semibold'
+      : 'h-8 px-3.5 text-sm font-medium'
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="sr-only">{legend}</legend>
@@ -24,7 +30,7 @@ export function Segmented<T extends string>({
         {options.map((o) => (
           <label
             key={o.id}
-            className="relative flex h-8 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-muted has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55"
+            className={`relative flex cursor-pointer items-center rounded-full whitespace-nowrap text-muted transition-colors has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55 ${itemCls}`}
           >
             <input
               type="radio"

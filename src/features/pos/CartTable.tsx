@@ -202,7 +202,11 @@ export function CartTable({ register }: { register: Register }) {
                     Chegirma
                   </th>
                   <th scope="col" className={`${TH} px-1.5! text-right`}>
-                    %
+                    %{maxDiscount !== null && (
+                      <span className="ml-1 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none normal-case tracking-normal text-warn">
+                        ≤{maxDiscount}%
+                      </span>
+                    )}
                   </th>
                 </>
               )}
@@ -221,17 +225,17 @@ export function CartTable({ register }: { register: Register }) {
               const short =
                 !register.allow_negative_stock && onHand !== undefined && valid && Number(l.qty) > Number(onHand)
               return (
-                <tr key={l.key} className="align-top">
-                  <td className={`${TD} px-1.5!`}>
-                    <div className="font-medium text-ink">{l.variant.name}</div>
-                    <div className="text-xs text-muted">
+                <tr key={l.key}>
+                  <td className={`${TD} px-1.5! py-3! align-top!`}>
+                    <div className="font-medium leading-tight text-ink">{l.variant.name}</div>
+                    <div className="mt-0.5 text-xs text-muted">
                       {formatMoney(l.variant.price)}
                       {l.variant.combination && ` · ${l.variant.combination}`}
                     </div>
-                    {short && <div className="text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
+                    {short && <div className="mt-0.5 text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
                   </td>
-                  <td className={`${TD} ${NUM} px-1.5!`}>
-                    <div className="inline-flex items-center justify-end gap-0.5">
+                  <td className={`${TD} ${NUM} px-1.5! py-3! align-top!`}>
+                    <div className="inline-flex h-10 items-center justify-end gap-0.5">
                       <button
                         type="button"
                         aria-label={`${l.variant.name}: kamaytirish`}
@@ -260,7 +264,7 @@ export function CartTable({ register }: { register: Register }) {
                   </td>
                   {maxDiscount !== 0 && (
                     <>
-                      <td className={`${TD} ${NUM} px-1.5!`}>
+                      <td className={`${TD} ${NUM} px-1.5! py-3! align-top!`}>
                         <DiscountInput
                           line={l}
                           field="amount"
@@ -270,7 +274,7 @@ export function CartTable({ register }: { register: Register }) {
                           width="w-26"
                         />
                       </td>
-                      <td className={`${TD} ${NUM} px-1.5!`}>
+                      <td className={`${TD} ${NUM} px-1.5! py-3! align-top!`}>
                         <DiscountInput
                           line={l}
                           field="pct"
@@ -279,11 +283,10 @@ export function CartTable({ register }: { register: Register }) {
                           onChange={setDiscount}
                           width="w-13"
                         />
-                        {maxDiscount !== null && <div className="mt-0.5 text-xs text-muted">≤ {maxDiscount}%</div>}
                       </td>
                     </>
                   )}
-                  <td className={`${TD} ${NUM} px-1.5! whitespace-nowrap`}>
+                  <td className={`${TD} ${NUM} px-1.5! py-3! align-top! whitespace-nowrap`}>
                     {maxDiscount !== 0 ? (
                       <>
                         <DiscountInput
@@ -295,21 +298,23 @@ export function CartTable({ register }: { register: Register }) {
                           width="w-28 font-semibold"
                         />
                         {lineDiscount(l)?.amount ? (
-                          <div className="mt-0.5 text-xs text-muted line-through">{formatMoney(lineGross(l))}</div>
+                          <div className="mt-0.5 text-xs leading-none text-muted line-through">{formatMoney(lineGross(l))}</div>
                         ) : null}
                       </>
                     ) : (
-                      <span className="inline-block pt-2.5 font-semibold text-ink">
+                      <span className="inline-flex h-10 items-center font-semibold text-ink">
                         {valid ? formatMoney(lineDiscount(l)?.net ?? 0n) : '—'}
                       </span>
                     )}
                   </td>
-                  <td className={`${TD} px-1.5! text-right`}>
-                    <DeleteButton
-                      onClick={() => remove(l.key)}
-                      aria-label={`${l.variant.name}: o'chirish`}
-                      className={posMode ? 'size-10!' : 'size-9!'}
-                    />
+                  <td className={`${TD} px-1.5! py-3! align-top! text-right`}>
+                    <div className="inline-flex h-10 items-center justify-end">
+                      <DeleteButton
+                        onClick={() => remove(l.key)}
+                        aria-label={`${l.variant.name}: o'chirish`}
+                        className={posMode ? 'size-10!' : 'size-9!'}
+                      />
+                    </div>
                   </td>
                 </tr>
               )

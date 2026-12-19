@@ -33,7 +33,26 @@ export function PinPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const pinLogin = usePinLogin()
   const navigate = useNavigate()
-  const { register, handleSubmit, formState, reset } = useForm<Form>({ resolver: zodResolver(schema) })
+  const { register, handleSubmit, formState, reset, getValues, setValue } = useForm<Form>({
+    resolver: zodResolver(schema),
+    defaultValues: { pin: '' },
+  })
+
+  const pressDigit = (d: string) => {
+    const cur = getValues('pin') ?? ''
+    if (cur.length >= 8) return
+    pinLogin.reset()
+    setValue('pin', cur + d, { shouldValidate: formState.isSubmitted })
+  }
+  const backspace = () => {
+    const cur = getValues('pin') ?? ''
+    if (!cur) return
+    setValue('pin', cur.slice(0, -1), { shouldValidate: formState.isSubmitted })
+  }
+  const clearPin = () => {
+    pinLogin.reset()
+    setValue('pin', '', { shouldValidate: false })
+  }
 
   const withPin = employees.data?.items.filter((e) => e.has_pin) ?? []
   const current = withPin.find((e) => e.id === me?.employee_id)
@@ -123,7 +142,41 @@ export function PinPage() {
             error={formState.errors.pin?.message}
             {...register('pin')}
           />
-          <Button type="submit" size="lg" loading={pinLogin.isPending}>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Raqamli klaviatura">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => pressDigit(d)}
+                className="h-14 touch-manipulation rounded-md border border-line bg-paper text-xl font-semibold text-ink tabular-nums transition-colors select-none hover:border-coat hover:bg-coat-soft active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+              >
+                {d}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={clearPin}
+              className="h-14 touch-manipulation rounded-md border border-line bg-paper text-sm font-medium text-muted transition-colors select-none hover:border-danger hover:bg-danger-soft hover:text-danger active:scale-95"
+            >
+              Tozalash
+            </button>
+            <button
+              type="button"
+              onClick={() => pressDigit('0')}
+              className="h-14 touch-manipulation rounded-md border border-line bg-paper text-xl font-semibold text-ink tabular-nums transition-colors select-none hover:border-coat hover:bg-coat-soft active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+            >
+              0
+            </button>
+            <button
+              type="button"
+              onClick={backspace}
+              aria-label="Oxirgi raqamni o'chirish"
+              className="h-14 touch-manipulation rounded-md border border-line bg-paper text-lg font-semibold text-ink transition-colors select-none hover:border-field hover:bg-line-soft active:scale-95"
+            >
+              ←
+            </button>
+          </div>
+          <Button type="submit" size="lg" loading={pinLogin.isPending} className="h-13 w-full touch-manipulation text-lg font-semibold">
             Kirish
           </Button>
         </form>

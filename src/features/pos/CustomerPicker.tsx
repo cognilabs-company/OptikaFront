@@ -1,9 +1,9 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
 import { useMe } from '@/api/auth'
 import { useCustomerSearch } from '@/api/pos'
-import { IconPlus, IconSearch, IconUser } from '@/components/icons'
+import { IconClose, IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { Alert, Button, Card, FIELD } from '@/components/ui'
 import type { Register, Session } from '@/api/types'
 import { useCart } from '@/features/pos/cartStore'
@@ -16,6 +16,7 @@ import { ScrollArea } from '@/components/ScrollArea'
 
 export function CustomerPicker({ register, session }: { register: Register; session: Session }) {
   const id = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
   const customer = useCart((s) => s.customer)
   const setCustomer = useCart((s) => s.setCustomer)
   const me = useMe().data
@@ -25,6 +26,10 @@ export function CustomerPicker({ register, session }: { register: Register; sess
   const q = useDebounce(text.trim(), 300)
   const search = useCustomerSearch(q)
   const results = q.length >= 2 ? (search.data ?? []) : []
+
+  const returnToScanner = () => {
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[name="product-search"]')?.focus())
+  }
 
   if (customer) {
     return (
@@ -37,7 +42,14 @@ export function CustomerPicker({ register, session }: { register: Register; sess
             <div className="truncate text-sm font-semibold text-ink">{customer.full_name}</div>
             {customer.phone && <div className="text-xs text-muted tabular-nums">{customer.phone}</div>}
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setCustomer(null)}>
+          <Button
+            variant="ghost"
+            className="min-h-10 shrink-0 touch-manipulation px-3 text-sm"
+            onClick={() => {
+              setCustomer(null)
+              returnToScanner()
+            }}
+          >
             Olib tashlash
           </Button>
         </div>
@@ -56,12 +68,27 @@ export function CustomerPicker({ register, session }: { register: Register; sess
           <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
           <input
             id={id}
+            ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Mijoz: ism yoki telefon..."
             autoComplete="off"
-            className={`${FIELD} pl-9`}
+            className={`${FIELD} pl-9 ${text ? 'pr-10' : ''}`}
           />
+          {text && (
+            <button
+              type="button"
+              aria-label="Mijoz qidiruvini tozalash"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setText('')
+                inputRef.current?.focus()
+              }}
+              className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 touch-manipulation items-center justify-center rounded-md text-muted transition-colors hover:bg-line-soft hover:text-ink active:scale-95"
+            >
+              <IconClose size={15} />
+            </button>
+          )}
         </div>
         {canCreate && (
           <Button
@@ -87,8 +114,9 @@ export function CustomerPicker({ register, session }: { register: Register; sess
                   onClick={() => {
                     setCustomer(c)
                     setText('')
+                    returnToScanner()
                   }}
-                  className="w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-coat-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat"
+                  className="min-h-11 w-full touch-manipulation rounded-md px-2.5 py-2 text-left text-sm hover:bg-coat-soft active:bg-coat-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat"
                 >
                   <span className="font-medium">{c.full_name}</span>
                   {c.phone && <span className="text-muted tabular-nums"> · {c.phone}</span>}
@@ -113,6 +141,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
             setCustomer(c)
             setText('')
             toast.success(`Mijoz qo'shildi: ${c.full_name}`)
+            returnToScanner()
           }}
         />
       )}

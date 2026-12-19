@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { errorMessage } from '@/api/errors'
 import { useAvailability, useVariantSearch, variantByBarcode } from '@/api/pos'
 import type { Register, Variant } from '@/api/types'
-import { IconSearch } from '@/components/icons'
+import { IconClose, IconSearch } from '@/components/icons'
 import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 
@@ -20,8 +20,10 @@ import { ScrollArea } from '@/components/ScrollArea'
  */
 export function ProductSearch({ register, active }: { register: Register; active: boolean }) {
   const id = useId()
+  const wrapRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
+  const [dismissed, setDismissed] = useState(false)
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -53,6 +55,18 @@ export function ProductSearch({ register, active }: { register: Register; active
   useEffect(() => {
     if (active) inputRef.current?.focus()
   }, [active, saleNo])
+
+  // close the dropdown when clicking/tapping outside the search box
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setDismissed(true)
+        setActiveId(null)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [])
 
   // Derive visibility so deleting the last cart item hides "Savatga qo'shildi" immediately without cascading renders
   const visibleNotice = notice && (notice.error || cartCount > 0) ? notice : null
@@ -132,19 +146,22 @@ export function ProductSearch({ register, active }: { register: Register; active
   }
 
   const posMode = useUi((s) => s.posMode)
+  const showResults = !dismissed && results.length > 0
   return (
     <Card className={`flex flex-col gap-2 ${posMode ? 'p-3' : 'p-4'}`}>
       <label htmlFor={id} className={posMode ? 'sr-only' : 'text-sm font-medium text-ink'}>
         Mahsulot: shtrix-kod (Enter) yoki nom
       </label>
-      <div className="relative">
+      <div ref={wrapRef} className="relative">
         <IconSearch size={20} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
         <input
           id={id}
           ref={inputRef}
           value={text}
+          onFocus={() => setDismissed(false)}
           onChange={(e) => {
             setText(e.target.value)
+            setDismissed(false)
             setActiveId(null)
           }}
           onKeyDown={(e) => void onKeyDown(e)}
@@ -152,18 +169,36 @@ export function ProductSearch({ register, active }: { register: Register; active
           spellCheck={false}
           name="product-search"
           role="combobox"
-          aria-expanded={results.length > 0}
-          aria-controls={results.length > 0 ? listId : undefined}
+          aria-expanded={showResults}
+          aria-controls={showResults ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={highlighted ? optionId(highlighted.id) : undefined}
           aria-describedby={`${id}-status`}
-          className={`${FIELD} h-12 pr-10 pl-11 text-base`}
+          className={`${FIELD} h-12 pl-11 text-base ${text ? 'pr-16' : 'pr-10'}`}
           placeholder="Skanerlang yoki yozing…"
         />
         {(scanning || search.isFetching) && (
-          <Spinner className="absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted" />
+          <Spinner
+            className={`absolute top-1/2 size-4 -translate-y-1/2 text-muted ${text ? 'right-11' : 'right-3'}`}
+          />
         )}
-        {results.length > 0 && (
+        {text && (
+          <button
+            type="button"
+            aria-label="Qidiruvni tozalash"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setText('')
+              setDismissed(false)
+              setActiveId(null)
+              inputRef.current?.focus()
+            }}
+            className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 touch-manipulation items-center justify-center rounded-md text-muted transition-colors hover:bg-line-soft hover:text-ink active:scale-95"
+          >
+            <IconClose size={16} />
+          </button>
+        )}
+        {showResults && (
           <ScrollArea className="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-y-auto rounded-lg border border-line bg-surface shadow-pop"><ul
             id={listId}
             role="listbox"

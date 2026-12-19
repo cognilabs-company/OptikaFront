@@ -21,6 +21,7 @@ import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { monthStart, todayIso, weekStart } from '@/lib/dates'
 import { formatDateTimeShort, formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
+import { useUi } from '@/stores/ui'
 
 const VIEWS: { id: OrderFilter['view']; label: string }[] = [
   { id: 'all', label: 'Hammasi' },
@@ -163,6 +164,7 @@ export function OrdersView({
   onGoToSale?: () => void
 }) {
   const id = useId()
+  const posMode = useUi((s) => s.posMode)
   const [text, setText] = useState(initialQuery)
   const q = useDebounce(text.trim(), 300)
   // while money moves for the open order, it stays open (its result and receipt link must not be lost)
@@ -308,6 +310,7 @@ export function OrdersView({
                 name={`${id}-period`}
                 options={PERIODS}
                 value={period}
+                size={posMode ? 'md' : 'sm'}
                 onChange={(p) => {
                   setPeriod(p)
                   setOffset(0)
@@ -319,6 +322,7 @@ export function OrdersView({
               name={`${id}-view`}
               options={VIEWS}
               value={view}
+              size={posMode ? 'md' : 'sm'}
               onChange={(v) => {
                 setView(v)
                 setOffset(0)
@@ -327,7 +331,7 @@ export function OrdersView({
             <Button
               variant={extraCount > 0 ? 'primary' : 'secondary'}
               onClick={() => setFiltersOpen(true)}
-              className="ml-auto h-10 shrink-0"
+              className={`ml-auto shrink-0 touch-manipulation ${posMode ? 'h-11 px-4 text-sm font-semibold' : 'h-10'}`}
             >
               Filtrlar{extraCount > 0 ? ` (${extraCount})` : ''}
             </Button>
