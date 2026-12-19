@@ -1,12 +1,14 @@
 import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { api } from '@/api/client'
 import { checkoutKey } from '@/api/pos'
-import type { Order, Register, Session } from '@/api/types'
+import type { Customer, Order, Register, Session } from '@/api/types'
 import { IconClock, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
 import { normalizeAmount, PCT, sumQtys, toInputDecimal } from '@/lib/money'
+import { toast } from '@/lib/toast'
 import { OrdersView } from '@/features/pos/OrdersView'
 import { PosCustomersTab } from '@/features/pos/PosCustomersTab'
 import { PosPaymentsTab } from '@/features/pos/PosPaymentsTab'
@@ -28,6 +30,7 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
   const loadLines = useCart((s) => s.loadLines)
+  const setCustomer = useCart((s) => s.setCustomer)
   // a payment or refund in flight keeps its tab open: its result is shown there
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   // the cart belongs to one session (external store); until bound, nothing renders the other session's cart
@@ -48,12 +51,19 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
     setTab('orders')
   }
 
-  const resellOrder = (o: Order) => {
+  const resellOrder = (o: Order, refundedLines: { line_id: string; qty: string }[]) => {
     const merged: CartLine[] = []
-    for (const l of o.lines) {
-      const qty = normalizeAmount(toInputDecimal(l.qty, '1'))
+    for (const rl of refundedLines) {
+      const l = o.lines.find((item) => item.id === rl.line_id)
+      if (!l) continue
+      const qty = normalizeAmount(toInputDecimal(rl.qty, '1'))
       const rawPct = normalizeAmount(toInputDecimal(l.discount_pct, '0'))
-      const discount = PCT.test(rawPct) ? rawPct : Number(rawPct).toFixed(2).replace(/\.?0+$/, '')
+      const parsedPct = Number(rawPct)
+      const discount = PCT.test(rawPct)
+        ? rawPct
+        : Number.isFinite(parsedPct)
+          ? parsedPct.toFixed(2).replace(/\.?0+$/, '')
+          : '0'
       const existing = merged.find((x) => x.key === l.variant_id)
       if (existing) {
         existing.qty = sumQtys([existing.qty, qty])
@@ -81,6 +91,20 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
       note: o.note ?? '',
       expectedDate: o.expected_date ?? '',
     })
+    const loadedSaleNo = useCart.getState().saleNo
+    if (o.customer_id) {
+      void api
+        .get<Customer>(`/customers/${o.customer_id}`)
+        .then(({ data }) => {
+          const cur = useCart.getState()
+          if (cur.sessionId === session.id && cur.saleNo === loadedSaleNo && cur.customer === null) {
+            setCustomer(data)
+          }
+        })
+        .catch(() => {
+          toast.warning("Mijozni yuklab bo'lmadi — qayta tanlang")
+        })
+    }
     setTab('sale')
   }
 

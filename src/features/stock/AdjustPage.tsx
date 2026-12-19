@@ -103,7 +103,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
     setDone(null)
     setRows((rs) =>
       rs.some((r) => r.variant.id === v.id)
-        ? rs.map((r) => (r.variant.id === v.id ? { ...r, qty: addQty(r.qty, 1) ?? r.qty } : r))
+        ? rs.map((r) => (r.variant.id === v.id ? { ...r, qty: addQty(normalizeQty(r.qty), 1) ?? r.qty } : r))
         : [...rs, { variant: v, qty: '1', cost: '', lotId: '', lotName: '', lotExpiry: '' }],
     )
   }

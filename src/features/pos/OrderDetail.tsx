@@ -35,7 +35,7 @@ export function OrderDetail({
   register: Register
   session: Session
   onOpen: (id: string) => void
-  onResell?: (order: Order) => void
+  onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
 }) {
   const id = useId()
   const me = useMe().data
@@ -400,7 +400,7 @@ export function OrderDetail({
                     {
                       onSuccess: () => {
                         toast.success('Qaytarildi — tovarlar savatga yuklandi')
-                        onResell?.(o)
+                        onResell?.(o, v.lines)
                       },
                       onError,
                     },

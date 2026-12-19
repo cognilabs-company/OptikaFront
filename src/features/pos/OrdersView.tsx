@@ -158,7 +158,7 @@ export function OrdersView({
   register: Register
   session: Session
   initialQuery?: string
-  onResell?: (order: Order) => void
+  onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
 }) {
   const id = useId()
   const [text, setText] = useState(initialQuery)
@@ -234,7 +234,7 @@ export function OrdersView({
   }
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
-  const extraCount = [methodId, doctorId, masterId, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
+  const extraCount = [methodId, doctorId, masterId, groupBy, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
   const range = periodRange(period, customFrom, customTo)
   const baseFilter = {
     branchId: register.branch_id,

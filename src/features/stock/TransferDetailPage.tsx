@@ -152,7 +152,7 @@ function DraftLines({ t }: { t: Transfer }) {
   const add = (v: Variant) =>
     setRows((rs) =>
       rs.some((r) => r.variantId === v.id)
-        ? rs.map((r) => (r.variantId === v.id ? { ...r, qty: addQty(r.qty, 1) ?? r.qty } : r))
+        ? rs.map((r) => (r.variantId === v.id ? { ...r, qty: addQty(normalizeQty(r.qty), 1) ?? r.qty } : r))
         : [...rs, { variantId: v.id, name: v.name, barcode: v.barcode, qty: '1' }],
     )
 

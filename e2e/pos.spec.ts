@@ -84,11 +84,12 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
   await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("1 472 500 so'm")
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  const due = page.getByText(/^To'lanadi/).locator('..')
+  const due = page.getByText(/^Jami \(/).locator('..')
   await expect(due).toContainText("1 472 500 so'm") // the server's total equals the preview
   await expect(page.getByText("Yana 1 472 500 so'm to'lanishi kerak")).toBeVisible()
   await expect(page.getByRole('button', { name: "To'lash" })).toBeDisabled()
 
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByLabel('Naqd', { exact: true }).fill('1 500 000')
   await expect(page.getByText('Qaytim').locator('..')).toContainText("27 500 so'm")
   await page.getByRole('button', { name: "To'lash" }).click()
@@ -109,8 +110,8 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
 test('nasiya mijozsiz bo\'lmaydi; aralash to\'lov: karta + nasiya', async ({ page }) => {
   await addByName(page, 'Kids', /Kids-01/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Nasiya: qolgan summa' }).click()
-  await expect(page.getByText('Nasiya uchun mijoz tanlang')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Nasiya/ })).toBeDisabled()
+  await expect(page.getByText('Mijoz kerak')).toBeVisible()
   await expect(page.getByRole('button', { name: "To'lash" })).toBeDisabled()
 
   // choosing a customer changes the sale: the draft must be re-saved before paying
@@ -119,9 +120,10 @@ test('nasiya mijozsiz bo\'lmaydi; aralash to\'lov: karta + nasiya', async ({ pag
   await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeVisible()
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
 
+  await page.getByRole('button', { name: /^Karta/ }).click()
   await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('150000')
-  await page.getByRole('button', { name: 'Nasiya: qolgan summa' }).click()
-  await expect(page.getByLabel('Nasiya', { exact: true })).toHaveValue('200000.00')
+  await page.getByRole('button', { name: /^Nasiya/ }).click()
+  await expect(page.getByLabel('Nasiya', { exact: true })).toHaveValue('200 000')
   await page.getByRole('button', { name: "To'lash" }).click()
   const done = page.getByRole('status').filter({ hasText: "To'landi" })
   await expect(done.getByText('Nasiya').locator('..')).toContainText("200 000 so'm")
@@ -174,7 +176,8 @@ test("chegirma summa bilan: so'm, yakuniy summa va chekdan umumiy chegirma", asy
 
   // the server agrees to the tiyin (sums are sent as sums, not rounded percentages)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await expect(page.getByText(/^To'lanadi/).locator('..')).toContainText("400 000 so'm")
+  await expect(page.getByText(/^Jami \(/).locator('..')).toContainText("400 000 so'm")
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByLabel('Naqd', { exact: true }).fill('400 000')
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
@@ -185,7 +188,7 @@ test("kassada yangi mijoz: qidiruvdan qo'shiladi va savatga biriktiriladi", asyn
   const phone = `+99890${String(Date.now()).slice(-7)}`
   await page.getByLabel(/Mijoz \(ixtiyoriy\)/).fill(phone)
   await expect(page.getByText('Mijoz topilmadi')).toBeVisible()
-  await page.getByRole('button', { name: "Yangi mijoz qo'shish" }).click()
+  await page.getByRole('button', { name: 'Yangi', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Yangi mijoz' })
   await expect(dialog.getByLabel('Telefon', { exact: true })).toHaveValue(phone) // what was searched for
   await dialog.getByLabel('F.I.Sh.').fill("E2E Ko'chadan Kelgan")
@@ -200,13 +203,13 @@ test('qoldiq yetmasa: ogohlantirish, server sotuvni rad etadi', async ({ page })
   await page.getByLabel(/Silhouette 5500: soni/).fill('3') // only 2 in stock
   await expect(row(page, /Silhouette/)).toContainText('Omborda faqat 2 ta bor')
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('alert')).toContainText('Qoldiq yetarli emas')
   // the cashier fixes the qty: the stale draft is rewritten, then the sale goes through
   await page.getByLabel(/Silhouette 5500: soni/).fill('2')
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("4 800 000 so'm")
   await page.getByRole('button', { name: 'Yangi sotuv' }).click()
@@ -215,11 +218,11 @@ test('qoldiq yetmasa: ogohlantirish, server sotuvni rad etadi', async ({ page })
 test('qoralamadan keyin savat o\'zgarsa, yangi summa bilan qayta saqlanadi', async ({ page }) => {
   await addByName(page, 'Biotrue', /Biotrue/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await expect(page.getByText(/^To'lanadi/).locator('..')).toContainText("95 000 so'm")
+  await expect(page.getByText(/^Jami \(/).locator('..')).toContainText("95 000 so'm")
   await page.getByLabel(/Biotrue eritma 300 ml: soni/).fill('2')
   await page.getByRole('button', { name: "To'lovga o'tish" }).click() // PATCH of the same draft
-  await expect(page.getByText(/^To'lanadi/).locator('..')).toContainText("190 000 so'm")
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await expect(page.getByText(/^Jami \(/).locator('..')).toContainText("190 000 so'm")
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("190 000 so'm")
   await page.getByRole('button', { name: 'Yangi sotuv' }).click()
@@ -235,7 +238,7 @@ test('xizmat (qoldiqsiz) sotiladi; sotuvdan keyin qoldiq kamayadi', async ({ pag
   await addByName(page, 'tekshiruvi', /Ko'z tekshiruvi/)
   await addByName(page, 'Ray-Ban', /Ray-Ban RB5154/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("1 300 000 so'm")
 
@@ -255,7 +258,7 @@ test('PIN bilan kirgan sotuvchi buyurtmada sotuvchi bo\'lib yoziladi', async ({ 
   await openPos(page)
   await addByName(page, 'sozlash', /Ramkani sozlash/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   const status = page.getByRole('status').filter({ hasText: "To'landi" })
   const number = ((await status.textContent()) ?? '').match(/To'landi: ([A-Z]+-[A-Z]+-\d+)/)?.[1]
@@ -275,8 +278,8 @@ test('PIN bilan kirgan sotuvchi buyurtmada sotuvchi bo\'lib yoziladi', async ({ 
 test('xaridor ketdi: sotuvni bekor qilish qoralamani ham bekor qiladi', async ({ page }) => {
   await addByName(page, 'Acuvue', /Acuvue/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click() // a server draft now exists
-  await expect(page.getByText(/^To'lanadi/)).toBeVisible()
-  const number = ((await page.getByText(/^To'lanadi/).textContent()) ?? '').match(/\(([^)]+)\)/)?.[1]
+  await expect(page.getByText(/^Jami \(/)).toBeVisible()
+  const number = ((await page.getByText(/^Jami \(/).textContent()) ?? '').match(/\(([^)]+)\)/)?.[1]
   await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
   await answerConfirm(page)
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
@@ -360,7 +363,7 @@ test("oldindan buyurtma: depozit, tayyor, olib ketishda qolganini to'lash", asyn
   await expect(detail).toContainText('Oldindan buyurtma: tayyor')
 
   await detail.getByRole('button', { name: "Qolganini to'lash va berish" }).click()
-  await detail.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await detail.getByRole('button', { name: /^Naqd/ }).click()
   await detail.getByRole('button', { name: "To'lash" }).click()
   await expect(detail.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
   await expect(detail).toContainText('Yakunlangan')
@@ -389,7 +392,7 @@ test("qaytarish: menejer sotuvni qisman qaytaradi, tovar omborga qaytadi", async
   const before = await stockQty(baseURL ?? '', 'CHL', 'Kids')
   await addByName(page, 'Kids', /Kids-01/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   const paid = page.getByRole('status').filter({ hasText: "To'landi:" })
   const number = /To'landi: (S-[A-Z]+-\d+)/.exec((await paid.textContent()) ?? '')?.[1] ?? ''
@@ -466,7 +469,7 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   await expect(openPanel).toContainText('1 ta retsept')
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: 'Naqd: qolgan summa' }).click()
+  await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   const paid = page.getByRole('status').filter({ hasText: "To'landi:" })
   const number = /To'landi: (S-[A-Z]+-\d+)/.exec((await paid.textContent()) ?? '')?.[1] ?? ''
