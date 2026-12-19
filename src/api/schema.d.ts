@@ -4912,6 +4912,11 @@ export interface components {
             customer_phone?: string | null;
             /** Master Name */
             master_name?: string | null;
+            /**
+             * Can Work
+             * @default false
+             */
+            can_work: boolean;
         };
         /**
          * JobStatus
