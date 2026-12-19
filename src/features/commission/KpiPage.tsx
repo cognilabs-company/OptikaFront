@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useKpiBranches, useKpiDoctors, useKpiMasters, useKpiSellers, useKpiSellersDaily } from '@/api/kpi'
+import { Segmented } from '@/components/Segmented'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { IconChart } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
@@ -48,7 +50,8 @@ export function KpiPage() {
   const on = (v: View) => view === v && period.valid
   const sellers = useKpiSellers(p, on('sellers'))
   const daily = useKpiSellersDaily(p, on('daily'))
-  const doctors = useKpiDoctors(p, on('doctors') && readAll)
+  const [docMode, setDocMode] = useState<'all' | 'branch'>('all')
+  const doctors = useKpiDoctors(docMode === 'branch' ? { ...p, by: 'branch' } : p, on('doctors') && readAll)
   const masters = useKpiMasters(p, on('masters'))
   const branches = useKpiBranches(p, on('branches') && readAll)
 
@@ -137,35 +140,56 @@ export function KpiPage() {
           </ScrollArea>
         ), "Tanlangan davrda sotuv yo'q.")}
 
-      {view === 'doctors' &&
-        state(doctors, () => (
-          <ScrollArea className={WRAP}>
-            <table className={TABLE}>
-              <thead>
-                <tr>
-                  <th className={TH}>Shifokor</th>
-                  <th className={`${TH} ${NUM}`}>Tekshiruvlar</th>
-                  <th className={`${TH} ${NUM}`}>Sotuvlar</th>
-                  <th className={`${TH} ${NUM}`}>Sof sotuv</th>
-                  <th className={`${TH} ${NUM}`}>Konversiya</th>
-                  <th className={`${TH} ${NUM}`}>Komissiya</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(doctors.data ?? []).map((r) => (
-                  <tr key={r.doctor_id}>
-                    <td className={`${TD} font-medium`}>{r.name}</td>
-                    <td className={`${TD} ${NUM}`}>{r.exams ?? '—'}</td>
-                    <td className={`${TD} ${NUM}`}>{r.orders}</td>
-                    <td className={`${TD} ${NUM}`}>{formatMoney(r.net_sales)}</td>
-                    <td className={`${TD} ${NUM}`}>{r.conversion_pct != null ? formatPercent(r.conversion_pct) : '—'}</td>
-                    <td className={`${TD} ${NUM}`}>{r.commission != null ? formatMoney(r.commission) : '—'}</td>
+      {view === 'doctors' && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center">
+            <Segmented
+              legend="Ko'rinish"
+              name="kpi-doctor-mode"
+              value={docMode}
+              onChange={setDocMode}
+              options={[
+                { id: 'all', label: 'Umumiy' },
+                { id: 'branch', label: "Filiallar bo'yicha" },
+              ]}
+            />
+          </div>
+          {state(doctors, () => (
+            <ScrollArea className={WRAP}>
+              <table className={TABLE}>
+                <thead>
+                  <tr>
+                    <th className={TH}>Shifokor</th>
+                    {docMode === 'branch' && <th className={TH}>Filial</th>}
+                    <th className={`${TH} ${NUM}`}>Tekshiruvlar</th>
+                    <th className={`${TH} ${NUM}`}>Sotuvlar</th>
+                    <th className={`${TH} ${NUM}`}>Sof sotuv</th>
+                    <th className={`${TH} ${NUM}`}>Konversiya</th>
+                    <th className={`${TH} ${NUM}`}>Komissiya</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollArea>
-        ), "Tanlangan davrda tekshiruv va sotuv yo'q.")}
+                </thead>
+                <tbody>
+                  {(doctors.data ?? []).map((r) => (
+                    <tr key={`${r.doctor_id}-${r.branch_id ?? ''}`}>
+                      <td className={`${TD} font-medium`}>
+                        <Link to={`/doctors/${r.doctor_id}`} className="text-coat hover:underline">
+                          {r.name}
+                        </Link>
+                      </td>
+                      {docMode === 'branch' && <td className={TD}>{r.branch_name ?? '—'}</td>}
+                      <td className={`${TD} ${NUM}`}>{r.exams ?? '—'}</td>
+                      <td className={`${TD} ${NUM}`}>{r.orders}</td>
+                      <td className={`${TD} ${NUM}`}>{formatMoney(r.net_sales)}</td>
+                      <td className={`${TD} ${NUM}`}>{r.conversion_pct != null ? formatPercent(r.conversion_pct) : '—'}</td>
+                      <td className={`${TD} ${NUM}`}>{r.commission != null ? formatMoney(r.commission) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollArea>
+          ), "Tanlangan davrda tekshiruv va sotuv yo'q.")}
+        </div>
+      )}
 
       {view === 'masters' &&
         state(masters, () => (

@@ -6,8 +6,9 @@ import { useCustomerExams, useDoctors } from '@/api/pos'
 import type { DiagnosisType, Exam, Register } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { IconGlasses } from '@/components/icons'
+import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
-import { Alert, Badge, Card, CardHeader, TextField } from '@/components/ui'
+import { Alert, Badge, Card, CardHeader } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
@@ -84,13 +85,14 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
             options={Object.entries(DIAGNOSIS).map(([v, label]) => ({ value: v, label }))}
           />
         )}
-        <TextField
-          label="Tayyor bo'lish sanasi"
-          type="date"
-          value={expectedDate}
-          onChange={(e) => setExpectedDate(e.target.value)}
-          hint="Ustaxonadagi muddat va kechikish belgisini to'ldiradi"
-        />
+        <div className="flex flex-col gap-1">
+          <DateField
+            label="Tayyor bo'lish sanasi"
+            value={expectedDate}
+            onChange={setExpectedDate}
+          />
+          <p className="text-xs text-muted">Ustaxonadagi muddat va kechikish belgisini to'ldiradi</p>
+        </div>
       </div>
 
         {!customer ? (

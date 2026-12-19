@@ -3,15 +3,18 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
-import { ORDERS_PAGE, checkoutKey, useOrders } from '@/api/pos'
+import { ORDERS_PAGE, checkoutKey, useDoctors, useOrders } from '@/api/pos'
 import type { OrderFilter } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
+import { useMasters } from '@/api/workshop'
+import { DateField } from '@/components/DateField'
 import { Pager } from '@/components/Pager'
 import { Popover } from '@/components/Popover'
 import { Select } from '@/components/Select'
 import { IconChevronDown, IconClock, IconReceipt, IconSearch, IconUsers, IconWallet, IconWrench } from '@/components/icons'
-import { Alert, Badge, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
+import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { OrderDetail } from '@/features/pos/OrderDetail'
+import { OrdersGroupedView } from '@/features/pos/OrdersGroupedView'
 import { Segmented } from '@/components/Segmented'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { monthStart, todayIso, weekStart } from '@/lib/dates'
@@ -23,12 +26,13 @@ const VIEWS: { id: OrderFilter['view']; label: string }[] = [
   { id: 'preorders', label: 'Oldindan buyurtmalar' },
 ]
 
-type PeriodKey = 'all' | 'today' | 'week' | 'month'
+type PeriodKey = 'all' | 'today' | 'week' | 'month' | 'custom'
 const PERIODS: { id: PeriodKey; label: string }[] = [
   { id: 'all', label: 'Hammasi' },
   { id: 'today', label: 'Bugun' },
   { id: 'week', label: 'Shu hafta' },
   { id: 'month', label: 'Shu oy' },
+  { id: 'custom', label: 'Maxsus' },
 ]
 
 const QUICK_LINKS = [
@@ -98,8 +102,9 @@ function QuickSectionsMenu() {
   )
 }
 
-function periodRange(p: PeriodKey): { dateFrom?: string; dateTo?: string } {
+function periodRange(p: PeriodKey, customFrom: string, customTo: string): { dateFrom?: string; dateTo?: string } {
   if (p === 'all') return {}
+  if (p === 'custom') return { dateFrom: customFrom || undefined, dateTo: customTo || undefined }
   const today = todayIso()
   if (p === 'today') return { dateFrom: today, dateTo: today }
   if (p === 'week') return { dateFrom: weekStart(today), dateTo: today }
@@ -107,26 +112,65 @@ function periodRange(p: PeriodKey): { dateFrom?: string; dateTo?: string } {
 }
 
 /** Orders after the sale: find one (number, customer, phone), then pay the rest, hand over, refund or cancel. */
-export function OrdersView({ register, session }: { register: Register; session: Session }) {
+export function OrdersView({
+  register,
+  session,
+  initialQuery = '',
+}: {
+  register: Register
+  session: Session
+  initialQuery?: string
+}) {
   const id = useId()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialQuery)
   const q = useDebounce(text.trim(), 300)
   // while money moves for the open order, it stays open (its result and receipt link must not be lost)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const [view, setView] = useState<OrderFilter['view']>('all')
   const [period, setPeriod] = useState<PeriodKey>('all')
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo, setCustomTo] = useState('')
   const [methodId, setMethodId] = useState('')
+  const [doctorId, setDoctorId] = useState('')
+  const [masterId, setMasterId] = useState('')
+  const [hasDebt, setHasDebt] = useState(false)
+  const [hasNote, setHasNote] = useState(false)
+  const [groupBy, setGroupBy] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [offset, setOffset] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
-  const range = periodRange(period)
-  const list = useOrders({
+  const doctors = useDoctors(register.branch_id)
+  const masters = useMasters(register.branch_id)
+  const extraCount = [doctorId, masterId, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
+  const range = periodRange(period, customFrom, customTo)
+  const baseFilter = {
     branchId: register.branch_id,
     q,
     view,
     ...range,
     methodId: methodId || undefined,
-    offset,
-  })
+    doctorId: doctorId || undefined,
+    masterId: masterId || undefined,
+    hasDebt: hasDebt ? true : undefined,
+    hasNote: hasNote ? true : undefined,
+  }
+  const list = useOrders({ ...baseFilter, offset })
+
+  const handlePickGroup = (node: { type: string; id: string | null; label: string }) => {
+    if (node.type === 'day' && node.id) {
+      setPeriod('custom')
+      setCustomFrom(node.id)
+      setCustomTo(node.id)
+    } else if (node.type === 'doctor' && node.id) {
+      setDoctorId(node.id)
+    } else if (node.type === 'master' && node.id) {
+      setMasterId(node.id)
+    } else if (node.type === 'method' && node.id) {
+      setMethodId(node.id)
+    }
+    setGroupBy('')
+    setOffset(0)
+  }
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
@@ -187,19 +231,130 @@ export function OrdersView({ register, session }: { register: Register; session:
               className="min-w-36 flex-1"
             />
           </div>
-          <div className="max-w-full overflow-x-auto">
-            <Segmented
-              legend="Davr"
-              name={`${id}-period`}
-              options={PERIODS}
-              value={period}
-              onChange={(p) => {
-                setPeriod(p)
-                setOffset(0)
-              }}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="max-w-full overflow-x-auto">
+              <Segmented
+                legend="Davr"
+                name={`${id}-period`}
+                options={PERIODS}
+                value={period}
+                onChange={(p) => {
+                  setPeriod(p)
+                  setOffset(0)
+                }}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setFiltersOpen((v) => !v)}
+              aria-expanded={filtersOpen}
+              className="mt-5"
+            >
+              Filtrlar{extraCount > 0 ? ` (${extraCount})` : ''}
+            </Button>
           </div>
+          {period === 'custom' && (
+            <div className="grid grid-cols-2 gap-2">
+              <DateField
+                label="Dan"
+                value={customFrom}
+                onChange={(v) => {
+                  setCustomFrom(v)
+                  setOffset(0)
+                }}
+              />
+              <DateField
+                label="Gacha"
+                value={customTo}
+                onChange={(v) => {
+                  setCustomTo(v)
+                  setOffset(0)
+                }}
+              />
+            </div>
+          )}
+          {filtersOpen && (
+            <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Select
+                  label="Guruhlash"
+                  value={groupBy}
+                  onChange={setGroupBy}
+                  options={[
+                    { value: '', label: "Yo'q (oddiy ro'yxat)" },
+                    { value: 'month,day', label: 'Oy → Kun' },
+                    { value: 'doctor', label: 'Shifokor' },
+                    { value: 'master', label: 'Usta' },
+                    { value: 'method', label: "To'lov usuli" },
+                  ]}
+                />
+                <Select
+                  label="Shifokor"
+                  value={doctorId}
+                  onChange={(v) => {
+                    setDoctorId(v)
+                    setOffset(0)
+                  }}
+                  options={[
+                    { value: '', label: 'Hammasi' },
+                    ...(doctors.data ?? []).map((d) => ({ value: d.id, label: d.full_name })),
+                  ]}
+                />
+                <Select
+                  label="Usta"
+                  value={masterId}
+                  onChange={(v) => {
+                    setMasterId(v)
+                    setOffset(0)
+                  }}
+                  options={[
+                    { value: '', label: 'Hammasi' },
+                    ...(masters.data ?? []).map((m) => ({ value: m.id, label: m.full_name })),
+                  ]}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <Checkbox
+                  label="Qarzi bor"
+                  checked={hasDebt}
+                  onChange={(e) => {
+                    setHasDebt(e.target.checked)
+                    setOffset(0)
+                  }}
+                />
+                <Checkbox
+                  label="Izohi bor"
+                  checked={hasNote}
+                  onChange={(e) => {
+                    setHasNote(e.target.checked)
+                    setOffset(0)
+                  }}
+                />
+                {extraCount > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setDoctorId('')
+                      setMasterId('')
+                      setHasDebt(false)
+                      setHasNote(false)
+                      setOffset(0)
+                    }}
+                    className="ml-auto text-danger hover:bg-danger-soft"
+                  >
+                    Tozalash
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
+        {groupBy ? (
+          <OrdersGroupedView groupBy={groupBy} filter={baseFilter} onPickGroup={handlePickGroup} />
+        ) : (
+          <>
         {list.isError && list.data && <Alert>{errorMessage(list.error)}</Alert>}
         {list.isPending ? (
           <SkeletonRows rows={6} />
@@ -253,6 +408,8 @@ export function OrdersView({ register, session }: { register: Register; session:
           </ul>
         )}
         {list.data && <Pager total={list.data.total} limit={ORDERS_PAGE} offset={offset} onChange={setOffset} />}
+          </>
+        )}
       </section>
       <section aria-label="Buyurtma" className="min-w-0">
         {selected ? (

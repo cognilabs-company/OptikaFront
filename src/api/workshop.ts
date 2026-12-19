@@ -31,6 +31,7 @@ export const JOB_FLOW: Record<JobStatus, readonly JobStatus[]> = {
 export interface JobFilter {
   branchId: string
   masterId: string
+  q?: string
 }
 
 export const workshopKeys = {
@@ -41,7 +42,11 @@ export const workshopKeys = {
   exam: (id: string) => ['workshop', 'exam', id] as const,
 }
 
-const params = (f: JobFilter) => ({ branch_id: f.branchId || undefined, master_id: f.masterId || undefined })
+const params = (f: JobFilter) => ({
+  branch_id: f.branchId || undefined,
+  master_id: f.masterId || undefined,
+  q: f.q || undefined,
+})
 
 /** Jobs that are still being worked on (every status except delivered/cancelled): the board's first five columns. */
 export function useActiveJobs(f: JobFilter, enabled = true) {

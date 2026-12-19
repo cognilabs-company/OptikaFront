@@ -3,22 +3,27 @@ import { useEffect, useState } from 'react'
 
 import { checkoutKey } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
-import { IconClock, IconReceipt, IconRegister } from '@/components/icons'
+import { IconClock, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart } from '@/features/pos/cartStore'
 import { OrdersView } from '@/features/pos/OrdersView'
+import { PosCustomersTab } from '@/features/pos/PosCustomersTab'
+import { PosPaymentsTab } from '@/features/pos/PosPaymentsTab'
 import { SaleView } from '@/features/pos/SaleView'
 import { SessionView } from '@/features/pos/SessionView'
 
 const TABS = [
   { id: 'sale', label: 'Sotuv', icon: IconRegister },
   { id: 'orders', label: 'Buyurtmalar', icon: IconReceipt },
-  { id: 'session', label: 'Smena', icon: IconClock },
+  { id: 'payments', label: "To'lovlar", icon: IconWallet },
+  { id: 'session', label: 'Smenalar', icon: IconClock },
+  { id: 'customers', label: 'Mijozlar', icon: IconUsers },
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
 export function PosWorkspace({ register, session }: { register: Register; session: Session }) {
   const [tab, setTab] = useState<Tab>('sale')
+  const [ordersSeed, setOrdersSeed] = useState<{ key: number; q: string }>({ key: 0, q: '' })
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
   // a payment or refund in flight keeps its tab open: its result is shown there
@@ -36,9 +41,14 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
     document.getElementById(`pos-tab-${next.id}`)?.focus()
   }
 
+  const openCustomerOrders = (q: string) => {
+    setOrdersSeed((s) => ({ key: s.key + 1, q }))
+    setTab('orders')
+  }
+
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:gap-3">
-      <div className={`${TAB_BAR} shrink-0`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
+      <div className={`${TAB_BAR} shrink-0 overflow-x-auto`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
         {TABS.map((t) => (
           <TabButton
             key={t.id}
@@ -71,7 +81,23 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
         hidden={tab !== 'orders'}
         className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
-        {tab === 'orders' && <OrdersView register={register} session={session} />}
+        {tab === 'orders' && (
+          <OrdersView
+            key={ordersSeed.key}
+            register={register}
+            session={session}
+            initialQuery={ordersSeed.q}
+          />
+        )}
+      </div>
+      <div
+        id="pos-panel-payments"
+        role="tabpanel"
+        aria-labelledby="pos-tab-payments"
+        hidden={tab !== 'payments'}
+        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+      >
+        {tab === 'payments' && <PosPaymentsTab register={register} />}
       </div>
       <div
         id="pos-panel-session"
@@ -81,6 +107,15 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
         className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
         {tab === 'session' && <SessionView register={register} session={session} />}
+      </div>
+      <div
+        id="pos-panel-customers"
+        role="tabpanel"
+        aria-labelledby="pos-tab-customers"
+        hidden={tab !== 'customers'}
+        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+      >
+        {tab === 'customers' && <PosCustomersTab register={register} onSelectCustomer={openCustomerOrders} />}
       </div>
     </div>
   )

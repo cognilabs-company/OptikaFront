@@ -162,6 +162,22 @@ export function useDoctorList(f: { q: string; active: boolean | null; branchId?:
   })
 }
 
+export type DoctorSummary = Schemas['DoctorSummary']
+
+export function useDoctorSummary(doctorId: string | undefined, p: { dateFrom: string; dateTo: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['customers', 'doctor-summary', doctorId, p] as const,
+    enabled: enabled && Boolean(doctorId && p.dateFrom && p.dateTo),
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<DoctorSummary>(`/doctors/${doctorId}/summary`, {
+          signal,
+          params: { date_from: p.dateFrom, date_to: p.dateTo },
+        })
+      ).data,
+  })
+}
+
 export function useSaveDoctor() {
   const qc = useQueryClient()
   return useMutation({

@@ -12,18 +12,18 @@ import {
   useMasters,
   useSetJobStatus,
 } from '@/api/workshop'
+import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
-import { IconWrench } from '@/components/icons'
-import { Alert, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonRows } from '@/components/ui'
+import { IconInfo, IconSearch, IconWrench } from '@/components/icons'
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { hasPerm } from '@/lib/permissions'
-import { useChoiceParam, useSetParams } from '@/lib/urlParams'
+import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { JobCard } from './JobCard'
 import { JobModal } from './JobModal'
 import { confirmMove } from './confirmMove'
 import { JOB_LABEL, JOB_TONE } from './labels'
-import { Badge } from '@/components/ui'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const CLOSED_STEP = 20
@@ -40,9 +40,11 @@ export function WorkshopPage() {
   const masterId = params.get('master') ?? ''
   const setMasterId = (v: string) => setParams({ master: v })
   const [status, setStatus] = useChoiceParam<JobStatus | ''>('status', JOB_STATUSES, '')
+  const [text, q, setQ] = useSearchParam('q')
+  const [guideOpen, setGuideOpen] = useState(false)
   const masters = useMasters(branchId)
   const master = masters.data?.some((m) => m.id === masterId) ? masterId : ''
-  const filter = { branchId, masterId: master }
+  const filter = { branchId, masterId: master, q }
 
   const showActive = status === '' || (status !== 'delivered' && status !== 'cancelled')
   const active = useActiveJobs(filter, showActive)
@@ -53,6 +55,7 @@ export function WorkshopPage() {
   const [openId, setOpenId] = useState<string | null>(null)
 
   const canUpdate = hasPerm(me, 'workshop.update')
+  const canDeliver = hasPerm(me, 'workshop.deliver')
   const columns = status ? [status] : JOB_STATUSES
   const jobsOf = (s: JobStatus): Job[] =>
     s === 'delivered' ? (delivered.data?.items ?? []) : s === 'cancelled' ? (cancelled.data?.items ?? []) : (active.data?.items.filter((j) => j.status === s) ?? [])
@@ -62,13 +65,42 @@ export function WorkshopPage() {
   const masterName = (id: string | null) => (id ? masters.data?.find((m) => m.id === id)?.full_name : undefined)
 
   const move = async (job: Job, to: JobStatus) => {
+    if ((to === 'in_progress' || to === 'ready') && !job.master_id) {
+      setOpenId(job.id)
+      return
+    }
     if (await confirmMove(to, job.number)) set.mutate({ id: job.id, body: { status: to } })
   }
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-6">
-      <PageHeader title="Ustaxona" subtitle="Ko'zoynak yig'ish ishlari: holatma-holat" />
+      <PageHeader
+        title="Ustaxona"
+        subtitle="Ko'zoynak yig'ish ishlari: holatma-holat"
+        actions={
+          <Button variant="secondary" icon={<IconInfo size={16} />} onClick={() => setGuideOpen(true)}>
+            Qanday ishlaydi?
+          </Button>
+        }
+      />
       <Card as="div" className="flex flex-wrap items-end gap-x-4 gap-y-3 p-4">
+        <div className="flex w-full min-w-52 flex-col gap-1.5 sm:w-64">
+          <label htmlFor="workshop-q" className={LABEL}>
+            Qidiruv
+          </label>
+          <div className="relative">
+            <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <input
+              id="workshop-q"
+              type="search"
+              value={text}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Ish, buyurtma, mijoz…"
+              className={`${FIELD} pl-9`}
+              autoComplete="off"
+            />
+          </div>
+        </div>
         <Select
           label="Filial"
           className="w-full sm:w-56"
@@ -124,7 +156,7 @@ export function WorkshopPage() {
                       <JobCard
                         key={j.id}
                         job={j}
-                        masterName={masterName(j.master_id)}
+                        masterName={j.master_name ?? masterName(j.master_id)}
                         canUpdate={canUpdate}
                         busy={set.isPending}
                         showBranch={!branchId}
@@ -146,8 +178,32 @@ export function WorkshopPage() {
       </div></ScrollArea>
 
       {openJob && (
-        <JobModal job={openJob} canUpdate={canUpdate} onClose={() => setOpenId(null)} />
+        <JobModal
+          job={openJob}
+          canUpdate={canUpdate}
+          canDeliver={canDeliver}
+          onClose={() => setOpenId(null)}
+        />
       )}
+      <Modal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        title="Ustaxona bo'limi qanday ishlaydi?"
+        size="md"
+        footer={
+          <Button onClick={() => setGuideOpen(false)}>
+            Tushunarli
+          </Button>
+        }
+      >
+        <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-ink">
+          <li><strong>Kassir</strong> ramka va ko'zoynak linzasini sotadi (yoki depozit oladi).</li>
+          <li>Chekda ko'zoynak linzasi yoki ustaxona ishi bo'lsa, ish avtomatik <strong>Yangi</strong> ustuniga tushadi.</li>
+          <li><strong>Usta</strong> ishni tanlab <strong>Ishga olish</strong> tugmasini bosadi (retsept ish ichida ko'rinadi).</li>
+          <li>Tayyor bo'lgach <strong>Tayyor</strong> ni bosadi — mijozga xabar navbatga qo'yiladi.</li>
+          <li>Mijoz qolgan pulni kassada to'lagach, <strong>Topshirildi</strong> bosiladi va ish yopiladi.</li>
+        </ol>
+      </Modal>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import type { RouteObject } from 'react-router-dom'
 
 import { guard } from '@/app/guard'
 
-import { CustomerPage, CustomersLayout, CustomersPage, DoctorsPage } from './lazy'
+import { CustomerPage, CustomersLayout, CustomersPage, DoctorPage, DoctorsPage } from './lazy'
 
 
 export const customersRoutes: RouteObject[] = [
@@ -14,4 +14,5 @@ export const customersRoutes: RouteObject[] = [
     ],
   },
   { path: 'customers/:id', element: guard(['customer.read'], <CustomerPage />) },
+  { path: 'doctors/:id', element: guard(['customer.read', 'exam.read'], <DoctorPage />) },
 ]

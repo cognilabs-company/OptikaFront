@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
 import { useBranchEmployees } from '@/api/branches'
-import { useCorrectPayment, useCustomerSearch, useDoctors, useUpdateOrderMeta } from '@/api/pos'
+import { useCorrectPayment, useCustomerExams, useCustomerSearch, useDoctors, useUpdateOrderMeta } from '@/api/pos'
 import type { DiagnosisType, Order, Register } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { IconSearch, IconUser } from '@/components/icons'
+import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
-import { Alert, Button, FIELD, LABEL, TextAreaField, TextField } from '@/components/ui'
+import { Alert, Button, Checkbox, FIELD, LABEL, TextAreaField } from '@/components/ui'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
@@ -41,6 +42,9 @@ export function OrderMetaForm({
   const [expectedDate, setExpectedDate] = useState(order.expected_date ?? '')
   const [customerId, setCustomerId] = useState(order.customer_id ?? '')
   const [customerName, setCustomerName] = useState(order.customer_name ?? '')
+  const initialExamIds = order.exams.map((e) => e.id)
+  const [examIds, setExamIds] = useState<string[]>(initialExamIds)
+  const customerExams = useCustomerExams(customerId || null)
   const [custQuery, setCustQuery] = useState('')
   const debouncedCust = useDebounce(custQuery.trim(), 300)
   const custSearch = useCustomerSearch(debouncedCust)
@@ -69,6 +73,9 @@ export function OrderMetaForm({
   if (order.master_id && !masterOptions.some((o) => o.value === order.master_id))
     masterOptions.push({ value: order.master_id, label: order.master_name ?? 'Joriy usta' })
 
+  const examsChanged =
+    JSON.stringify([...examIds].sort()) !== JSON.stringify([...initialExamIds].sort())
+
   const changed =
     doctorId !== (order.doctor_id ?? '') ||
     sellerId !== (order.seller_id ?? '') ||
@@ -76,7 +83,8 @@ export function OrderMetaForm({
     diagnosis !== (order.diagnosis_type ?? '') ||
     note.trim() !== (order.note ?? '').trim() ||
     expectedDate !== (order.expected_date ?? '') ||
-    customerId !== (order.customer_id ?? '')
+    customerId !== (order.customer_id ?? '') ||
+    examsChanged
 
   const submit = () => {
     save.mutate(
@@ -90,6 +98,7 @@ export function OrderMetaForm({
         ...(note.trim() !== (order.note ?? '').trim() && { note: note.trim() || null }),
         ...(expectedDate !== (order.expected_date ?? '') && { expected_date: expectedDate || null }),
         ...(customerId !== (order.customer_id ?? '') && { customer_id: customerId || null }),
+        ...(examsChanged && { exam_ids: examIds }),
       },
       { onSuccess: onClose },
     )
@@ -153,11 +162,10 @@ export function OrderMetaForm({
           />
         </div>
 
-        <TextField
+        <DateField
           label="Tayyor bo'lish sanasi"
-          type="date"
           value={expectedDate}
-          onChange={(e) => setExpectedDate(e.target.value)}
+          onChange={setExpectedDate}
         />
 
         <div className="flex flex-col gap-2 rounded-md border border-line-soft p-3">
@@ -177,6 +185,7 @@ export function OrderMetaForm({
                   onClick={() => {
                     setCustomerId('')
                     setCustomerName('')
+                    setExamIds([])
                   }}
                   className="text-danger hover:underline"
                 >
@@ -207,6 +216,7 @@ export function OrderMetaForm({
                   <button
                     type="button"
                     onClick={() => {
+                      if (c.id !== customerId) setExamIds([])
                       setCustomerId(c.id)
                       setCustomerName(c.full_name)
                       setCustQuery('')
@@ -221,6 +231,30 @@ export function OrderMetaForm({
             </ul>
           )}
         </div>
+
+        {customerId && customerExams.data && customerExams.data.length > 0 && (
+          <fieldset className="flex flex-col gap-2 rounded-md border border-line-soft p-3">
+            <legend className={`px-1 ${LABEL}`}>Retseptlar</legend>
+            {customerExams.data.slice(0, 5).map((ex) => {
+              const checked = examIds.includes(ex.id)
+              const elsewhere = ex.order_id !== null && ex.order_id !== order.id
+              const disabled = (elsewhere || ex.status !== 'confirmed') && !checked
+              return (
+                <Checkbox
+                  key={ex.id}
+                  label={`${ex.number}${elsewhere ? ' (boshqa buyurtmada)' : ex.status !== 'confirmed' ? ' (tasdiqlanmagan)' : ''}`}
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={(e) =>
+                    setExamIds((prev) =>
+                      e.target.checked ? [...new Set([...prev, ex.id])] : prev.filter((x) => x !== ex.id),
+                    )
+                  }
+                />
+              )
+            })}
+          </fieldset>
+        )}
 
         <TextAreaField
           label="Izoh"

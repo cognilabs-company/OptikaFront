@@ -286,6 +286,10 @@ export interface OrderFilter {
   dateFrom?: string
   dateTo?: string
   methodId?: string
+  doctorId?: string
+  masterId?: string
+  hasNote?: boolean
+  hasDebt?: boolean
   offset: number
 }
 
@@ -308,6 +312,10 @@ export function useOrders(f: OrderFilter) {
             date_from: f.dateFrom || undefined,
             date_to: f.dateTo || undefined,
             method_id: f.methodId || undefined,
+            doctor_id: f.doctorId || undefined,
+            master_id: f.masterId || undefined,
+            has_note: f.hasNote,
+            has_debt: f.hasDebt,
             limit: ORDERS_PAGE,
             offset: f.offset,
           },
@@ -488,6 +496,89 @@ export function useUpdateOrderMeta(orderId: string) {
 }
 
 export type PaymentCorrectIn = Schemas['PaymentCorrectIn']
+
+export type OrderGroup = Schemas['OrderGroup']
+export type PaymentGroup = Schemas['PaymentGroup']
+export type CustomerTotals = Schemas['CustomerTotals']
+
+export function useOrderGroups(groupBy: string, f: Omit<OrderFilter, 'offset'>, enabled = true) {
+  return useQuery({
+    queryKey: ['pos', 'order-groups', groupBy, f] as const,
+    enabled: enabled && Boolean(groupBy),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<OrderGroup[]>('/pos/orders/summary', {
+          signal,
+          params: {
+            group_by: groupBy,
+            branch_id: f.branchId,
+            q: f.q || undefined,
+            preorder: f.view === 'preorders' || undefined,
+            date_from: f.dateFrom || undefined,
+            date_to: f.dateTo || undefined,
+            method_id: f.methodId || undefined,
+            doctor_id: f.doctorId || undefined,
+            master_id: f.masterId || undefined,
+            has_note: f.hasNote,
+            has_debt: f.hasDebt,
+          },
+        })
+      ).data,
+  })
+}
+
+export function usePaymentGroups(
+  groupBy: string,
+  f: { branchId: string; dateFrom?: string; dateTo?: string; methodId?: string; q?: string },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['pos', 'payment-groups', groupBy, f] as const,
+    enabled: enabled && Boolean(groupBy),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<PaymentGroup[]>('/pos/payments/groups', {
+          signal,
+          params: {
+            group_by: groupBy,
+            branch_id: f.branchId,
+            date_from: f.dateFrom || undefined,
+            date_to: f.dateTo || undefined,
+            method_id: f.methodId || undefined,
+            q: f.q || undefined,
+          },
+        })
+      ).data,
+  })
+}
+
+export const CUSTOMERS_SUMMARY_PAGE = 30
+
+export function useCustomerTotals(
+  f: { branchId: string; q?: string; inDebt?: boolean; offset: number },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['pos', 'customers-summary', f] as const,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Page<CustomerTotals>>('/pos/customers/summary', {
+          signal,
+          params: {
+            branch_id: f.branchId,
+            q: f.q || undefined,
+            in_debt: f.inDebt ? true : undefined,
+            limit: CUSTOMERS_SUMMARY_PAGE,
+            offset: f.offset,
+          },
+        })
+      ).data,
+  })
+}
 
 export function useCorrectPayment(orderId: string) {
   const qc = useQueryClient()

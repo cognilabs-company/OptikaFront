@@ -38,6 +38,8 @@ export const kpiSellerDailyRow = z.object({
 export const kpiDoctorRow = z.object({
   doctor_id: z.string(),
   name: z.string(),
+  branch_id: z.string().nullable().optional(),
+  branch_name: z.string().nullable().optional(),
   orders: z.number(),
   net_sales: dec,
   exams: z.number().optional(),
@@ -74,6 +76,7 @@ interface KpiParams {
   dateFrom: string
   dateTo: string
   employeeId?: string
+  by?: 'branch'
 }
 
 function useKpi<T>(path: string, row: z.ZodType<T>, p: KpiParams, enabled = true) {
@@ -84,7 +87,12 @@ function useKpi<T>(path: string, row: z.ZodType<T>, p: KpiParams, enabled = true
         (
           await api.get(path, {
             signal,
-            params: { date_from: p.dateFrom, date_to: p.dateTo, employee_id: p.employeeId || undefined },
+            params: {
+              date_from: p.dateFrom,
+              date_to: p.dateTo,
+              employee_id: p.employeeId || undefined,
+              by: p.by || undefined,
+            },
           })
         ).data,
       ),

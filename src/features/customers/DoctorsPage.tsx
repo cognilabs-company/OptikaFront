@@ -25,7 +25,7 @@ import {
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { formFail, orNull } from './formErrors'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -122,7 +122,11 @@ export function DoctorsPage() {
             <tbody>
               {list.data.map((d) => (
                 <tr key={d.id}>
-                  <td className={`${TD} font-medium`}>{d.full_name}</td>
+                  <td className={`${TD} font-medium`}>
+                    <Link to={`/doctors/${d.id}`} className="text-coat hover:underline">
+                      {d.full_name}
+                    </Link>
+                  </td>
                   <td className={TD}>{d.clinic ?? '—'}</td>
                   <td className={`${TD} whitespace-nowrap`}>
                     {d.phone ? <a href={`tel:${d.phone}`}>{d.phone}</a> : '—'}

@@ -1,26 +1,29 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useBranches } from '@/api/branches'
+import { errorMessage } from '@/api/errors'
 import { type Job, JOB_FLOW, type JobStatus, useJobExam, useMasters, useSetJobStatus } from '@/api/workshop'
+import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { Alert, Badge, Button, DefinitionList, Spinner, TextAreaField } from '@/components/ui'
 import { PrescriptionTable } from '@/features/pos/ExamCard'
 import { formatDate, formatDateTime } from '@/lib/format'
-import { errorMessage } from '@/api/errors'
-import { Link } from 'react-router-dom'
 
-import { JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
 import { confirmMove } from './confirmMove'
+import { JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
 
-/** Detail of one job: who, when, the prescription, the master and the note, and the allowed moves. */
+/** Detail of one job: who, when, the prescription, the master, due date, note, and the allowed moves. */
 export function JobModal({
   job,
   canUpdate,
+  canDeliver = false,
   onClose,
 }: {
   job: Job
   canUpdate: boolean
+  canDeliver?: boolean
   onClose: () => void
 }) {
   const exam = useJobExam(job.exam_id)
@@ -29,19 +32,47 @@ export function JobModal({
   const set = useSetJobStatus()
   const [master, setMaster] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [dueDate, setDueDate] = useState<string | null>(null)
+  const [localError, setLocalError] = useState<string | null>(null)
+
   const masterId = master ?? job.master_id ?? ''
   const noteText = note ?? job.note ?? ''
-  const changed = masterId !== (job.master_id ?? '') || noteText.trim() !== (job.note ?? '')
+  const dueText = dueDate ?? job.due_date ?? ''
 
-  const send = (status: JobStatus) =>
+  const masterChanged = masterId !== (job.master_id ?? '')
+  const noteChanged = noteText.trim() !== (job.note ?? '')
+  const dueChanged = dueText !== (job.due_date ?? '')
+  const changed = masterChanged || noteChanged || dueChanged
+  const isOpen = JOB_FLOW[job.status].length > 0
+  const cashierDeliverOnly = !canUpdate && canDeliver && job.status === 'ready'
+
+  const send = (status: JobStatus) => {
+    setLocalError(null)
+    if (cashierDeliverOnly) {
+      set.mutate(
+        { id: job.id, body: { status: 'delivered' } },
+        { onSuccess: onClose },
+      )
+      return
+    }
+    const body: { status: JobStatus; master_id?: string | null; note?: string | null; due_date?: string | null } = {
+      status,
+    }
+    if (masterChanged) body.master_id = masterId || null
+    if (noteChanged) body.note = noteText.trim() || null
+    if (dueChanged) body.due_date = dueText || null
     set.mutate(
-      {
-        id: job.id,
-        body: { status, master_id: masterId || null, note: noteText.trim() || null },
-      },
+      { id: job.id, body },
       { onSuccess: () => status !== job.status && onClose() },
     )
+  }
+
   const move = async (to: JobStatus) => {
+    if ((to === 'in_progress' || to === 'ready') && !masterId) {
+      setLocalError('Avval ustani tanlang')
+      return
+    }
+    setLocalError(null)
     if (await confirmMove(to, job.number)) send(to)
   }
 
@@ -53,7 +84,6 @@ export function JobModal({
         </div>
         <DefinitionList
           items={[
-            // JobOut carries the order number and customer (backend fills them; no pos.sell needed)
             { label: 'Mijoz', value: job.customer_name },
             {
               label: 'Telefon',
@@ -80,37 +110,55 @@ export function JobModal({
             {exam.data && (
               <div className="rounded-md border border-line p-3 text-sm">
                 <PrescriptionTable exam={exam.data} />
-                <Link className="mt-2 inline-block text-xs font-medium text-coat hover:underline" to={`/exams/${exam.data.id}`}>
+                <Link
+                  className="mt-2 inline-block text-xs font-medium text-coat hover:underline"
+                  to={`/exams/${exam.data.id}`}
+                >
                   {exam.data.number}: ko'rikni ochish
                 </Link>
               </div>
             )}
           </section>
         )}
-        {canUpdate && JOB_FLOW[job.status].length > 0 && (
+        {canUpdate && isOpen && (
           <>
-            <Select
-              label="Usta"
-              value={masterId}
-              onChange={setMaster}
-              options={[
-                { value: '', label: 'Tayinlanmagan' },
-                ...(masters.data ?? []).map((m) => ({ value: m.id, label: m.full_name })),
-              ]}
-              hint={masters.isError ? errorMessage(masters.error) : "Faqat shu filialning ustalari"}
-            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Select
+                label="Usta"
+                value={masterId}
+                onChange={(v) => {
+                  setMaster(v)
+                  setLocalError(null)
+                }}
+                options={[
+                  { value: '', label: 'Tayinlanmagan' },
+                  ...(masters.data ?? []).map((m) => ({ value: m.id, label: m.full_name })),
+                ]}
+                hint={masters.isError ? errorMessage(masters.error) : 'Faqat shu filialning ustalari'}
+              />
+              <DateField
+                label="Muddat"
+                value={dueText}
+                onChange={setDueDate}
+              />
+            </div>
             <TextAreaField label="Izoh" value={noteText} onChange={(e) => setNote(e.target.value)} />
           </>
         )}
         {!canUpdate && job.note && <DefinitionList items={[{ label: 'Izoh', value: job.note }]} />}
-        {set.error && <Alert>{errorMessage(set.error)}</Alert>}
+        {(localError || set.error) && <Alert>{localError ?? errorMessage(set.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Yopish
           </Button>
-          {canUpdate && changed && JOB_FLOW[job.status].length > 0 && (
+          {canUpdate && changed && isOpen && (
             <Button variant="secondary" loading={set.isPending} onClick={() => send(job.status)}>
-              Usta va izohni saqlash
+              O'zgarishlarni saqlash
+            </Button>
+          )}
+          {cashierDeliverOnly && (
+            <Button variant="primary" loading={set.isPending} onClick={() => void move('delivered')}>
+              {JOB_ACTION.delivered}
             </Button>
           )}
           {canUpdate &&

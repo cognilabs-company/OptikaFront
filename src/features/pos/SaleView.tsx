@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { checkoutKey } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
-import { IconGlasses } from '@/components/icons'
+import { IconChevronRight, IconGlasses } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Badge, Button } from '@/components/ui'
 import { CartTable } from '@/features/pos/CartTable'
@@ -23,17 +23,19 @@ export function SaleView({ register, session, active }: { register: Register; se
   // while the draft is saved or paid, the cart can't change under it (no paying lines the cashier just edited)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const [rxOpen, setRxOpen] = useState(false)
-  const { doctorId, masterId, examCount } = useCart(
+  const { doctorId, masterId, examCount, expectedDate } = useCart(
     useShallow((s) => ({
       doctorId: s.doctorId,
       masterId: s.masterId,
       examCount: s.examIds.length,
+      expectedDate: s.expectedDate,
     })),
   )
   const badges = [
     doctorId ? 'Shifokor' : null,
     masterId ? 'Usta' : null,
     examCount > 0 ? `${examCount} ta retsept` : null,
+    expectedDate ? 'Muddat' : null,
   ].filter((x): x is string => x !== null)
   const hasRx = badges.length > 0
 
@@ -63,16 +65,27 @@ export function SaleView({ register, session, active }: { register: Register; se
             type="button"
             disabled={busy}
             onClick={() => setRxOpen(true)}
-            className="flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-left text-sm font-medium text-ink shadow-card transition-colors hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55"
+            className={`flex min-h-13 shrink-0 items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55 ${
+              hasRx
+                ? 'border-coat bg-coat-soft text-ink hover:bg-coat-tint/60'
+                : 'border-coat-tint bg-coat-soft/45 text-ink hover:border-coat hover:bg-coat-soft'
+            }`}
           >
-            <span className="flex items-center gap-2">
-              <IconGlasses size={18} className="text-coat" />
-              <span>Shifokor, usta va retsept</span>
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-coat text-on-coat">
+                <IconGlasses size={18} />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="font-semibold text-ink">Shifokor, usta va retsept</span>
+                <span className="truncate text-xs text-muted">
+                  {hasRx ? badges.join(' · ') : 'Bonus, retsept va muddatni biriktirish'}
+                </span>
+              </span>
             </span>
             {hasRx ? (
-              <Badge tone="coat">{badges.join(' · ')}</Badge>
+              <Badge tone="coat">{badges.length} ta</Badge>
             ) : (
-              <span className="text-xs font-normal text-muted">Ixtiyoriy</span>
+              <IconChevronRight size={18} className="shrink-0 text-coat" />
             )}
           </button>
           <div className="shrink-0">
