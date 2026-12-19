@@ -47,7 +47,7 @@ export function SaleView({ register, session, active }: { register: Register; se
         className={
           posMode
             ? 'grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_clamp(320px,31vw,440px)]'
-            : 'grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_368px]'
+            : 'grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_384px]'
         }
       >
         <fieldset

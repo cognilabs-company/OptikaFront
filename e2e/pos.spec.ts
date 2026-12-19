@@ -84,7 +84,7 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
   await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("1 472 500 so'm")
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  const due = page.getByText(/^Jami \(/).locator('..')
+  const due = page.getByText(/^Jami \(S-/).locator('..')
   await expect(due).toContainText("1 472 500 so'm") // the server's total equals the preview
   await expect(page.getByText("Yana 1 472 500 so'm to'lanishi kerak")).toBeVisible()
   await expect(page.getByRole('button', { name: "To'lash" })).toBeDisabled()
@@ -133,6 +133,7 @@ test('nasiya mijozsiz bo\'lmaydi; aralash to\'lov: karta + nasiya', async ({ pag
 test('karta bilan aniq to\'lov qaytimsiz o\'tadi; ortiqcha karta to\'lovi taqiqlanadi', async ({ page }) => {
   await addByName(page, 'Polaroid', /Polaroid/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: /^Karta/ }).click()
   await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('900000')
   await expect(page.getByText("Ortiqcha to'lov faqat naqd puldan qaytim bo'lishi mumkin")).toBeVisible()
   await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('890 000')
@@ -176,7 +177,7 @@ test("chegirma summa bilan: so'm, yakuniy summa va chekdan umumiy chegirma", asy
 
   // the server agrees to the tiyin (sums are sent as sums, not rounded percentages)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await expect(page.getByText(/^Jami \(/).locator('..')).toContainText("400 000 so'm")
+  await expect(page.getByText(/^Jami \(S-/).locator('..')).toContainText("400 000 so'm")
   await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByLabel('Naqd', { exact: true }).fill('400 000')
   await page.getByRole('button', { name: "To'lash" }).click()
@@ -218,10 +219,10 @@ test('qoldiq yetmasa: ogohlantirish, server sotuvni rad etadi', async ({ page })
 test('qoralamadan keyin savat o\'zgarsa, yangi summa bilan qayta saqlanadi', async ({ page }) => {
   await addByName(page, 'Biotrue', /Biotrue/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await expect(page.getByText(/^Jami \(/).locator('..')).toContainText("95 000 so'm")
+  await expect(page.getByText(/^Jami \(S-/).locator('..')).toContainText("95 000 so'm")
   await page.getByLabel(/Biotrue eritma 300 ml: soni/).fill('2')
   await page.getByRole('button', { name: "To'lovga o'tish" }).click() // PATCH of the same draft
-  await expect(page.getByText(/^Jami \(/).locator('..')).toContainText("190 000 so'm")
+  await expect(page.getByText(/^Jami \(S-/).locator('..')).toContainText("190 000 so'm")
   await page.getByRole('button', { name: /^Naqd/ }).click()
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("190 000 so'm")
@@ -278,8 +279,8 @@ test('PIN bilan kirgan sotuvchi buyurtmada sotuvchi bo\'lib yoziladi', async ({ 
 test('xaridor ketdi: sotuvni bekor qilish qoralamani ham bekor qiladi', async ({ page }) => {
   await addByName(page, 'Acuvue', /Acuvue/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click() // a server draft now exists
-  await expect(page.getByText(/^Jami \(/)).toBeVisible()
-  const number = ((await page.getByText(/^Jami \(/).textContent()) ?? '').match(/\(([^)]+)\)/)?.[1]
+  await expect(page.getByText(/^Jami \(S-/)).toBeVisible()
+  const number = ((await page.getByText(/^Jami \(S-/).textContent()) ?? '').match(/\(([^)]+)\)/)?.[1]
   await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
   await answerConfirm(page)
   await expect(page.getByText("Savat bo'sh")).toBeVisible()

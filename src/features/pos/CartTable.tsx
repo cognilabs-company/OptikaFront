@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+
 import { useAvailability } from '@/api/pos'
 import type { Register } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
@@ -38,6 +40,22 @@ export function CartTable({ register }: { register: Register }) {
     register.branch_id,
     lines.map((l) => l.key),
   )
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(false)
+  const minTableWidth = posMode ? 620 : 580
+
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const check = (width: number) => setCompact(width > 0 && width < minTableWidth)
+    check(el.getBoundingClientRect().width)
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (entry) check(entry.contentRect.width)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [minTableWidth, lines.length])
 
   if (lines.length === 0) {
     return (
@@ -52,33 +70,146 @@ export function CartTable({ register }: { register: Register }) {
   }
 
   return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div ref={cardRef} className="flex min-h-0 flex-1 flex-col">
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <CardHeader title={`Savat · ${lines.length} xil mahsulot`} icon={<IconBox size={16} />} />
+      {compact ? (
+        <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
+          <ul aria-label="Savatdagi mahsulotlar" className="divide-y divide-line-soft">
+            {lines.map((l) => {
+              const valid = lineIsValid(l, maxDiscount)
+              const onHand = stock.data?.[l.key]
+              const short =
+                !register.allow_negative_stock && onHand !== undefined && valid && Number(l.qty) > Number(onHand)
+              return (
+                <li key={l.key} className="flex flex-col gap-2 p-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-ink">{l.variant.name}</div>
+                      <div className="text-xs text-muted">
+                        {formatMoney(l.variant.price)}
+                        {l.variant.combination && ` · ${l.variant.combination}`}
+                      </div>
+                      {short && <div className="text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
+                    </div>
+                    <DeleteButton
+                      onClick={() => remove(l.key)}
+                      aria-label={`${l.variant.name}: o'chirish`}
+                      className={posMode ? 'size-10! shrink-0' : 'size-9! shrink-0'}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] text-muted">Soni</span>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`${l.variant.name}: kamaytirish`}
+                          disabled={Number(l.qty.replace(',', '.')) <= 1}
+                          onClick={() => setQty(l.key, stepQty(l.qty, -1))}
+                          className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-9'}`}
+                        >
+                          <IconMinus size={15} />
+                        </button>
+                        <AmountInput
+                          aria-label={`${l.variant.name}: soni`}
+                          value={l.qty}
+                          onChange={(e) => setQty(l.key, e.target.value.replace(',', '.'))}
+                          aria-invalid={!QTY.test(l.qty) || Number(l.qty) <= 0 || undefined}
+                          className={`${CELL_INPUT} w-14 text-center`}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`${l.variant.name}: oshirish`}
+                          onClick={() => setQty(l.key, stepQty(l.qty, 1))}
+                          className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-9'}`}
+                        >
+                          <IconPlus size={15} />
+                        </button>
+                      </div>
+                    </div>
+                    {maxDiscount !== 0 && (
+                      <>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[11px] text-muted">Chegirma</span>
+                          <DiscountInput
+                            line={l}
+                            field="amount"
+                            label="chegirma summasi"
+                            valid={valid}
+                            onChange={setDiscount}
+                            width="w-26"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[11px] text-muted">
+                            %{maxDiscount !== null ? ` ≤ ${maxDiscount}` : ''}
+                          </span>
+                          <DiscountInput
+                            line={l}
+                            field="pct"
+                            label="chegirma foizi"
+                            valid={valid}
+                            onChange={setDiscount}
+                            width="w-14"
+                          />
+                        </div>
+                      </>
+                    )}
+                    <div className="ml-auto flex flex-col items-end gap-0.5">
+                      <span className="text-[11px] text-muted">Summa</span>
+                      {maxDiscount !== 0 ? (
+                        <DiscountInput
+                          line={l}
+                          field="final"
+                          label="yakuniy summa"
+                          valid={valid}
+                          onChange={setDiscount}
+                          width="w-28 font-semibold"
+                        />
+                      ) : (
+                        <span className="inline-flex h-10 items-center font-semibold text-ink tabular-nums">
+                          {valid ? formatMoney(lineDiscount(l)?.net ?? 0n) : '—'}
+                        </span>
+                      )}
+                      {maxDiscount !== 0 && lineDiscount(l)?.amount ? (
+                        <span className="text-xs text-muted line-through tabular-nums">
+                          {formatMoney(lineGross(l))}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </ScrollArea>
+      ) : (
       <ScrollArea className={`${WRAP} relative min-h-0 flex-1 overflow-y-auto rounded-none border-0 shadow-none`}>
         <table className={`${TABLE} min-w-0!`}>
           <caption className="sr-only">Savatdagi mahsulotlar</caption>
           <thead>
             <tr>
-              <th scope="col" className={`${TH} px-2!`}>
+              <th scope="col" className={`${TH} px-1.5!`}>
                 Mahsulot
               </th>
-              <th scope="col" className={`${TH} px-2! text-right`}>
+              <th scope="col" className={`${TH} px-1.5! text-right`}>
                 Soni
               </th>
               {maxDiscount !== 0 && (
                 <>
-                  <th scope="col" className={`${TH} px-2! text-right`}>
+                  <th scope="col" className={`${TH} px-1.5! text-right`}>
                     Chegirma
                   </th>
-                  <th scope="col" className={`${TH} px-2! text-right`}>
+                  <th scope="col" className={`${TH} px-1.5! text-right`}>
                     %
                   </th>
                 </>
               )}
-              <th scope="col" className={`${TH} px-2! text-right`}>
+              <th scope="col" className={`${TH} px-1.5! text-right`}>
                 Summa
               </th>
-              <th scope="col" className={`${TH} px-2!`}>
+              <th scope="col" className={`${TH} px-1.5!`}>
                 <span className="sr-only">Amallar</span>
               </th>
             </tr>
@@ -91,7 +222,7 @@ export function CartTable({ register }: { register: Register }) {
                 !register.allow_negative_stock && onHand !== undefined && valid && Number(l.qty) > Number(onHand)
               return (
                 <tr key={l.key} className="align-top">
-                  <td className={`${TD} px-2!`}>
+                  <td className={`${TD} px-1.5!`}>
                     <div className="font-medium text-ink">{l.variant.name}</div>
                     <div className="text-xs text-muted">
                       {formatMoney(l.variant.price)}
@@ -99,60 +230,60 @@ export function CartTable({ register }: { register: Register }) {
                     </div>
                     {short && <div className="text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
                   </td>
-                  <td className={`${TD} ${NUM} px-2!`}>
-                    <div className="inline-flex items-center justify-end gap-1">
+                  <td className={`${TD} ${NUM} px-1.5!`}>
+                    <div className="inline-flex items-center justify-end gap-0.5">
                       <button
                         type="button"
                         aria-label={`${l.variant.name}: kamaytirish`}
                         disabled={Number(l.qty.replace(',', '.')) <= 1}
                         onClick={() => setQty(l.key, stepQty(l.qty, -1))}
-                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : ''}`}
+                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-8'}`}
                       >
-                        <IconMinus size={15} />
+                        <IconMinus size={14} />
                       </button>
                       <AmountInput
                         aria-label={`${l.variant.name}: soni`}
                         value={l.qty}
                         onChange={(e) => setQty(l.key, e.target.value.replace(',', '.'))}
                         aria-invalid={!QTY.test(l.qty) || Number(l.qty) <= 0 || undefined}
-                        className={`${CELL_INPUT} w-14 text-center`}
+                        className={`${CELL_INPUT} w-12 text-center`}
                       />
                       <button
                         type="button"
                         aria-label={`${l.variant.name}: oshirish`}
                         onClick={() => setQty(l.key, stepQty(l.qty, 1))}
-                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : ''}`}
+                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-8'}`}
                       >
-                        <IconPlus size={15} />
+                        <IconPlus size={14} />
                       </button>
                     </div>
                   </td>
                   {maxDiscount !== 0 && (
                     <>
-                      <td className={`${TD} ${NUM} px-2!`}>
+                      <td className={`${TD} ${NUM} px-1.5!`}>
                         <DiscountInput
                           line={l}
                           field="amount"
                           label="chegirma summasi"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-22"
+                          width="w-26"
                         />
                       </td>
-                      <td className={`${TD} ${NUM} px-2!`}>
+                      <td className={`${TD} ${NUM} px-1.5!`}>
                         <DiscountInput
                           line={l}
                           field="pct"
                           label="chegirma foizi"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-14"
+                          width="w-13"
                         />
                         {maxDiscount !== null && <div className="mt-0.5 text-xs text-muted">≤ {maxDiscount}%</div>}
                       </td>
                     </>
                   )}
-                  <td className={`${TD} ${NUM} px-2! whitespace-nowrap`}>
+                  <td className={`${TD} ${NUM} px-1.5! whitespace-nowrap`}>
                     {maxDiscount !== 0 ? (
                       <>
                         <DiscountInput
@@ -161,7 +292,7 @@ export function CartTable({ register }: { register: Register }) {
                           label="yakuniy summa"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-24 font-semibold"
+                          width="w-28 font-semibold"
                         />
                         {lineDiscount(l)?.amount ? (
                           <div className="mt-0.5 text-xs text-muted line-through">{formatMoney(lineGross(l))}</div>
@@ -173,7 +304,7 @@ export function CartTable({ register }: { register: Register }) {
                       </span>
                     )}
                   </td>
-                  <td className={`${TD} px-2! text-right`}>
+                  <td className={`${TD} px-1.5! text-right`}>
                     <DeleteButton
                       onClick={() => remove(l.key)}
                       aria-label={`${l.variant.name}: o'chirish`}
@@ -186,7 +317,9 @@ export function CartTable({ register }: { register: Register }) {
           </tbody>
         </table>
       </ScrollArea>
+      )}
     </Card>
+    </div>
   )
 }
 

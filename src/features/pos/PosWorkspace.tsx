@@ -8,7 +8,7 @@ import type { Customer, Order, Register, Session } from '@/api/types'
 import { IconClock, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
-import { normalizeAmount, PCT, sumQtys, toInputDecimal } from '@/lib/money'
+import { fromTiyin, lineTotal, normalizeAmount, sumQtys, toInputDecimal, toMilli, toTiyin } from '@/lib/money'
 import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
 import { OrdersView } from '@/features/pos/OrdersView'
@@ -64,17 +64,21 @@ export function PosWorkspace({
 
   const resellOrder = (o: Order, refundedLines: { line_id: string; qty: string }[]) => {
     const merged: CartLine[] = []
+    const discounts = new Map<string, bigint>()
     for (const rl of refundedLines) {
       const l = o.lines.find((item) => item.id === rl.line_id)
       if (!l) continue
       const qty = normalizeAmount(toInputDecimal(rl.qty, '1'))
-      const rawPct = normalizeAmount(toInputDecimal(l.discount_pct, '0'))
-      const parsedPct = Number(rawPct)
-      const discount = PCT.test(rawPct)
-        ? rawPct
-        : Number.isFinite(parsedPct)
-          ? parsedPct.toFixed(2).replace(/\.?0+$/, '')
-          : '0'
+      const orderQtyMilli = toMilli(l.qty)
+      const refundQtyMilli = toMilli(qty)
+      const orderGross = lineTotal(l.list_price, l.qty, '0')
+      const orderNet = toTiyin(l.subtotal)
+      const orderDiscount = orderGross > orderNet ? orderGross - orderNet : 0n
+      const scaledDiscount =
+        orderQtyMilli > 0n
+          ? (orderDiscount * refundQtyMilli + orderQtyMilli / 2n) / orderQtyMilli
+          : 0n
+      discounts.set(l.variant_id, (discounts.get(l.variant_id) ?? 0n) + scaledDiscount)
       const existing = merged.find((x) => x.key === l.variant_id)
       if (existing) {
         existing.qty = sumQtys([existing.qty, qty])
@@ -92,8 +96,15 @@ export function PosWorkspace({
         },
         qty,
         discountBy: 'pct',
-        discount,
+        discount: '0',
       })
+    }
+    for (const line of merged) {
+      const off = discounts.get(line.key) ?? 0n
+      if (off > 0n) {
+        line.discountBy = 'amount'
+        line.discount = fromTiyin(off).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
+      }
     }
     loadLines(merged, {
       doctorId: o.doctor_id,
@@ -199,6 +210,7 @@ export function PosWorkspace({
             session={session}
             initialQuery={ordersSeed.q}
             onResell={resellOrder}
+            onGoToSale={() => setTab('sale')}
           />
         )}
       </div>

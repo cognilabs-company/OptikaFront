@@ -154,11 +154,13 @@ export function OrdersView({
   session,
   initialQuery = '',
   onResell,
+  onGoToSale,
 }: {
   register: Register
   session: Session
   initialQuery?: string
   onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
+  onGoToSale?: () => void
 }) {
   const id = useId()
   const [text, setText] = useState(initialQuery)
@@ -607,6 +609,7 @@ export function OrdersView({
             session={session}
             onOpen={selectOrder}
             onResell={onResell}
+            onGoToSale={onGoToSale}
           />
         ) : (
           <EmptyState
