@@ -13,6 +13,7 @@ import { Select } from '@/components/Select'
 import { Alert, Button, Checkbox, FIELD, LABEL, TextAreaField } from '@/components/ui'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { formatMoney } from '@/lib/format'
+import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
 
 /**
@@ -100,7 +101,12 @@ export function OrderMetaForm({
         ...(customerId !== (order.customer_id ?? '') && { customer_id: customerId || null }),
         ...(examsChanged && { exam_ids: examIds }),
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: () => {
+          toast.success("Buyurtma ma'lumotlari saqlandi")
+          onClose()
+        },
+      },
     )
   }
 
@@ -330,7 +336,12 @@ function CorrectPaymentModal({
         reason: reason.trim(),
         parts: [{ method_id: methodId, amount: payment.amount }],
       },
-      { onSuccess: onDone },
+      {
+        onSuccess: () => {
+          toast.success("To'lov usuli tuzatildi")
+          onDone()
+        },
+      },
     )
   }
 

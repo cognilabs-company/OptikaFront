@@ -54,7 +54,7 @@ export function SaleView({ register, session, active }: { register: Register; se
           <CartTable register={register} />
         </fieldset>
         <aside
-          className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto"
+          className="flex min-h-0 min-w-0 flex-col gap-2.5 lg:overflow-y-auto"
           aria-label="Mijoz va to'lov"
         >
           <fieldset disabled={busy} className="min-w-0 shrink-0">
@@ -65,7 +65,7 @@ export function SaleView({ register, session, active }: { register: Register; se
             type="button"
             disabled={busy}
             onClick={() => setRxOpen(true)}
-            className={`flex min-h-13 shrink-0 items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55 ${
+            className={`flex min-h-12 shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55 ${
               hasRx
                 ? 'border-coat bg-coat-soft text-ink hover:bg-coat-tint/60'
                 : 'border-coat-tint bg-coat-soft/45 text-ink hover:border-coat hover:bg-coat-soft'

@@ -20,6 +20,8 @@ export function RefundForm({
   methods,
   pending,
   error,
+  submitLabel = 'Qaytarish',
+  hint,
   onSubmit,
   onCancel,
 }: {
@@ -27,6 +29,8 @@ export function RefundForm({
   methods: PayMethod[]
   pending: boolean
   error: string | null
+  submitLabel?: string
+  hint?: string
   onSubmit: (v: { method_id: string; reason: string; lines: { line_id: string; qty: string }[] }) => void
   onCancel: () => void
 }) {
@@ -73,9 +77,10 @@ export function RefundForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3" aria-label="Qaytarish">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3" aria-label={submitLabel}>
+      {hint && <Alert tone="info">{hint}</Alert>}
       <ScrollArea className={`${WRAP} relative`}>
-        <table className={`${TABLE} min-w-[22rem]!`}>
+        <table className={`${TABLE} min-w-88!`}>
           <thead>
             <tr>
               <th className={TH}>Tovar</th>
@@ -145,7 +150,7 @@ export function RefundForm({
           loading={pending}
           aria-describedby={problem ? `${id}-p` : undefined}
         >
-          Qaytarish
+          {submitLabel}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
           Bekor

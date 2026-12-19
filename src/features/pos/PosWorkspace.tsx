@@ -5,7 +5,8 @@ import { checkoutKey } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
 import { IconClock, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
-import { useCart } from '@/features/pos/cartStore'
+import { useCart, type CartLine } from '@/features/pos/cartStore'
+import { normalizeAmount, PCT, sumQtys, toInputDecimal } from '@/lib/money'
 import { OrdersView } from '@/features/pos/OrdersView'
 import { PosCustomersTab } from '@/features/pos/PosCustomersTab'
 import { PosPaymentsTab } from '@/features/pos/PosPaymentsTab'
@@ -48,29 +49,38 @@ export function PosWorkspace({ register, session }: { register: Register; sessio
   }
 
   const resellOrder = (o: Order) => {
-    loadLines(
-      o.lines.map((l) => ({
+    const merged: CartLine[] = []
+    for (const l of o.lines) {
+      const qty = normalizeAmount(toInputDecimal(l.qty, '1'))
+      const rawPct = normalizeAmount(toInputDecimal(l.discount_pct, '0'))
+      const discount = PCT.test(rawPct) ? rawPct : Number(rawPct).toFixed(2).replace(/\.?0+$/, '')
+      const existing = merged.find((x) => x.key === l.variant_id)
+      if (existing) {
+        existing.qty = sumQtys([existing.qty, qty])
+        continue
+      }
+      merged.push({
         key: l.variant_id,
         variant: {
           id: l.variant_id,
           name: l.variant_name ?? 'Mahsulot',
           combination: '',
           barcode: null,
-          price: l.list_price,
+          price: normalizeAmount(toInputDecimal(l.list_price, '0')),
           uom: null,
         },
-        qty: l.qty,
-        discountBy: 'pct' as const,
-        discount: l.discount_pct,
-      })),
-      {
-        doctorId: o.doctor_id,
-        masterId: o.master_id,
-        diagnosis: o.diagnosis_type,
-        note: o.note ?? '',
-        expectedDate: o.expected_date ?? '',
-      },
-    )
+        qty,
+        discountBy: 'pct',
+        discount,
+      })
+    }
+    loadLines(merged, {
+      doctorId: o.doctor_id,
+      masterId: o.master_id,
+      diagnosis: o.diagnosis_type,
+      note: o.note ?? '',
+      expectedDate: o.expected_date ?? '',
+    })
     setTab('sale')
   }
 

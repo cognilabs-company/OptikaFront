@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { formatMoney } from '@/lib/format'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
+import { toast } from '@/lib/toast'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const CELL = 'h-9 w-full min-w-28 rounded-md border border-field bg-surface px-2 text-sm text-ink focus:border-coat aria-invalid:border-danger'
@@ -141,7 +142,12 @@ function VariantRowEditor({
                     id: v.id,
                     body: { barcode: orNull(barcode), sku: orNull(sku), price_extra: normalizeAmount(extra), is_active: active },
                   },
-                  { onSuccess: onSaved },
+                  {
+                    onSuccess: () => {
+                      toast.success('Variant saqlandi')
+                      onSaved()
+                    },
+                  },
                 )
               }
             >
