@@ -3,12 +3,13 @@ import { useId, useRef, useState } from 'react'
 
 import { useMe } from '@/api/auth'
 import { UncertainResult, errorMessage } from '@/api/errors'
-import { checkoutKey, receiptUrl, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
+import { checkoutKey, receiptUrl, useCancelDraft, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
 import { IconEdit, IconPrinter, IconUser } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, ErrorState, PageSpinner } from '@/components/ui'
+import { useCart } from '@/features/pos/cartStore'
 import { PaymentForm } from '@/features/pos/Checkout'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { DepositForm } from '@/features/pos/DepositForm'
@@ -16,6 +17,7 @@ import { ExamPrintLink } from '@/features/pos/ExamCard'
 import { PAYMENT_KIND, cashFirst, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { toMilli, toTiyin } from '@/lib/money'
@@ -42,6 +44,7 @@ export function OrderDetail({
   const q = useOrder(orderId)
   const action = useOrderAction(session.id)
   const pay = usePayOrder(session.id)
+  const cancelDraft = useCancelDraft(session.id)
   const [panel, setPanel] = useState<Panel>(null)
   const [editingMeta, setEditingMeta] = useState(false)
   const [notice, setNotice] = useState<{ text: string; receipt?: { id: string; label: string } } | null>(null)
@@ -55,6 +58,7 @@ export function OrderDetail({
   const o = q.data
   const methods = register.methods.filter((m) => m.is_active)
   const pre = o.status === 'preorder_open' || o.status === 'preorder_ready'
+  const isDraft = o.status === 'draft'
   const left = toTiyin(o.amount_total) - toTiyin(o.deposit_total)
   const canRefund =
     o.order_type === 'sale' &&
@@ -64,9 +68,26 @@ export function OrderDetail({
   const canDeliver = o.order_type === 'sale' && o.status === 'paid' && o.delivery_status !== 'delivered'
   const methodName = (mid: string) => register.methods.find((m) => m.id === mid)?.name ?? '—'
 
+  const onCancelDraft = async () => {
+    const ok = await confirmAction({
+      title: 'Qoralama bekor qilinsinmi?',
+      message: `${o.number} qoralamasi bekor qilinadi.`,
+      confirmLabel: 'Ha, bekor qilish',
+      tone: 'danger',
+    })
+    if (!ok) return
+    cancelDraft.mutate(o.id, {
+      onSuccess: () => {
+        if (useCart.getState().draft?.id === o.id) useCart.getState().dropDraft()
+        done(`Qoralama bekor qilindi: ${o.number}`)
+      },
+    })
+  }
+
   const open = (p: Panel) => {
     action.reset()
     pay.reset()
+    cancelDraft.reset()
     setNotice(null)
     setPanel(p)
   }
@@ -267,16 +288,32 @@ export function OrderDetail({
       )}
 
       {action.error && panel === null && <Alert>{errorMessage(action.error)}</Alert>}
+      {cancelDraft.error && panel === null && <Alert>{errorMessage(cancelDraft.error)}</Alert>}
       {pay.error instanceof UncertainResult && panel === null && <Alert>{errorMessage(pay.error)}</Alert>}
 
-      {o.status === 'draft' && (
-        <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">
-          Qoralama: sotuv hali yakunlanmagan. Uni “Sotuv” bo'limida to'lang yoki “Smena” bo'limida bekor qiling.
+      {isDraft && (
+        <p className="rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn">
+          Qoralama: sotuv hali yakunlanmagan. Shu yerning o'zida to'lang yoki bekor qiling.
         </p>
       )}
 
       {panel === null && (
         <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
+          {isDraft && (
+            <>
+              <Button onClick={() => open('pay')} disabled={busy}>
+                To'lash
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => void onCancelDraft()}
+                loading={cancelDraft.isPending}
+                disabled={busy}
+              >
+                Bekor qilish
+              </Button>
+            </>
+          )}
           {pre && (
             <Button onClick={() => open('pay')} disabled={busy}>
               Qolganini to'lash va berish
@@ -340,7 +377,7 @@ export function OrderDetail({
       )}
 
       {panel === 'pay' && (
-        <PanelBox title="Qolgan summani to'lash" onClose={close} disabled={busy}>
+        <PanelBox title={isDraft ? "Qoralamani to'lash" : "Qolgan summani to'lash"} onClose={close} disabled={busy}>
           <PaymentForm
             order={o}
             methods={methods}
@@ -351,11 +388,13 @@ export function OrderDetail({
               pay.mutate(
                 { orderId: o.id, payments },
                 {
-                  onSuccess: (r) =>
+                  onSuccess: (r) => {
+                    if (isDraft && useCart.getState().draft?.id === o.id) useCart.getState().reset()
                     done(
                       r.change && toTiyin(r.change) > 0n ? `To'landi. Qaytim: ${formatMoney(r.change)}` : "To'landi",
                       { id: r.id, label: 'Chek' },
-                    ),
+                    )
+                  },
                 },
               )
             }
