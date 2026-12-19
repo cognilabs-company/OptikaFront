@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
-import { errorMessage } from '@/api/errors'
+import { errorMessage, httpStatus } from '@/api/errors'
 import {
   type Job,
   JOB_STATUSES,
@@ -18,6 +18,7 @@ import { IconInfo, IconSearch, IconWrench } from '@/components/icons'
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { hasPerm } from '@/lib/permissions'
+import { toast } from '@/lib/toast'
 import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { JobCard } from './JobCard'
@@ -56,6 +57,9 @@ export function WorkshopPage() {
 
   const canUpdate = hasPerm(me, 'workshop.update')
   const canDeliver = hasPerm(me, 'workshop.deliver')
+  const canManageMaster = hasPerm(me, 'pos.order.edit')
+  const myEmployeeId = me?.employee_id ?? null
+  const isMyMasterInList = Boolean(myEmployeeId) && (masters.data?.some((m) => m.id === myEmployeeId) ?? false)
   const columns = status ? [status] : JOB_STATUSES
   const jobsOf = (s: JobStatus): Job[] =>
     s === 'delivered' ? (delivered.data?.items ?? []) : s === 'cancelled' ? (cancelled.data?.items ?? []) : (active.data?.items.filter((j) => j.status === s) ?? [])
@@ -65,11 +69,20 @@ export function WorkshopPage() {
   const masterName = (id: string | null) => (id ? masters.data?.find((m) => m.id === id)?.full_name : undefined)
 
   const move = async (job: Job, to: JobStatus) => {
-    if ((to === 'in_progress' || to === 'ready') && !job.master_id) {
+    const autoClaim = to === 'in_progress' && !job.master_id && !canManageMaster
+    if (!autoClaim && (to === 'in_progress' || to === 'ready') && !job.master_id) {
       setOpenId(job.id)
       return
     }
-    if (await confirmMove(to, job.number)) set.mutate({ id: job.id, body: { status: to } })
+    if (!(await confirmMove(to, job.number))) return
+    set.mutate(
+      { id: job.id, body: { status: to } },
+      {
+        onError: (err) => {
+          if (httpStatus(err) === 409) toast.warning(errorMessage(err))
+        },
+      },
+    )
   }
 
   return (
@@ -125,6 +138,15 @@ export function WorkshopPage() {
           onChange={(v) => setStatus(v as JobStatus | '')}
           options={[{ value: '', label: 'Hammasi' }, ...JOB_STATUSES.map((s) => ({ value: s, label: JOB_LABEL[s] }))]}
         />
+        {isMyMasterInList && myEmployeeId && (
+          <Button
+            variant={master === myEmployeeId ? 'primary' : 'secondary'}
+            onClick={() => setMasterId(master === myEmployeeId ? '' : myEmployeeId)}
+            aria-pressed={master === myEmployeeId}
+          >
+            Mening ishlarim
+          </Button>
+        )}
       </Card>
       {set.error && <Alert>{errorMessage(set.error)}</Alert>}
 
@@ -158,6 +180,7 @@ export function WorkshopPage() {
                         job={j}
                         masterName={j.master_name ?? masterName(j.master_id)}
                         canUpdate={canUpdate}
+                        canDeliver={canDeliver}
                         busy={set.isPending}
                         showBranch={!branchId}
                         onOpen={() => setOpenId(j.id)}
@@ -182,6 +205,7 @@ export function WorkshopPage() {
           job={openJob}
           canUpdate={canUpdate}
           canDeliver={canDeliver}
+          canManageMaster={canManageMaster}
           onClose={() => setOpenId(null)}
         />
       )}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useBranches } from '@/api/branches'
-import { errorMessage } from '@/api/errors'
+import { errorMessage, httpStatus } from '@/api/errors'
 import { type Job, JOB_FLOW, type JobStatus, useJobExam, useMasters, useSetJobStatus } from '@/api/workshop'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
@@ -10,6 +10,7 @@ import { Select } from '@/components/Select'
 import { Alert, Badge, Button, DefinitionList, Spinner, TextAreaField } from '@/components/ui'
 import { PrescriptionTable } from '@/features/pos/ExamCard'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { toast } from '@/lib/toast'
 
 import { confirmMove } from './confirmMove'
 import { JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
@@ -19,11 +20,13 @@ export function JobModal({
   job,
   canUpdate,
   canDeliver = false,
+  canManageMaster = false,
   onClose,
 }: {
   job: Job
   canUpdate: boolean
   canDeliver?: boolean
+  canManageMaster?: boolean
   onClose: () => void
 }) {
   const exam = useJobExam(job.exam_id)
@@ -39,19 +42,25 @@ export function JobModal({
   const noteText = note ?? job.note ?? ''
   const dueText = dueDate ?? job.due_date ?? ''
 
-  const masterChanged = masterId !== (job.master_id ?? '')
+  const masterChanged = canManageMaster && masterId !== (job.master_id ?? '')
   const noteChanged = noteText.trim() !== (job.note ?? '')
   const dueChanged = dueText !== (job.due_date ?? '')
   const changed = masterChanged || noteChanged || dueChanged
   const isOpen = JOB_FLOW[job.status].length > 0
-  const cashierDeliverOnly = !canUpdate && canDeliver && job.status === 'ready'
+  const canEdit = canUpdate && job.can_work && isOpen
+  const deliverOnly = !canEdit && job.status === 'ready' && (canUpdate || canDeliver)
+  const lockedByOther = !job.can_work && isOpen && job.master_id !== null
+
+  const onError = (err: unknown) => {
+    if (httpStatus(err) === 409) toast.warning(errorMessage(err))
+  }
 
   const send = (status: JobStatus) => {
     setLocalError(null)
-    if (cashierDeliverOnly) {
+    if (deliverOnly) {
       set.mutate(
         { id: job.id, body: { status: 'delivered' } },
-        { onSuccess: onClose },
+        { onSuccess: onClose, onError },
       )
       return
     }
@@ -63,12 +72,13 @@ export function JobModal({
     if (dueChanged) body.due_date = dueText || null
     set.mutate(
       { id: job.id, body },
-      { onSuccess: () => status !== job.status && onClose() },
+      { onSuccess: () => status !== job.status && onClose(), onError },
     )
   }
 
   const move = async (to: JobStatus) => {
-    if ((to === 'in_progress' || to === 'ready') && !masterId) {
+    const autoClaim = to === 'in_progress' && !masterId && !canManageMaster
+    if (!deliverOnly && ((to === 'in_progress' && !autoClaim) || to === 'ready') && !masterId) {
       setLocalError('Avval ustani tanlang')
       return
     }
@@ -87,17 +97,17 @@ export function JobModal({
           <Button variant="secondary" onClick={onClose} className="mr-auto">
             Yopish
           </Button>
-          {canUpdate && isOpen && (
+          {canEdit && (
             <Button variant="secondary" loading={set.isPending} disabled={!changed} onClick={() => send(job.status)}>
               O'zgarishlarni saqlash
             </Button>
           )}
-          {cashierDeliverOnly && (
+          {deliverOnly && (
             <Button variant="primary" loading={set.isPending} onClick={() => void move('delivered')}>
               {JOB_ACTION.delivered}
             </Button>
           )}
-          {canUpdate &&
+          {canEdit &&
             JOB_FLOW[job.status].map((to, i) => (
               <Button
                 key={to}
@@ -114,7 +124,16 @@ export function JobModal({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={JOB_TONE[job.status]}>{JOB_LABEL[job.status]}</Badge>
+          {lockedByOther && (
+            <Badge tone="neutral">{job.master_name ? `${job.master_name} olgan` : 'Boshqa usta olgan'}</Badge>
+          )}
         </div>
+        {lockedByOther && (
+          <Alert tone="info">
+            {job.master_name ? `${job.master_name} olgan` : 'Boshqa usta olgan'}: bu ishni faqat o'z ustasi yoki
+            menejer o'zgartira oladi.
+          </Alert>
+        )}
         <DefinitionList
           items={[
             { label: 'Mijoz', value: job.customer_name },
@@ -128,6 +147,7 @@ export function JobModal({
             },
             { label: 'Buyurtma', value: job.order_number },
             { label: 'Filial', value: branches?.find((b) => b.id === job.branch_id)?.name },
+            { label: 'Usta', value: job.master_name ?? 'tayinlanmagan' },
             { label: 'Muddat', value: job.due_date ? formatDate(job.due_date) : null },
             { label: 'Yaratilgan', value: formatDateTime(job.created_at) },
             { label: 'Ishga olingan', value: job.started_at ? formatDateTime(job.started_at) : null },
@@ -153,22 +173,24 @@ export function JobModal({
             )}
           </section>
         )}
-        {canUpdate && isOpen && (
+        {canEdit && (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Select
-                label="Usta"
-                value={masterId}
-                onChange={(v) => {
-                  setMaster(v)
-                  setLocalError(null)
-                }}
-                options={[
-                  { value: '', label: 'Tayinlanmagan' },
-                  ...(masters.data ?? []).map((m) => ({ value: m.id, label: m.full_name })),
-                ]}
-                hint={masters.isError ? errorMessage(masters.error) : 'Faqat shu filialning ustalari'}
-              />
+              {canManageMaster && (
+                <Select
+                  label="Usta"
+                  value={masterId}
+                  onChange={(v) => {
+                    setMaster(v)
+                    setLocalError(null)
+                  }}
+                  options={[
+                    { value: '', label: 'Tayinlanmagan' },
+                    ...(masters.data ?? []).map((m) => ({ value: m.id, label: m.full_name })),
+                  ]}
+                  hint={masters.isError ? errorMessage(masters.error) : 'Faqat shu filialning ustalari'}
+                />
+              )}
               <DateField
                 label="Muddat"
                 value={dueText}
@@ -178,7 +200,7 @@ export function JobModal({
             <TextAreaField label="Izoh" value={noteText} onChange={(e) => setNote(e.target.value)} />
           </>
         )}
-        {!canUpdate && job.note && <DefinitionList items={[{ label: 'Izoh', value: job.note }]} />}
+        {!canEdit && job.note && <DefinitionList items={[{ label: 'Izoh', value: job.note }]} />}
         {(localError || set.error) && <Alert>{localError ?? errorMessage(set.error)}</Alert>}
       </div>
     </Modal>

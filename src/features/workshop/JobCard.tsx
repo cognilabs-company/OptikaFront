@@ -14,6 +14,7 @@ export function JobCard({
   job,
   masterName,
   canUpdate,
+  canDeliver = false,
   busy,
   showBranch,
   onOpen,
@@ -22,6 +23,7 @@ export function JobCard({
   job: Job
   masterName: string | undefined
   canUpdate: boolean
+  canDeliver?: boolean
   busy: boolean
   showBranch: boolean
   onOpen: () => void
@@ -30,6 +32,9 @@ export function JobCard({
   const branches = useBranches().data
   const overdue = isOverdue(job.status, job.due_date, todayIso())
   const moves = JOB_FLOW[job.status]
+  const canWorkHere = canUpdate && job.can_work
+  const deliverOnly = !canWorkHere && job.status === 'ready' && (canUpdate || canDeliver)
+  const lockedByOther = !job.can_work && moves.length > 0 && job.master_id !== null
 
   return (
     <li
@@ -57,7 +62,10 @@ export function JobCard({
         {showBranch && <span className="text-xs text-muted">{branches?.find((b) => b.id === job.branch_id)?.name}</span>}
         {job.note && <span className="line-clamp-2 text-xs text-ink">{job.note}</span>}
       </button>
-      {canUpdate && moves.length > 0 && (
+      {lockedByOther && (
+        <Badge tone="neutral">{masterName ? `${masterName} olgan` : 'Boshqa usta olgan'}</Badge>
+      )}
+      {canWorkHere && moves.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {moves.map((to, i) => (
             <Button
@@ -70,6 +78,13 @@ export function JobCard({
               {JOB_ACTION[to]}
             </Button>
           ))}
+        </div>
+      )}
+      {deliverOnly && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="md" variant="primary" disabled={busy} onClick={() => onMove('delivered')}>
+            {JOB_ACTION.delivered}
+          </Button>
         </div>
       )}
     </li>
