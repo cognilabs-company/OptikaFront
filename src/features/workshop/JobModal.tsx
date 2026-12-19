@@ -77,7 +77,40 @@ export function JobModal({
   }
 
   return (
-    <Modal open onClose={onClose} title={`Ish ${job.number}`} size="lg">
+    <Modal
+      open
+      onClose={onClose}
+      title={`Ish ${job.number}`}
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} className="mr-auto">
+            Yopish
+          </Button>
+          {canUpdate && isOpen && (
+            <Button variant="secondary" loading={set.isPending} disabled={!changed} onClick={() => send(job.status)}>
+              O'zgarishlarni saqlash
+            </Button>
+          )}
+          {cashierDeliverOnly && (
+            <Button variant="primary" loading={set.isPending} onClick={() => void move('delivered')}>
+              {JOB_ACTION.delivered}
+            </Button>
+          )}
+          {canUpdate &&
+            JOB_FLOW[job.status].map((to, i) => (
+              <Button
+                key={to}
+                variant={i === 0 ? 'primary' : to === 'cancelled' ? 'danger' : 'secondary'}
+                disabled={set.isPending}
+                onClick={() => void move(to)}
+              >
+                {JOB_ACTION[to]}
+              </Button>
+            ))}
+        </>
+      }
+    >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={JOB_TONE[job.status]}>{JOB_LABEL[job.status]}</Badge>
@@ -147,32 +180,6 @@ export function JobModal({
         )}
         {!canUpdate && job.note && <DefinitionList items={[{ label: 'Izoh', value: job.note }]} />}
         {(localError || set.error) && <Alert>{localError ?? errorMessage(set.error)}</Alert>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Yopish
-          </Button>
-          {canUpdate && changed && isOpen && (
-            <Button variant="secondary" loading={set.isPending} onClick={() => send(job.status)}>
-              O'zgarishlarni saqlash
-            </Button>
-          )}
-          {cashierDeliverOnly && (
-            <Button variant="primary" loading={set.isPending} onClick={() => void move('delivered')}>
-              {JOB_ACTION.delivered}
-            </Button>
-          )}
-          {canUpdate &&
-            JOB_FLOW[job.status].map((to, i) => (
-              <Button
-                key={to}
-                variant={i === 0 ? 'primary' : to === 'cancelled' ? 'danger' : 'secondary'}
-                disabled={set.isPending}
-                onClick={() => void move(to)}
-              >
-                {JOB_ACTION[to]}
-              </Button>
-            ))}
-        </div>
       </div>
     </Modal>
   )

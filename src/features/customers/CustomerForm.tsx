@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { type CustomerFull, type CustomerPatch, useDistricts, useRegions } from '@/api/customers'
 import { AmountField } from '@/components/AmountInput'
@@ -43,6 +43,9 @@ export function CustomerForm({
   onSubmit,
   onCancel,
   onDirty,
+  formId,
+  hideActions = false,
+  onCanSubmitChange,
 }: {
   customer?: CustomerFull
   /** Prefill for a new customer (e.g. what the cashier typed into the search). */
@@ -54,6 +57,10 @@ export function CustomerForm({
   onSubmit: (v: CustomerFormValues) => void
   onCancel?: () => void
   onDirty?: (dirty: boolean) => void
+  /** External id so a parent Modal's sticky footer button can submit via `form={formId}`. */
+  formId?: string
+  hideActions?: boolean
+  onCanSubmitChange?: (canSubmit: boolean) => void
 }) {
   const regions = useRegions()
   const districts = useDistricts()
@@ -85,13 +92,18 @@ export function CustomerForm({
   }
   const districtOptions = (districts.data ?? []).filter((d) => d.is_active && (!region || d.region_id === region))
   const err = (k: string) => fail?.fields[k]
+  const creditText = draft.credit_limit.trim()
+  const creditValid = !withCredit || creditText === '' || isDecimal(normalizeAmount(creditText))
+  const canSubmit = draft.full_name.trim().length > 0 && creditValid
+
+  useEffect(() => {
+    onCanSubmitChange?.(canSubmit)
+  }, [canSubmit, onCanSubmitChange])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft.full_name.trim()) return setLocalError('F.I.Sh.ni kiriting')
-    const creditText = draft.credit_limit.trim()
-    if (withCredit && creditText !== '' && !isDecimal(normalizeAmount(creditText)))
-      return setLocalError("Nasiya limiti noto'g'ri")
+    if (!creditValid) return setLocalError("Nasiya limiti noto'g'ri")
     setLocalError(null)
     onSubmit({
       full_name: draft.full_name.trim(),
@@ -111,7 +123,7 @@ export function CustomerForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <TextField
@@ -207,16 +219,18 @@ export function CustomerForm({
         </div>
       </div>
       {(localError || fail) && <Alert>{localError ?? fail?.message}</Alert>}
-      <div className="flex flex-wrap justify-end gap-2">
-        {onCancel && (
-          <Button variant="secondary" onClick={onCancel}>
-            Bekor qilish
+      {!hideActions && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel}>
+              Bekor qilish
+            </Button>
+          )}
+          <Button type="submit" loading={loading} disabled={!canSubmit}>
+            {submitLabel}
           </Button>
-        )}
-        <Button type="submit" loading={loading}>
-          {submitLabel}
-        </Button>
-      </div>
+        </div>
+      )}
     </form>
   )
 }

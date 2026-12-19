@@ -400,23 +400,22 @@ export function OrdersView({
             size="md"
             footer={
               <>
-                {extraCount > 0 && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setMethodId('')
-                      setDoctorId('')
-                      setMasterId('')
-                      setHasDebt(false)
-                      setHasNote(false)
-                      setGroupBy('')
-                      setOffset(0)
-                    }}
-                    className="mr-auto text-danger hover:bg-danger-soft"
-                  >
-                    Hammasini tozalash
-                  </Button>
-                )}
+                <Button
+                  variant="ghost"
+                  disabled={extraCount === 0}
+                  onClick={() => {
+                    setMethodId('')
+                    setDoctorId('')
+                    setMasterId('')
+                    setHasDebt(false)
+                    setHasNote(false)
+                    setGroupBy('')
+                    setOffset(0)
+                  }}
+                  className="mr-auto text-danger hover:bg-danger-soft disabled:text-muted"
+                >
+                  Hammasini tozalash
+                </Button>
                 <Button size="lg" onClick={() => setFiltersOpen(false)}>
                   Tayyor
                 </Button>

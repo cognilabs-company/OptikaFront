@@ -56,8 +56,8 @@ export function Modal({
       className={`m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-lg border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-scrim sm:m-auto sm:max-w-[calc(100vw-2rem)] sm:rounded-lg ${width}`}
     >
       {open && (
-        <div className="flex max-h-[92dvh] flex-col">
-          <header className="flex items-start gap-3 border-b border-line-soft px-5 py-4">
+        <div className="flex max-h-[92dvh] flex-col overflow-hidden">
+          <header className="flex shrink-0 items-start gap-3 border-b border-line-soft bg-surface px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <h2 id="modal-title" className="text-base font-semibold text-ink">
                 {title}
@@ -68,7 +68,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Yopish"
-              className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-line-soft hover:text-ink"
+              className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-md text-muted transition-colors hover:bg-line-soft hover:text-ink active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
             >
               <IconClose size={18} />
             </button>
@@ -77,7 +77,9 @@ export function Modal({
             {children}
           </ScrollArea>
           {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-5 py-3">{footer}</footer>
+            <footer className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line-soft bg-surface px-5 py-3">
+              {footer}
+            </footer>
           )}
         </div>
       )}
