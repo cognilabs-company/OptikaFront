@@ -19,7 +19,8 @@ test("Savdo nuqtasi: umumiy ko'rinish, buyurtmalar (filtr va tafsilot), smenalar
   await pick(page, 'Holat', 'Nasiyaga yozilgan')
   await expect(page).toHaveURL(/kind=debt/)
   await expect(rows.first()).toBeVisible()
-  for (const cell of await rows.locator('td:last-child').allTextContents()) expect(cell).toMatch(/so'm/)
+  // waits: the previous rows stay on screen until the filtered ones arrive
+  await expect(rows.locator('td:last-child').filter({ hasNotText: "so'm" })).toHaveCount(0)
   // the order detail: lines, payments
   await rows.first().getByRole('button').first().click()
   const dialog = page.getByRole('dialog')

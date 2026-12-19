@@ -1153,6 +1153,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/set-quantity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Filial qoldig'ini sanalgan songa keltirish (farqni server hisoblaydi) */
+        post: operations["set_quantity_api_v1_stock_set_quantity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/scrap": {
         parameters: {
             query?: never;
@@ -1796,6 +1813,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/payments/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To'lovlar: oy, kun, usul...
+         * @description group_by: 1-3 of month, day, method, branch. Filters as in the list.
+         */
+        get: operations["payments_groups_api_v1_pos_payments_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/overview": {
         parameters: {
             query?: never;
@@ -1825,6 +1862,47 @@ export interface paths {
         put?: never;
         /** Create Order */
         post: operations["create_order_api_v1_pos_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyurtmalar: guruhlash (Odoo)
+         * @description Filters as in the list; without ?status= only finished orders count. Returns are subtracted from the amount.
+         *     group_by: 1-3 of month, day, doctor, branch, seller, master, method (with method: the money paid that way).
+         */
+        get: operations["order_groups_api_v1_pos_orders_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/customers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mijozlar: cheklar soni, jami xarid, qarzi
+         * @description in_debt: the customer owes money now (has_debt is about the order: part of it was sold on credit).
+         */
+        get: operations["customers_summary_api_v1_pos_customers_summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1862,8 +1940,25 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Shifokor/sotuvchi/tashxis (yakunlangandan keyin ham) */
+        /** Mijoz, shifokor, sotuvchi, usta, retsept, muddat, izoh (yakunlangandan keyin ham) */
         patch: operations["update_meta_api_v1_pos_orders__oid__meta_patch"];
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{oid}/payments/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** To'lov usulini tuzatish (jami o'zgarmaydi, smena ochiq bo'lsa) */
+        post: operations["correct_payment_api_v1_pos_orders__oid__payments_correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/pos/orders/{oid}/pay": {
@@ -2045,7 +2140,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Job Status */
+        /** Ish holati, usta, izoh, muddat (kassir: faqat tayyor ishni topshirish) */
         post: operations["job_status_api_v1_workshop_jobs__jid__status_post"];
         delete?: never;
         options?: never;
@@ -2233,8 +2328,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Shifokorlar: tekshiruv, sotuv, konversiya */
+        /**
+         * Shifokorlar: tekshiruv, sotuv, konversiya
+         * @description by=branch: a separate row for every branch the doctor works in (branch_id, branch_name).
+         */
         get: operations["kpi_doctors_api_v1_kpi_doctors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{did}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shifokor: filiallar bo'yicha savdo, ko'rik, komissiya va qoldiq
+         * @description Sales, exams and commission are of the period; paid and balance are of all time (what is owed now).
+         */
+        get: operations["doctor_summary_api_v1_doctors__did__summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3256,6 +3374,17 @@ export interface components {
              * @description Shu filialga jo'natilgan, hali qabul qilinmagan (yo'lda)
              */
             incoming: string;
+            /**
+             * Locations
+             * @description Filial omborlari: tuzatish shu joy bo'yicha qilinadi
+             */
+            locations: components["schemas"]["LocationStock"][];
+            /**
+             * Can Adjust
+             * @description Foydalanuvchi shu filial qoldig'ini tuzata oladi
+             * @default false
+             */
+            can_adjust: boolean;
         };
         /** BranchUpdate */
         BranchUpdate: {
@@ -3598,6 +3727,34 @@ export interface components {
             /** Age */
             readonly age: number | null;
         };
+        /** CustomerTotals */
+        CustomerTotals: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string | null;
+            /** Orders */
+            orders: number;
+            /** Returns */
+            returns: number;
+            /**
+             * Amount
+             * @description Jami xarid: sotuv minus qaytarish (filtr bo'yicha)
+             */
+            amount: string;
+            /** Last Order At */
+            last_order_at: string | null;
+            /**
+             * Debt
+             * @description Hozirgi umumiy qarzi (filtrga bog'liq emas)
+             */
+            debt: string;
+        };
         /** CustomerUpdate */
         CustomerUpdate: {
             /** Full Name */
@@ -3893,6 +4050,42 @@ export interface components {
          * @enum {string}
          */
         DocStatus: "draft" | "confirmed" | "cancelled";
+        /** DoctorBranchFigures */
+        DoctorBranchFigures: {
+            /**
+             * Orders
+             * @description Davrdagi sotuvlar
+             */
+            orders: number;
+            /** Exams */
+            exams: number;
+            /** Net Sales */
+            net_sales: string;
+            /**
+             * Commission
+             * @description Davrda hisoblangan komissiya
+             */
+            commission: string;
+            /**
+             * Accrued
+             * @description Jami hisoblangan (butun davr)
+             */
+            accrued: string;
+            /** Paid */
+            paid: string;
+            /**
+             * Balance
+             * @description Hozir to'lanishi kerak
+             */
+            balance: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string | null;
+        };
         /** DoctorIn */
         DoctorIn: {
             /** Full Name */
@@ -3942,6 +4135,44 @@ export interface components {
          * @enum {string}
          */
         DoctorStatus: "none" | "checked" | "cancelled";
+        /** DoctorSummary */
+        DoctorSummary: {
+            /**
+             * Orders
+             * @description Davrdagi sotuvlar
+             */
+            orders: number;
+            /** Exams */
+            exams: number;
+            /** Net Sales */
+            net_sales: string;
+            /**
+             * Commission
+             * @description Davrda hisoblangan komissiya
+             */
+            commission: string;
+            /**
+             * Accrued
+             * @description Jami hisoblangan (butun davr)
+             */
+            accrued: string;
+            /** Paid */
+            paid: string;
+            /**
+             * Balance
+             * @description Hozir to'lanishi kerak
+             */
+            balance: string;
+            /**
+             * Doctor Id
+             * Format: uuid
+             */
+            doctor_id: string;
+            /** Full Name */
+            full_name: string;
+            /** By Branch */
+            by_branch: components["schemas"]["DoctorBranchFigures"][];
+        };
         /** EmployeeIn */
         EmployeeIn: {
             /**
@@ -4476,6 +4707,21 @@ export interface components {
          * @enum {string}
          */
         Gender: "m" | "f";
+        /** GroupKey */
+        GroupKey: {
+            /**
+             * Type
+             * @description month | day | doctor | branch | seller | master | method
+             */
+            type: string;
+            /**
+             * Id
+             * @description Oy: 2026-12, kun: 2026-12-19, qolgani id; null = belgilanmagan
+             */
+            id: string | null;
+            /** Label */
+            label: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -4541,19 +4787,26 @@ export interface components {
             customer_name?: string | null;
             /** Customer Phone */
             customer_phone?: string | null;
+            /** Master Name */
+            master_name?: string | null;
         };
         /**
          * JobStatus
          * @enum {string}
          */
         JobStatus: "new" | "in_progress" | "out_of_stock" | "special_order" | "ready" | "delivered" | "cancelled";
-        /** JobStatusIn */
+        /**
+         * JobStatusIn
+         * @description Only the sent fields change; a sent null clears the master / note / due date.
+         */
         JobStatusIn: {
             status: components["schemas"]["JobStatus"];
             /** Master Id */
             master_id?: string | null;
             /** Note */
             note?: string | null;
+            /** Due Date */
+            due_date?: string | null;
         };
         /** JournalIn */
         JournalIn: {
@@ -4726,6 +4979,24 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
+        /** LocationStock */
+        LocationStock: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** On Hand */
+            on_hand: string;
+            /**
+             * Lots
+             * @description Partiyali tovarda
+             * @default []
+             */
+            lots: components["schemas"]["LotStock"][];
+        };
         /**
          * LocationUsage
          * @enum {string}
@@ -4754,6 +5025,18 @@ export interface components {
             name: string;
             /** Expiry Date */
             expiry_date: string | null;
+        };
+        /** LotStock */
+        LotStock: {
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /** Name */
+            name: string;
+            /** On Hand */
+            on_hand: string;
         };
         /** MeOut */
         MeOut: {
@@ -4912,6 +5195,33 @@ export interface components {
             /** Sent At */
             sent_at: string | null;
         };
+        /** OrderGroup */
+        OrderGroup: {
+            /** Keys */
+            keys: components["schemas"]["GroupKey"][];
+            /**
+             * Count
+             * @description Sotuvlar soni
+             */
+            count: number;
+            /** Returns */
+            returns: number;
+            /**
+             * Amount
+             * @description Sotuv minus qaytarish; usul bo'yicha guruhda shu usulda to'langan pul
+             */
+            amount: string;
+            /**
+             * Discount
+             * @description Usul bo'yicha guruhda null
+             */
+            discount: string | null;
+            /**
+             * Debt
+             * @description Sotuvda nasiyaga yozilgan; usul bo'yicha guruhda null
+             */
+            debt: string | null;
+        };
         /** OrderIn */
         OrderIn: {
             /**
@@ -4996,6 +5306,25 @@ export interface components {
             diagnosis_type?: components["schemas"]["DiagnosisType"] | null;
             /** Seller Id */
             seller_id?: string | null;
+            /**
+             * Master Id
+             * @description Usta: bonus va ustaxona ishi ham unga o'tadi
+             */
+            master_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Customer Id
+             * @description Almashsa, nasiya qarzi ham yangi mijozga o'tadi
+             */
+            customer_id?: string | null;
+            /** Expected Date */
+            expected_date?: string | null;
+            /**
+             * Exam Ids
+             * @description Retseptlar (mijozning tasdiqlangan ko'riklari)
+             */
+            exam_ids?: string[] | null;
         };
         /** OrderOut */
         OrderOut: {
@@ -5034,6 +5363,10 @@ export interface components {
             doctor_name?: string | null;
             /** Seller Name */
             seller_name?: string | null;
+            /** Master Id */
+            master_id: string | null;
+            /** Master Name */
+            master_name?: string | null;
             diagnosis_type: components["schemas"]["DiagnosisType"] | null;
             doctor_status: components["schemas"]["DoctorStatus"];
             /**
@@ -5105,6 +5438,8 @@ export interface components {
             ship_later?: boolean | null;
             /** Expected Date */
             expected_date?: string | null;
+            /** Needs Workshop */
+            needs_workshop?: boolean | null;
             /** Master Id */
             master_id?: string | null;
             /** Note */
@@ -5317,6 +5652,17 @@ export interface components {
         Page_CustomerOut_: {
             /** Items */
             items: components["schemas"]["CustomerOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[CustomerTotals] */
+        Page_CustomerTotals_: {
+            /** Items */
+            items: components["schemas"]["CustomerTotals"][];
             /** Total */
             total: number;
             /** Limit */
@@ -5597,6 +5943,38 @@ export interface components {
             amount: number | string;
         };
         /**
+         * PaymentCorrectIn
+         * @description The till took the money as one method, the cashier pressed another. The total never changes.
+         */
+        PaymentCorrectIn: {
+            /**
+             * Payment Id
+             * Format: uuid
+             */
+            payment_id: string;
+            /**
+             * Parts
+             * @description Yig'indisi to'lov summasiga teng
+             */
+            parts: components["schemas"]["PaymentPart"][];
+            /** Reason */
+            reason: string;
+        };
+        /** PaymentGroup */
+        PaymentGroup: {
+            /** Keys */
+            keys: components["schemas"]["GroupKey"][];
+            /** Count */
+            count: number;
+            /**
+             * Received
+             * @description Kassaga tushgan pul (nasiyasiz, qaytarishlar ayirilgan)
+             */
+            received: string;
+            /** Credit */
+            credit: string;
+        };
+        /**
          * PaymentKind
          * @enum {string}
          */
@@ -5637,6 +6015,16 @@ export interface components {
              * Format: uuid
              */
             session_id: string;
+        };
+        /** PaymentPart */
+        PaymentPart: {
+            /**
+             * Method Id
+             * Format: uuid
+             */
+            method_id: string;
+            /** Amount */
+            amount: number | string;
         };
         /** PaymentRow */
         PaymentRow: {
@@ -6764,6 +7152,51 @@ export interface components {
             cash_out: string;
             /** Expected Cash */
             expected_cash: string;
+        };
+        /**
+         * SetQuantityIn
+         * @description The counted quantity; the server works out the difference.
+         */
+        SetQuantityIn: {
+            /**
+             * Variant Id
+             * Format: uuid
+             */
+            variant_id: string;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /**
+             * Counted Qty
+             * @description Haqiqiy (sanalgan) qoldiq
+             */
+            counted_qty: number | string;
+            /**
+             * Expected Qty
+             * @description Ekranda ko'ringan qoldiq; o'zgargan bo'lsa 409
+             */
+            expected_qty: number | string;
+            /**
+             * Lot Id
+             * @description Partiyali tovarda majburiy
+             */
+            lot_id?: string | null;
+            /**
+             * Unit Cost
+             * @description Ko'paysa: tannarx (bo'lmasa o'rtacha)
+             */
+            unit_cost?: number | string | null;
+            /** Note */
+            note: string;
+        };
+        /** SetQuantityOut */
+        SetQuantityOut: {
+            /** On Hand */
+            on_hand: string;
+            /** Difference */
+            difference: string;
         };
         /** SettingIn */
         SettingIn: {
@@ -10587,6 +11020,39 @@ export interface operations {
             };
         };
     };
+    set_quantity_api_v1_stock_set_quantity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetQuantityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetQuantityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     scrap_api_v1_stock_scrap_post: {
         parameters: {
             query?: never;
@@ -12083,6 +12549,8 @@ export interface operations {
                 method_type?: components["schemas"]["MethodType"] | null;
                 kind?: components["schemas"]["PaymentKind"] | null;
                 session_id?: string | null;
+                customer_id?: string | null;
+                q?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -12122,6 +12590,8 @@ export interface operations {
                 method_type?: components["schemas"]["MethodType"] | null;
                 kind?: components["schemas"]["PaymentKind"] | null;
                 session_id?: string | null;
+                customer_id?: string | null;
+                q?: string | null;
             };
             header?: never;
             path?: never;
@@ -12136,6 +12606,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentTotals"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payments_groups_api_v1_pos_payments_groups_get: {
+        parameters: {
+            query?: {
+                group_by?: string;
+                branch_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                method_id?: string | null;
+                method_type?: components["schemas"]["MethodType"] | null;
+                kind?: components["schemas"]["PaymentKind"] | null;
+                session_id?: string | null;
+                customer_id?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGroup"][];
                 };
             };
             /** @description Validation Error */
@@ -12183,6 +12693,8 @@ export interface operations {
     orders_api_v1_pos_orders_get: {
         parameters: {
             query?: {
+                limit?: number;
+                offset?: number;
                 branch_id?: string | null;
                 session_id?: string | null;
                 customer_id?: string | null;
@@ -12193,11 +12705,12 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 q?: string | null;
+                doctor_id?: string | null;
                 seller_id?: string | null;
+                master_id?: string | null;
                 method_id?: string | null;
                 has_debt?: boolean | null;
-                limit?: number;
-                offset?: number;
+                has_note?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -12245,6 +12758,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_groups_api_v1_pos_orders_summary_get: {
+        parameters: {
+            query?: {
+                group_by?: string;
+                branch_id?: string | null;
+                session_id?: string | null;
+                customer_id?: string | null;
+                status?: components["schemas"]["OrderStatus"] | null;
+                order_type?: components["schemas"]["OrderType"] | null;
+                preorder?: boolean | null;
+                return_of_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                doctor_id?: string | null;
+                seller_id?: string | null;
+                master_id?: string | null;
+                method_id?: string | null;
+                has_debt?: boolean | null;
+                has_note?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderGroup"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customers_summary_api_v1_pos_customers_summary_get: {
+        parameters: {
+            query?: {
+                in_debt?: boolean | null;
+                limit?: number;
+                offset?: number;
+                branch_id?: string | null;
+                session_id?: string | null;
+                customer_id?: string | null;
+                status?: components["schemas"]["OrderStatus"] | null;
+                order_type?: components["schemas"]["OrderType"] | null;
+                preorder?: boolean | null;
+                return_of_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                doctor_id?: string | null;
+                seller_id?: string | null;
+                master_id?: string | null;
+                method_id?: string | null;
+                has_debt?: boolean | null;
+                has_note?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CustomerTotals_"];
                 };
             };
             /** @description Validation Error */
@@ -12336,6 +12945,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OrderMetaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_payment_api_v1_pos_orders__oid__payments_correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCorrectIn"];
             };
         };
         responses: {
@@ -12669,6 +13313,7 @@ export interface operations {
                 status?: components["schemas"]["JobStatus"] | null;
                 master_id?: string | null;
                 active?: boolean;
+                q?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -13179,6 +13824,7 @@ export interface operations {
             query: {
                 date_from: string;
                 date_to: string;
+                by?: "doctor" | "branch";
             };
             header?: never;
             path?: never;
@@ -13193,6 +13839,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    doctor_summary_api_v1_doctors__did__summary_get: {
+        parameters: {
+            query: {
+                date_from: string;
+                date_to: string;
+            };
+            header?: never;
+            path: {
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorSummary"];
                 };
             };
             /** @description Validation Error */
