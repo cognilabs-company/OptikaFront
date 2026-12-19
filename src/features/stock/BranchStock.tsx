@@ -11,7 +11,7 @@ import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Button, ErrorState, SkeletonRows, TextAreaField } from '@/components/ui'
 import { formatQty } from '@/lib/format'
-import { sumQtys } from '@/lib/money'
+import { QTY, normalizeQty, sumQtys } from '@/lib/money'
 
 type BranchStockRow = Schemas['BranchStockOut']
 
@@ -230,8 +230,9 @@ function SetQuantityModal({
   }
 
   const current = Number(expectedQty)
-  const parsed = Number(counted.replace(',', '.'))
-  const validNum = counted.trim() !== '' && Number.isFinite(parsed) && parsed >= 0
+  const normalizedQty = normalizeQty(counted)
+  const validNum = QTY.test(normalizedQty)
+  const parsed = validNum ? Number(normalizedQty) : 0
   const delta = validNum ? Math.round((parsed - current) * 1000) / 1000 : 0
 
   const submit = (e: React.FormEvent) => {
@@ -246,7 +247,7 @@ function SetQuantityModal({
       {
         variant_id: row.variant_id,
         location_id: selectedLoc.id,
-        counted_qty: String(parsed),
+        counted_qty: normalizedQty,
         expected_qty: expectedQty,
         lot_id: selectedLot?.lot_id ?? null,
         note: note.trim(),

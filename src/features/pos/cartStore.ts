@@ -55,7 +55,7 @@ interface CartState {
   finish: (o: Order) => void
   reset: () => void
   /** Replace the cart with items from a refunded order so the cashier can ring it up again. */
-  loadLines: (lines: CartLine[], meta?: { doctorId?: string | null; masterId?: string | null; diagnosis?: DiagnosisType | null; note?: string; expectedDate?: string }) => void
+  loadLines: (lines: CartLine[], meta?: { customer?: Customer | null; doctorId?: string | null; masterId?: string | null; diagnosis?: DiagnosisType | null; note?: string; expectedDate?: string }) => void
 }
 
 const empty = {
@@ -130,6 +130,7 @@ export const useCart = create<CartState>()((set) => ({
     set((s) => ({
       ...empty,
       lines,
+      customer: meta?.customer ?? null,
       doctorId: meta?.doctorId ?? null,
       masterId: meta?.masterId ?? null,
       diagnosis: meta?.diagnosis ?? null,

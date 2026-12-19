@@ -339,6 +339,13 @@ export function PaymentForm({
   else if (creditUsed && !hasCustomer) problem = 'Nasiya uchun mijoz tanlang'
 
   const addOrFillMethod = (m: PayMethod) => {
+    const alreadyActive = selectedIds.includes(m.id)
+    const hasValue = (amounts[m.id] ?? '').trim() !== ''
+    if (alreadyActive && hasValue) {
+      // Never overwrite an amount the cashier already typed when pressing F1–F4 / button again.
+      document.getElementById(`${problemId}-${m.id}`)?.focus()
+      return
+    }
     const others = parsed.filter((p) => p.m.id !== m.id).reduce((s, p) => s + p.value, 0n)
     const rest = due - others
     setSelectedIds((prev) => (prev.includes(m.id) ? prev : [...prev, m.id]))
