@@ -357,7 +357,7 @@ function CorrectPaymentModal({
           <Button variant="secondary" onClick={onBack}>
             Orqaga
           </Button>
-          <Button type="submit" form="correct-payment-form" loading={correct.isPending}>
+          <Button type="submit" form="correct-payment-form" loading={correct.isPending} disabled={!reason.trim()}>
             Saqlash
           </Button>
         </>

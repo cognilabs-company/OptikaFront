@@ -33,6 +33,16 @@ export function SaleView({ register, session, active }: { register: Register; se
       expectedDate: s.expectedDate,
     })),
   )
+  const setDoctor = useCart((s) => s.setDoctor)
+  const setMaster = useCart((s) => s.setMaster)
+  const setExpectedDate = useCart((s) => s.setExpectedDate)
+  const toggleExam = useCart((s) => s.toggleExam)
+  const clearRx = () => {
+    setDoctor(null, null)
+    setMaster(null)
+    setExpectedDate('')
+    for (const examId of useCart.getState().examIds) toggleExam(examId, false)
+  }
   const badges = [
     doctorId ? 'Shifokor' : null,
     masterId ? 'Usta' : null,
@@ -111,9 +121,19 @@ export function SaleView({ register, session, active }: { register: Register; se
         title="Shifokor, usta va retsept (ixtiyoriy)"
         size="lg"
         footer={
-          <Button size="lg" onClick={() => setRxOpen(false)}>
-            Tayyor
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              disabled={!hasRx}
+              onClick={clearRx}
+              className="mr-auto text-danger hover:bg-danger-soft disabled:text-muted"
+            >
+              Tozalash
+            </Button>
+            <Button size="lg" onClick={() => setRxOpen(false)}>
+              Tayyor
+            </Button>
+          </>
         }
       >
         <PrescriptionPanel register={register} bare />

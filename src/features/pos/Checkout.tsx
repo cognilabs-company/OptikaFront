@@ -202,18 +202,17 @@ export function Checkout({ register, session }: { register: Register; session: S
             size="sm"
             footer={
               <>
-                {note.trim() && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setNote('')
-                      setNoteOpen(false)
-                    }}
-                    className="mr-auto text-danger hover:bg-danger-soft"
-                  >
-                    Olib tashlash
-                  </Button>
-                )}
+                <Button
+                  variant="ghost"
+                  disabled={!note.trim()}
+                  onClick={() => {
+                    setNote('')
+                    setNoteOpen(false)
+                  }}
+                  className="mr-auto text-danger hover:bg-danger-soft disabled:text-muted"
+                >
+                  Olib tashlash
+                </Button>
                 <Button size="lg" onClick={() => setNoteOpen(false)}>
                   Tayyor
                 </Button>

@@ -264,6 +264,8 @@ function SetQuantityModal({
     )
   }
 
+  const canSubmit = Boolean(selectedLoc) && validNum && note.trim().length > 0
+
   return (
     <Modal
       open
@@ -271,8 +273,18 @@ function SetQuantityModal({
       title={`Qoldiqni tuzatish — ${row.branch}`}
       description={`${row.variant} · Hozirgi qoldiq: ${formatQty(expectedQty)}`}
       size="sm"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={setQty.isPending}>
+            Bekor qilish
+          </Button>
+          <Button type="submit" form="adjust-branch-stock-form" loading={setQty.isPending} disabled={!canSubmit}>
+            Saqlash
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <form id="adjust-branch-stock-form" onSubmit={submit} className="flex flex-col gap-4" noValidate>
         {locations.length > 1 && (
           <Select
             label="Ombor lokatsiyasi"
@@ -323,14 +335,6 @@ function SetQuantityModal({
         {(localError || (setQty.error && httpStatus(setQty.error) !== 409)) && (
           <Alert>{localError ?? errorMessage(setQty.error)}</Alert>
         )}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Bekor qilish
-          </Button>
-          <Button type="submit" loading={setQty.isPending} disabled={!selectedLoc}>
-            Saqlash
-          </Button>
-        </div>
       </form>
     </Modal>
   )
