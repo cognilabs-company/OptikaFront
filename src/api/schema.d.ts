@@ -722,6 +722,28 @@ export interface paths {
         patch: operations["update_product_api_v1_catalog_products__pid__patch"];
         trace?: never;
     };
+    "/api/v1/catalog/products/{pid}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mahsulot rasmi (WebP)
+         * @description The address comes ready in `image_url` / `thumb_url`. It changes with the picture, so browsers may keep it.
+         */
+        get: operations["get_image_api_v1_catalog_products__pid__image_get"];
+        /** Rasm yuklash (JPG, PNG, WEBP) */
+        put: operations["put_image_api_v1_catalog_products__pid__image_put"];
+        post?: never;
+        /** Rasmni o'chirish */
+        delete: operations["delete_image_api_v1_catalog_products__pid__image_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/products/generate-barcodes": {
         parameters: {
             query?: never;
@@ -1955,6 +1977,63 @@ export interface paths {
         put?: never;
         /** To'lov usulini tuzatish (jami o'zgarmaydi, smena ochiq bo'lsa) */
         post: operations["correct_payment_api_v1_pos_orders__oid__payments_correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/sessions/{sid}/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kutishdagi savatlar (shu smena)
+         * @description Every cashier of the till sees all of them: one puts a cart aside, another may finish it.
+         */
+        get: operations["held_orders_api_v1_pos_sessions__sid__held_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{oid}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Savatni kutishga qo'yish */
+        post: operations["hold_api_v1_pos_orders__oid__hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{oid}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Savatni davom ettirish
+         * @description 409 if another till took it first.
+         */
+        post: operations["resume_api_v1_pos_orders__oid__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3266,6 +3345,14 @@ export interface components {
              * @description Faol qoldiq (to'lash mumkin): hisoblangan - to'langan - kutilayotgan
              */
             balance: string;
+        };
+        /** Body_put_image_api_v1_catalog_products__pid__image_put */
+        Body_put_image_api_v1_catalog_products__pid__image_put: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** BranchFigures */
         BranchFigures: {
@@ -4755,6 +4842,14 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HoldIn */
+        HoldIn: {
+            /**
+             * Label
+             * @description Kassir uchun belgi: 'qizil kurtka'
+             */
+            label?: string | null;
+        };
         /** InterBranchBalance */
         InterBranchBalance: {
             /**
@@ -5477,6 +5572,10 @@ export interface components {
             margin?: string | null;
             /** Note */
             note: string | null;
+            /** Held At */
+            held_at: string | null;
+            /** Hold Label */
+            hold_label: string | null;
             /**
              * Created At
              * Format: date-time
@@ -6501,6 +6600,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Thumb Url */
+            thumb_url?: string | null;
             /** Is Active */
             is_active: boolean;
             /** Attribute Lines */
@@ -7763,6 +7866,10 @@ export interface components {
             price: string;
             /** Avg Cost */
             avg_cost?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Thumb Url */
+            thumb_url?: string | null;
             /** Is Active */
             is_active: boolean;
         };
@@ -10091,6 +10198,113 @@ export interface operations {
                 "application/json": components["schemas"]["ProductUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_image_api_v1_catalog_products__pid__image_get: {
+        parameters: {
+            query?: {
+                size?: "full" | "thumb";
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description O'zgarmagan */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_image_api_v1_catalog_products__pid__image_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_put_image_api_v1_catalog_products__pid__image_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_image_api_v1_catalog_products__pid__image_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -13072,6 +13286,103 @@ export interface operations {
                 "application/json": components["schemas"]["PaymentCorrectIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    held_orders_api_v1_pos_sessions__sid__held_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hold_api_v1_pos_orders__oid__hold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_v1_pos_orders__oid__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
