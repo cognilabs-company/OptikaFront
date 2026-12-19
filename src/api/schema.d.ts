@@ -3232,11 +3232,22 @@ export interface components {
             name: string;
             /** Branch Id */
             branch_id: string | null;
-            /** Accrued */
+            /**
+             * Accrued
+             * @description Jami hisoblangan
+             */
             accrued: string;
             /** Paid */
             paid: string;
-            /** Balance */
+            /**
+             * Pending
+             * @description Kutilayotgan: usta bonusi, ko'zoynak hali topshirilmagan. To'lab bo'lmaydi
+             */
+            pending: string;
+            /**
+             * Balance
+             * @description Faol qoldiq (to'lash mumkin): hisoblangan - to'langan - kutilayotgan
+             */
             balance: string;
         };
         /** BranchFigures */
@@ -6837,6 +6848,11 @@ export interface components {
             category_id?: string | null;
             /** Branch Id */
             branch_id?: string | null;
+            /**
+             * Doctor Id
+             * @description Shu shifokorning shaxsiy foizi (umumiydan ustun)
+             */
+            doctor_id?: string | null;
             /** Pct */
             pct: number | string;
             /** @default amount */
@@ -6858,6 +6874,11 @@ export interface components {
             category_id?: string | null;
             /** Branch Id */
             branch_id?: string | null;
+            /**
+             * Doctor Id
+             * @description Shu shifokorning shaxsiy foizi (umumiydan ustun)
+             */
+            doctor_id?: string | null;
             /** Pct */
             pct: string;
             /** @default amount */
@@ -6878,6 +6899,8 @@ export interface components {
             id: string;
             /** Category Name */
             category_name?: string | null;
+            /** Doctor Name */
+            doctor_name?: string | null;
         };
         /** RunIn */
         RunIn: {
@@ -13383,6 +13406,9 @@ export interface operations {
             query?: {
                 role?: components["schemas"]["CommissionRole"] | null;
                 active_on?: string | null;
+                doctor_id?: string | null;
+                /** @description true: shifokorlarning shaxsiy foizlari, false: umumiy */
+                personal?: boolean | null;
                 limit?: number;
                 offset?: number;
             };
