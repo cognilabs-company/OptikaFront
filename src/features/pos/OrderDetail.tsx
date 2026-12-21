@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react'
 
 import { useMe } from '@/api/auth'
 import { UncertainResult, errorMessage } from '@/api/errors'
-import { checkoutKey, receiptUrl, useCancelDraft, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
+import { checkoutKey, useCancelDraft, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
 import { IconEdit, IconPrinter, IconUser } from '@/components/icons'
 import { Select } from '@/components/Select'
@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Card, ErrorState, PageSpinner } from '@/component
 import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { PaymentForm } from '@/features/pos/Checkout'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
+import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { ExamPrintLink } from '@/features/pos/ExamCard'
 import { PAYMENT_KIND, cashFirst, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
@@ -19,6 +20,7 @@ import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { confirmAction } from '@/lib/confirm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { useReceiptPrinter } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
 import { toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
@@ -50,6 +52,7 @@ export function OrderDetail({
   const [panel, setPanel] = useState<Panel>(null)
   const [editingMeta, setEditingMeta] = useState(false)
   const [notice, setNotice] = useState<{ text: string; receipt?: { id: string; label: string } } | null>(null)
+  const printer = useReceiptPrinter()
   const noticeRef = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // any checkout work (here or on the Sale tab) locks these buttons: one money action at a time
@@ -232,18 +235,19 @@ export function OrderDetail({
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-ok/30 bg-ok-soft px-3 py-2 text-sm text-ok">
             <span className="font-medium">{notice.text}</span>
             {notice.receipt && (
-              <a
-                href={receiptUrl(notice.receipt.id)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-coat hover:underline"
+              <button
+                type="button"
+                disabled={printer.pending}
+                onClick={() => notice.receipt && void printer.print(notice.receipt.id)}
+                className="font-medium text-coat hover:underline disabled:cursor-wait disabled:opacity-60"
               >
-                {notice.receipt.label}
-              </a>
+                {printer.pending ? 'Chop etilmoqda…' : notice.receipt.label}
+              </button>
             )}
           </div>
         )}
       </div>
+      {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
 
       <ScrollArea className={`${WRAP} relative`}>
         <table className={`${TABLE} min-w-[22rem]!`}>
@@ -395,15 +399,14 @@ export function OrderDetail({
             </Button>
           )}
           {(o.status === 'paid' || o.order_type === 'return') && (
-            <a
-              href={receiptUrl(o.id)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+            <Button
+              variant="secondary"
+              loading={printer.pending}
+              icon={<IconPrinter size={16} />}
+              onClick={() => void printer.print(o.id)}
             >
-              <IconPrinter size={16} />
               Chek
-            </a>
+            </Button>
           )}
         </div>
       )}

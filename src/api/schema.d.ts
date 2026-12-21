@@ -2176,6 +2176,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/orders/{oid}/receipt/escpos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chek termal printer uchun (ESC/POS, base64)
+         * @description Kassa kompyuteridagi print agentga (http://127.0.0.1:9100/print) shu javob o'zgarishsiz yuboriladi.
+         */
+        get: operations["receipt_escpos__api_v1_pos_orders__oid__receipt_escpos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/customers/{cid}/debt": {
         parameters: {
             query?: never;
@@ -4443,6 +4463,16 @@ export interface components {
          * @enum {string}
          */
         EntryStatus: "draft" | "posted" | "cancelled";
+        /** EscposOut */
+        EscposOut: {
+            /** Number */
+            number: string;
+            /**
+             * Escpos
+             * @description ESC/POS baytlari, base64 (80 mm, PC866)
+             */
+            escpos: string;
+        };
         /** ExamContactLensIn */
         ExamContactLensIn: {
             eye: components["schemas"]["Eye"];
@@ -6917,11 +6947,15 @@ export interface components {
             preorder_enabled: boolean;
             /**
              * Preorder Min Pct
-             * @default 30
+             * @deprecated
+             * @description Ishlatilmaydi
+             * @default 0
              */
             preorder_min_pct: number | string;
             /**
              * Preorder Min Amount
+             * @deprecated
+             * @description Ishlatilmaydi
              * @default 0
              */
             preorder_min_amount: number | string;
@@ -13709,6 +13743,37 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receipt_escpos__api_v1_pos_orders__oid__receipt_escpos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscposOut"];
                 };
             };
             /** @description Validation Error */

@@ -3,13 +3,14 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { useMe } from '@/api/auth'
 import { errorMessage, httpStatus } from '@/api/errors'
-import { draftState, receiptUrl, useCancelDraft, useHoldOrder, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
+import { draftState, useCancelDraft, useHoldOrder, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
 import { IconCheck, IconClock, IconClose, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
+import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
 import { Segmented } from '@/components/Segmented'
@@ -18,6 +19,7 @@ import { confirmAction } from '@/lib/confirm'
 import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from '@/features/pos/discount'
 import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toInputDecimal, toTiyin } from '@/lib/money'
 import { formatMoney, formatPercent, formatQty } from '@/lib/format'
+import { useReceiptPrinter } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
 
@@ -688,6 +690,8 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
 
 function Done({ order, onNext }: { order: Order; onNext: () => void }) {
   const pre = order.status === 'preorder_open' || order.status === 'preorder_ready'
+  const printer = useReceiptPrinter()
+  const { print } = printer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -696,12 +700,12 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.key === 'p' || e.key === 'P') {
         e.preventDefault()
-        window.open(receiptUrl(order.id), '_blank', 'noopener,noreferrer')
+        if (!e.repeat) void print(order.id)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [order.id])
+  }, [order.id, print])
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-ok bg-ok-soft p-4 tabular-nums" role="status">
       <div className="flex items-center gap-2 text-lg font-semibold text-ok">
@@ -728,18 +732,20 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
           <span className="text-2xl">{formatMoney(order.change)}</span>
         </div>
       )}
-      <a
-        href={receiptUrl(order.id)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-12 touch-manipulation items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-field hover:bg-paper active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+      <Button
+        variant="secondary"
+        size="lg"
+        loading={printer.pending}
+        icon={<IconPrinter size={18} />}
+        onClick={() => void print(order.id)}
+        className="touch-manipulation text-sm font-semibold active:scale-[0.98]"
       >
-        <IconPrinter size={18} />
-        Chekni chop etish
+        {printer.pending ? 'Chop etilmoqda…' : 'Chekni chop etish'}
         <kbd className="ml-1 hidden rounded-sm border border-line bg-paper px-1.5 py-0.5 text-xs leading-none font-medium text-muted sm:inline">
           P
         </kbd>
-      </a>
+      </Button>
+      {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
       <Button size="lg" onClick={onNext} autoFocus className="h-14 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]">
         Yangi sotuv
         <kbd className="ml-1 hidden rounded-sm border border-on-coat/35 bg-on-coat/15 px-1.5 py-0.5 text-xs leading-none font-medium sm:inline">
