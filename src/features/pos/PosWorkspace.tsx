@@ -15,6 +15,7 @@ import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
 import { OrdersView } from '@/features/pos/OrdersView'
 import { HeldCartsButton } from '@/features/pos/HeldCarts'
+import { PosShortcutsButton } from '@/features/pos/PosShortcutsButton'
 import { PosCustomersTab } from '@/features/pos/PosCustomersTab'
 import { PosPaymentsTab } from '@/features/pos/PosPaymentsTab'
 import { SaleView } from '@/features/pos/SaleView'
@@ -173,6 +174,7 @@ export function PosWorkspace({
           <div className="flex shrink-0 items-center gap-2 pr-1">
             <CustomerDisplayLaunchButton live={displayLive} />
             <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
+            <PosShortcutsButton />
             {headerBadge && <div className="hidden shrink-0 items-center sm:flex">{headerBadge}</div>}
           </div>
         </div>
@@ -197,6 +199,7 @@ export function PosWorkspace({
           </div>
           <CustomerDisplayLaunchButton live={displayLive} />
           <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
+          <PosShortcutsButton />
         </div>
       )}
       <div

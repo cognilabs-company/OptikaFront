@@ -7,6 +7,7 @@ import { IconClose, IconSearch } from '@/components/icons'
 import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { ProductThumb } from '@/features/catalog/ProductThumb'
+import { playScanError, playScanOk } from '@/features/pos/posSound'
 
 import { useDebounce } from '@/lib/useDebounce'
 import { useUi } from '@/stores/ui'
@@ -81,6 +82,7 @@ export function ProductSearch({ register, active }: { register: Register; active
 
   const added = (v: Variant) => {
     add(v)
+    playScanOk()
     // the time makes a repeated scan of the same product a new announcement
     setNotice({ error: false, text: `Savatga qo'shildi: ${v.name} (${formatTime(new Date())})` })
   }
@@ -106,8 +108,12 @@ export function ProductSearch({ register, active }: { register: Register; active
           const v = await variantByBarcode(code, register.branch_id)
           // never clears the input here: the next scan may already be typing into it
           if (v) added(v)
-          else setNotice({ error: true, text: `"${code}" shtrix-kodli mahsulot topilmadi` })
+          else {
+            playScanError()
+            setNotice({ error: true, text: `"${code}" shtrix-kodli mahsulot topilmadi` })
+          }
         } catch (err) {
+          playScanError()
           setNotice({ error: true, text: errorMessage(err) })
         }
       }
@@ -145,6 +151,47 @@ export function ProductSearch({ register, active }: { register: Register; active
     queue.current.push(code)
     await drain()
   }
+
+  // Global HID barcode scanner safety net: if the cashier clicked outside the search input and scans a product,
+  // capture the fast burst of characters + Enter and send it straight to barcode lookup.
+  const drainRef = useRef(drain)
+  useEffect(() => {
+    drainRef.current = drain
+  })
+  useEffect(() => {
+    if (!active) return
+    let buffer = ''
+    let lastAt = 0
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (document.querySelector('dialog[open]')) return
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+      const now = Date.now()
+      if (now - lastAt > 75) buffer = ''
+      lastAt = now
+      if (e.key === 'Enter') {
+        if (buffer.length >= 4) {
+          e.preventDefault()
+          const code = buffer.trim()
+          buffer = ''
+          if (code) {
+            queue.current.push(code)
+            void drainRef.current()
+          }
+        } else {
+          buffer = ''
+        }
+        return
+      }
+      if (e.key.length === 1) {
+        buffer += e.key
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active])
 
   const posMode = useUi((s) => s.posMode)
   const showResults = !dismissed && results.length > 0

@@ -84,7 +84,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
                 setText('')
                 inputRef.current?.focus()
               }}
-              className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 touch-manipulation items-center justify-center rounded-md text-muted transition-colors hover:bg-line-soft hover:text-ink active:scale-95"
+              className="absolute top-1/2 right-1 flex size-9 -translate-y-1/2 touch-manipulation items-center justify-center rounded-md text-muted transition-colors hover:bg-line-soft hover:text-ink active:scale-95"
             >
               <IconClose size={15} />
             </button>

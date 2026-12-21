@@ -104,7 +104,7 @@ export function CartTable({ register }: { register: Register }) {
                   </div>
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[11px] text-muted">Soni</span>
+                      <span className="text-xs text-muted">Soni</span>
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
@@ -135,7 +135,7 @@ export function CartTable({ register }: { register: Register }) {
                     {maxDiscount !== 0 && (
                       <>
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-[11px] text-muted">Chegirma</span>
+                          <span className="text-xs text-muted">Chegirma</span>
                           <DiscountInput
                             line={l}
                             field="amount"
@@ -146,7 +146,7 @@ export function CartTable({ register }: { register: Register }) {
                           />
                         </div>
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-[11px] text-muted">
+                          <span className="text-xs text-muted">
                             %{maxDiscount !== null ? ` ≤ ${maxDiscount}` : ''}
                           </span>
                           <DiscountInput
@@ -161,7 +161,7 @@ export function CartTable({ register }: { register: Register }) {
                       </>
                     )}
                     <div className="ml-auto flex flex-col items-end gap-0.5">
-                      <span className="text-[11px] text-muted">Summa</span>
+                      <span className="text-xs text-muted">Summa</span>
                       {maxDiscount !== 0 ? (
                         <DiscountInput
                           line={l}
@@ -250,7 +250,7 @@ export function CartTable({ register }: { register: Register }) {
                         aria-label={`${l.variant.name}: kamaytirish`}
                         disabled={Number(l.qty.replace(',', '.')) <= 1}
                         onClick={() => setQty(l.key, stepQty(l.qty, -1))}
-                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-8'}`}
+                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-9'}`}
                       >
                         <IconMinus size={14} />
                       </button>
@@ -265,7 +265,7 @@ export function CartTable({ register }: { register: Register }) {
                         type="button"
                         aria-label={`${l.variant.name}: oshirish`}
                         onClick={() => setQty(l.key, stepQty(l.qty, 1))}
-                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-8'}`}
+                        className={`${STEP_BTN} touch-manipulation active:scale-95 ${posMode ? 'size-10' : 'size-9'}`}
                       >
                         <IconPlus size={14} />
                       </button>

@@ -291,7 +291,7 @@ function CartScreen({
   }, [highlightedKey, snapshot.lines.length])
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 pb-16 sm:p-6 sm:pb-16 lg:grid-cols-[minmax(0,1.55fr)_minmax(21rem,1fr)] lg:gap-6">
+    <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 pb-14 sm:p-5 sm:pb-14 lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)] lg:gap-5">
       {/* Left: Item list */}
       <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card">
         <header className="flex items-center justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6">

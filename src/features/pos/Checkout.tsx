@@ -542,12 +542,12 @@ export function PaymentForm({
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate">{m.name}</span>
                   {idx < 4 && (
-                    <kbd className="hidden rounded-sm border border-line bg-paper px-1 text-[10px] font-normal text-muted sm:inline">
+                    <kbd className="hidden rounded-sm border border-line bg-paper px-1.5 py-0.5 text-xs leading-none font-medium text-muted sm:inline">
                       F{idx + 1}
                     </kbd>
                   )}
                 </span>
-                {disabledCredit && <span className="text-[11px] font-normal text-muted">Mijoz kerak</span>}
+                {disabledCredit && <span className="text-xs font-normal text-muted">Mijoz kerak</span>}
               </span>
               <IconPlus size={15} className={`shrink-0 ${isSelected ? 'text-coat' : 'text-muted'}`} />
             </button>
@@ -604,7 +604,7 @@ export function PaymentForm({
                     <button
                       type="button"
                       onClick={() => fillRest(m.id)}
-                      className="h-8 flex-1 touch-manipulation rounded-sm border border-line bg-paper px-2 text-xs font-semibold text-ink transition-colors hover:border-coat hover:bg-coat-soft hover:text-coat-strong active:scale-95"
+                      className="h-10 flex-1 touch-manipulation rounded-sm border border-line bg-paper px-2 text-xs font-semibold text-ink transition-colors hover:border-coat hover:bg-coat-soft hover:text-coat-strong active:scale-95"
                     >
                       Aniq
                     </button>
@@ -620,7 +620,7 @@ export function PaymentForm({
                         key={label}
                         type="button"
                         onClick={() => addCashPreset(m.id, add)}
-                        className="h-8 flex-1 touch-manipulation rounded-sm border border-line bg-paper px-1.5 text-xs font-semibold text-ink tabular-nums transition-colors hover:border-coat hover:bg-coat-soft hover:text-coat-strong active:scale-95"
+                        className="h-10 flex-1 touch-manipulation rounded-sm border border-line bg-paper px-1.5 text-xs font-semibold text-ink tabular-nums transition-colors hover:border-coat hover:bg-coat-soft hover:text-coat-strong active:scale-95"
                       >
                         {label}
                       </button>
@@ -678,6 +678,20 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
 
 function Done({ order, onNext }: { order: Order; onNext: () => void }) {
   const pre = order.status === 'preorder_open' || order.status === 'preorder_ready'
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (document.querySelector('dialog[open]')) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault()
+        window.open(receiptUrl(order.id), '_blank', 'noopener,noreferrer')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [order.id])
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-ok bg-ok-soft p-4 tabular-nums" role="status">
       <div className="flex items-center gap-2 text-lg font-semibold text-ok">
@@ -712,9 +726,15 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
       >
         <IconPrinter size={18} />
         Chekni chop etish
+        <kbd className="ml-1 hidden rounded-sm border border-line bg-paper px-1.5 py-0.5 text-xs leading-none font-medium text-muted sm:inline">
+          P
+        </kbd>
       </a>
       <Button size="lg" onClick={onNext} autoFocus className="h-14 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]">
         Yangi sotuv
+        <kbd className="ml-1 hidden rounded-sm border border-on-coat/35 bg-on-coat/15 px-1.5 py-0.5 text-xs leading-none font-medium sm:inline">
+          Enter
+        </kbd>
       </Button>
     </div>
   )
@@ -795,7 +815,7 @@ function ReceiptDiscount({
                 type="button"
                 disabled={!validCart || gross <= 0n}
                 onClick={() => applyQuickPct(p)}
-                className={`h-8 flex-1 touch-manipulation rounded-sm border text-xs font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
+                className={`h-9 flex-1 touch-manipulation rounded-sm border text-xs font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
                   isActive
                     ? 'border-coat bg-coat-soft text-coat-strong'
                     : 'border-line bg-paper text-ink hover:border-coat hover:bg-coat-soft hover:text-coat-strong'
