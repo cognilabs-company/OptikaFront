@@ -12,6 +12,7 @@ import { fromTiyin, lineTotal, normalizeAmount, sumQtys, toInputDecimal, toMilli
 import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
 import { OrdersView } from '@/features/pos/OrdersView'
+import { HeldCartsButton } from '@/features/pos/HeldCarts'
 import { PosCustomersTab } from '@/features/pos/PosCustomersTab'
 import { PosPaymentsTab } from '@/features/pos/PosPaymentsTab'
 import { SaleView } from '@/features/pos/SaleView'
@@ -166,25 +167,31 @@ export function PosWorkspace({
               )
             })}
           </div>
-          {headerBadge && <div className="hidden shrink-0 items-center pr-1 sm:flex">{headerBadge}</div>}
+          <div className="flex shrink-0 items-center gap-2 pr-1">
+            <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
+            {headerBadge && <div className="hidden shrink-0 items-center sm:flex">{headerBadge}</div>}
+          </div>
         </div>
       ) : (
-        <div className={`${TAB_BAR} shrink-0 overflow-x-auto`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
-          {TABS.map((t) => (
-            <TabButton
-              key={t.id}
-              id={`pos-tab-${t.id}`}
-              icon={t.icon}
-              selected={tab === t.id}
-              aria-controls={`pos-panel-${t.id}`}
-              tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => setTab(t.id)}
-              disabled={busy && tab !== t.id}
-            >
-              {t.label}
-              {t.id === 'session' && ` · ${session.number}`}
-            </TabButton>
-          ))}
+        <div className="flex shrink-0 items-center gap-2">
+          <div className={`${TAB_BAR} min-w-0 flex-1 overflow-x-auto`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
+            {TABS.map((t) => (
+              <TabButton
+                key={t.id}
+                id={`pos-tab-${t.id}`}
+                icon={t.icon}
+                selected={tab === t.id}
+                aria-controls={`pos-panel-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                disabled={busy && tab !== t.id}
+              >
+                {t.label}
+                {t.id === 'session' && ` · ${session.number}`}
+              </TabButton>
+            ))}
+          </div>
+          <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
         </div>
       )}
       <div

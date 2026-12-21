@@ -7,6 +7,7 @@ import { IconBox, IconMinus, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
+import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
 import type { CartLine, DiscountBy } from '@/features/pos/cartStore'
 import { lineDiscount, lineGross, shownDiscount } from '@/features/pos/discount'
@@ -84,13 +85,16 @@ export function CartTable({ register }: { register: Register }) {
               return (
                 <li key={l.key} className="flex flex-col gap-2 p-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium text-ink">{l.variant.name}</div>
-                      <div className="text-xs text-muted">
-                        {formatMoney(l.variant.price)}
-                        {l.variant.combination && ` · ${l.variant.combination}`}
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <ProductThumb src={l.variant.thumb_url} size="xs" />
+                      <div className="min-w-0">
+                        <div className="font-medium text-ink">{l.variant.name}</div>
+                        <div className="text-xs text-muted">
+                          {formatMoney(l.variant.price)}
+                          {l.variant.combination && ` · ${l.variant.combination}`}
+                        </div>
+                        {short && <div className="text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
                       </div>
-                      {short && <div className="text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
                     </div>
                     <DeleteButton
                       onClick={() => remove(l.key)}
@@ -227,12 +231,17 @@ export function CartTable({ register }: { register: Register }) {
               return (
                 <tr key={l.key}>
                   <td className={`${TD} px-1.5! py-3! align-top!`}>
-                    <div className="font-medium leading-tight text-ink">{l.variant.name}</div>
-                    <div className="mt-0.5 text-xs text-muted">
-                      {formatMoney(l.variant.price)}
-                      {l.variant.combination && ` · ${l.variant.combination}`}
+                    <div className="flex items-start gap-2">
+                      <ProductThumb src={l.variant.thumb_url} size="xs" />
+                      <div className="min-w-0">
+                        <div className="font-medium leading-tight text-ink">{l.variant.name}</div>
+                        <div className="mt-0.5 text-xs text-muted">
+                          {formatMoney(l.variant.price)}
+                          {l.variant.combination && ` · ${l.variant.combination}`}
+                        </div>
+                        {short && <div className="mt-0.5 text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
+                      </div>
                     </div>
-                    {short && <div className="mt-0.5 text-xs text-warn">Omborda faqat {formatQty(onHand)} ta bor</div>}
                   </td>
                   <td className={`${TD} ${NUM} px-1.5! py-3! align-top!`}>
                     <div className="inline-flex h-10 items-center justify-end gap-0.5">

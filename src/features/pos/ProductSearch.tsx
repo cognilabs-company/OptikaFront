@@ -6,6 +6,7 @@ import type { Register, Variant } from '@/api/types'
 import { IconClose, IconSearch } from '@/components/icons'
 import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
+import { ProductThumb } from '@/features/catalog/ProductThumb'
 
 import { useDebounce } from '@/lib/useDebounce'
 import { useUi } from '@/stores/ui'
@@ -221,6 +222,7 @@ export function ProductSearch({ register, active }: { register: Register; active
                   onMouseMove={() => setActiveId(v.id)}
                   className={`mx-1 flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 ${isActive ? 'bg-coat-soft outline-2 -outline-offset-2 outline-coat' : ''}`}
                 >
+                  <ProductThumb src={v.thumb_url} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-ink">{v.name}</span>
                     <span className="block truncate text-xs text-muted">

@@ -30,6 +30,7 @@ export const posKeys = {
   availability: (branchId: string, ids: readonly string[]) => ['pos', 'availability', branchId, ids] as const,
   customers: (q: string) => ['pos', 'customers', q] as const,
   drafts: (sessionId: string) => ['pos', 'drafts', sessionId] as const,
+  held: (sessionId: string) => ['pos', 'held', sessionId] as const,
   orders: ['pos', 'orders'] as const,
   orderList: (p: OrderFilter) => ['pos', 'orders', 'list', p] as const,
   order: (id: string) => ['pos', 'orders', 'one', id] as const,
@@ -186,6 +187,7 @@ export function useSaveDraft(sessionId: string) {
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.held(sessionId) }),
         qc.invalidateQueries({ queryKey: posKeys.orders }),
         qc.invalidateQueries({ queryKey: ['pos', 'exams'] }),
       ]),
@@ -231,6 +233,7 @@ export function usePayOrder(sessionId: string) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
         qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.held(sessionId) }),
         qc.invalidateQueries({ queryKey: ['pos', 'availability'] }), // stock just changed
         qc.invalidateQueries({ queryKey: posKeys.orders }), // a pre-order paid from the orders tab
         qc.invalidateQueries({ queryKey: ['pos', 'debt'] }), // a nasiya sale raised the customer's debt
@@ -271,8 +274,55 @@ export function useCancelDraft(sessionId: string) {
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.held(sessionId) }),
         qc.invalidateQueries({ queryKey: posKeys.orders }),
         qc.invalidateQueries({ queryKey: ['pos', 'exams'] }), // cancelling frees its exams
+      ]),
+  })
+}
+
+/** Held carts parked in this session (oldest first, shared by all cashiers of the branch/till). */
+export function useHeldOrders(sessionId: string, enabled = true) {
+  return useQuery({
+    queryKey: posKeys.held(sessionId),
+    queryFn: async ({ signal }) =>
+      (await api.get<Order[]>(`/pos/sessions/${sessionId}/held`, { signal })).data,
+    enabled: enabled && Boolean(sessionId),
+    staleTime: 0,
+  })
+}
+
+/** Parks a draft order on hold with an optional cashier label. */
+export function useHoldOrder(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: checkoutKey,
+    mutationFn: async ({ orderId, label }: { orderId: string; label?: string }) =>
+      (
+        await api.post<Order>(`/pos/orders/${orderId}/hold`, {
+          label: label?.trim() || null,
+        })
+      ).data,
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.held(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.orders }),
+      ]),
+  })
+}
+
+/** Takes a held order back to continue ringing it up (409 if another cashier resumed it first). */
+export function useResumeOrder(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: checkoutKey,
+    mutationFn: async (orderId: string) => (await api.post<Order>(`/pos/orders/${orderId}/resume`)).data,
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: posKeys.held(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.orders }),
       ]),
   })
 }
@@ -407,6 +457,7 @@ export function useOrderAction(sessionId: string) {
         qc.invalidateQueries({ queryKey: posKeys.orders }),
         qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
         qc.invalidateQueries({ queryKey: posKeys.drafts(sessionId) }),
+        qc.invalidateQueries({ queryKey: posKeys.held(sessionId) }),
         qc.invalidateQueries({ queryKey: ['pos', 'availability'] }),
         order.customer_id ? qc.invalidateQueries({ queryKey: posKeys.debt(order.customer_id) }) : null,
       ])

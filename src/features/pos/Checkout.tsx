@@ -2,14 +2,15 @@ import { useEffect, useId, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { errorMessage, httpStatus } from '@/api/errors'
-import { draftState, receiptUrl, useCancelDraft, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
+import { draftState, receiptUrl, useCancelDraft, useHoldOrder, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
-import { IconCheck, IconClose, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
+import { IconCheck, IconClock, IconClose, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
 import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
 import { DepositForm } from '@/features/pos/DepositForm'
+import { HoldLabelModal } from '@/features/pos/HeldCarts'
 import { Segmented } from '@/components/Segmented'
 import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { confirmAction } from '@/lib/confirm'
@@ -48,11 +49,14 @@ export function Checkout({ register, session }: { register: Register; session: S
   const maxDiscount = useMaxDiscount(register)
   const save = useSaveDraft(session.id)
   const cancel = useCancelDraft(session.id)
+  const hold = useHoldOrder(session.id)
   const pay = usePayOrder(session.id)
   const deposit = useOrderAction(session.id)
   // a pre-order (deposit now, the rest at pickup) needs a customer and a till that allows it
   const [mode, setMode] = useState<'pay' | 'preorder'>('pay')
   const [noteOpen, setNoteOpen] = useState(false)
+  const [holdOpen, setHoldOpen] = useState(false)
+  const [holdError, setHoldError] = useState<string | null>(null)
   const posMode = useUi((s) => s.posMode)
   const canPreorder = register.preorder_enabled && customer !== null
   const preorder = mode === 'preorder' && canPreorder
@@ -62,6 +66,9 @@ export function Checkout({ register, session }: { register: Register; session: S
     pay.reset()
     deposit.reset()
     cancel.reset()
+    hold.reset()
+    setHoldError(null)
+    setHoldOpen(false)
     setMode('pay')
     reset()
   }
@@ -118,6 +125,37 @@ export function Checkout({ register, session }: { register: Register; session: S
         onError: (err) => void reconcile(err),
       },
     )
+  }
+
+  const onHoldSubmit = async (label: string) => {
+    setHoldError(null)
+    try {
+      let orderId = draft?.id
+      if (!fresh || !orderId) {
+        const saved = await save.mutateAsync({
+          draftId: draft?.id ?? null,
+          input: {
+            sessionId: session.id,
+            customerId: customer?.id ?? null,
+            doctorId,
+            masterId,
+            diagnosisType: diagnosis,
+            examIds,
+            note: note.trim() || null,
+            expectedDate: expectedDate || null,
+            lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, ...lineDiscountField(l) })),
+          },
+        })
+        setDraft(saved, signature)
+        orderId = saved.id
+      }
+      await hold.mutateAsync({ orderId, label })
+      toast.success("Savat kutishga qo'yildi")
+      next()
+    } catch (err) {
+      await reconcile(err)
+      setHoldError(errorMessage(err))
+    }
   }
 
   // F9 shortcut: go straight to payment without moving hand off keyboard/scanner
@@ -306,15 +344,43 @@ export function Checkout({ register, session }: { register: Register; session: S
       )}
       {cancel.error && <Alert>{errorMessage(cancel.error)}</Alert>}
       {(lines.length > 0 || draft) && (
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => void abandon()}
-          loading={cancel.isPending}
-          disabled={pay.isPending || save.isPending || deposit.isPending}
-        >
-          Sotuvni bekor qilish
-        </Button>
+        <div className="flex flex-col gap-2">
+          {lines.length > 0 && (
+            <Button
+              variant="secondary"
+              icon={<IconClock size={16} />}
+              disabled={!cartOk || needNote || pay.isPending || deposit.isPending || cancel.isPending || hold.isPending}
+              loading={hold.isPending}
+              onClick={() => {
+                setHoldError(null)
+                setHoldOpen(true)
+              }}
+              className="w-full"
+            >
+              Kutishga qo'yish
+            </Button>
+          )}
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => void abandon()}
+            loading={cancel.isPending}
+            disabled={pay.isPending || save.isPending || deposit.isPending || hold.isPending}
+          >
+            Sotuvni bekor qilish
+          </Button>
+        </div>
+      )}
+      {holdOpen && (
+        <HoldLabelModal
+          open
+          loading={save.isPending || hold.isPending}
+          error={holdError}
+          onClose={() => {
+            if (!save.isPending && !hold.isPending) setHoldOpen(false)
+          }}
+          onConfirm={(label) => void onHoldSubmit(label)}
+        />
       )}
     </Card>
   )

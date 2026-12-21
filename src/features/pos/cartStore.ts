@@ -10,7 +10,9 @@ export type DiscountBy = 'pct' | 'amount' | 'final'
 
 export interface CartLine {
   key: string // variant id: one line per variant
-  variant: Pick<Variant, 'id' | 'name' | 'combination' | 'barcode' | 'price' | 'uom'>
+  variant: Pick<Variant, 'id' | 'name' | 'combination' | 'barcode' | 'price' | 'uom'> & {
+    thumb_url?: string | null
+  }
   qty: string
   discountBy: DiscountBy
   discount: string // as typed: a percentage, a sum off the line, or the line's final sum
@@ -56,6 +58,21 @@ interface CartState {
   reset: () => void
   /** Replace the cart with items from a refunded order so the cashier can ring it up again. */
   loadLines: (lines: CartLine[], meta?: { customer?: Customer | null; doctorId?: string | null; masterId?: string | null; diagnosis?: DiagnosisType | null; note?: string; expectedDate?: string }) => void
+  /** Atomically restore a resumed held order along with its server draft & signature. */
+  restoreCart: (
+    lines: CartLine[],
+    meta: {
+      customer: Customer | null
+      doctorId: string | null
+      masterId: string | null
+      diagnosis: DiagnosisType | null
+      examIds: string[]
+      note: string
+      expectedDate: string
+    },
+    draft: Order,
+    draftOf: string,
+  ) => void
 }
 
 const empty = {
@@ -136,6 +153,21 @@ export const useCart = create<CartState>()((set) => ({
       diagnosis: meta?.diagnosis ?? null,
       note: meta?.note ?? '',
       expectedDate: meta?.expectedDate ?? '',
+      saleNo: s.saleNo + 1,
+    })),
+  restoreCart: (lines, meta, draft, draftOf) =>
+    set((s) => ({
+      ...empty,
+      lines,
+      customer: meta.customer,
+      doctorId: meta.doctorId,
+      masterId: meta.masterId,
+      diagnosis: meta.diagnosis,
+      examIds: meta.examIds,
+      note: meta.note,
+      expectedDate: meta.expectedDate,
+      draft,
+      draftOf,
       saleNo: s.saleNo + 1,
     })),
 }))

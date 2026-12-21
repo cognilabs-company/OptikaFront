@@ -92,6 +92,38 @@ export function useSaveProduct() {
   })
 }
 
+/** Uploads or replaces a product picture (JPG, PNG, WEBP up to 8 MB). */
+export function useUploadProductImage(productId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return (await api.put<ProductFull>(`/catalog/products/${productId}/image`, form)).data
+    },
+    onSuccess: (p) => {
+      qc.setQueryData(catalogKeys.product(p.id), p)
+      void qc.invalidateQueries({ queryKey: ['catalog', 'products'] })
+      void qc.invalidateQueries({ queryKey: ['catalog', 'variants'] })
+      void qc.invalidateQueries({ queryKey: ['pos', 'variants'] })
+    },
+  })
+}
+
+/** Removes the product picture. */
+export function useDeleteProductImage(productId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await api.delete<ProductFull>(`/catalog/products/${productId}/image`)).data,
+    onSuccess: (p) => {
+      qc.setQueryData(catalogKeys.product(p.id), p)
+      void qc.invalidateQueries({ queryKey: ['catalog', 'products'] })
+      void qc.invalidateQueries({ queryKey: ['catalog', 'variants'] })
+      void qc.invalidateQueries({ queryKey: ['pos', 'variants'] })
+    },
+  })
+}
+
 export function useGenerateBarcodes() {
   const qc = useQueryClient()
   return useMutation({

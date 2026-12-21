@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 
@@ -12,9 +12,11 @@ import {
   useAttributes,
   useBrands,
   useCategoryList,
+  useDeleteProductImage,
   useProduct,
   useSaveProduct,
   useUoms,
+  useUploadProductImage,
 } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
 import { AmountField } from '@/components/AmountInput'
@@ -27,6 +29,7 @@ import {
   Card,
   CardHeader,
   Checkbox,
+  DeleteButton,
   ErrorState,
   LABEL,
   PageHeader,
@@ -35,6 +38,7 @@ import {
   TextField,
 } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
+import { confirmAction } from '@/lib/confirm'
 import { formatMoney } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
@@ -245,6 +249,86 @@ function ProductReadOnlyView({ product }: { product: ProductFull }) {
 
 const OPT_NONE = { value: '', label: "Ko'rsatilmagan" }
 
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+function ProductImageEditor({ product, canManage }: { product: ProductFull; canManage: boolean }) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const upload = useUploadProductImage(product.id)
+  const remove = useDeleteProductImage(product.id)
+  const [localError, setLocalError] = useState<string | null>(null)
+  const busy = upload.isPending || remove.isPending
+  const err = localError ?? (upload.error ? errorMessage(upload.error) : null) ?? (remove.error ? errorMessage(remove.error) : null)
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // allow picking the same file again after an error or delete
+    if (!file) return
+    if (file.size > MAX_IMAGE_BYTES) {
+      setLocalError("Rasm hajmi 8 MB dan katta bo'lmasligi kerak")
+      return
+    }
+    setLocalError(null)
+    upload.mutate(file, {
+      onSuccess: () => toast.success('Rasm saqlandi'),
+    })
+  }
+
+  const onDelete = async () => {
+    const ok = await confirmAction({
+      title: 'Mahsulot rasmi o‘chirilsinmi?',
+      message: 'Rasm barcha variantlardan olib tashlanadi.',
+      confirmLabel: 'Ha, o‘chirish',
+      tone: 'danger',
+    })
+    if (!ok) return
+    setLocalError(null)
+    remove.mutate(undefined, {
+      onSuccess: () => toast.success("Rasm o'chirildi"),
+    })
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <ProductThumb src={product.image_url ?? product.thumb_url} alt={product.name} size="lg" />
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className="text-sm font-medium text-ink">
+          {product.image_url ? 'Mahsulot rasmi' : 'Rasm biriktirilmagan'}
+        </p>
+        <p className="text-xs text-muted">JPG, PNG yoki WEBP · 8 MB gacha. Barcha variantlarda bitta rasm.</p>
+        {canManage && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={onFile}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={upload.isPending}
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              {product.image_url ? 'Rasmni almashtirish' : 'Rasm yuklash'}
+            </Button>
+            {product.image_url && (
+              <DeleteButton
+                disabled={busy}
+                aria-label="Rasmni o'chirish"
+                onClick={() => void onDelete()}
+              />
+            )}
+          </div>
+        )}
+        {err && <Alert>{err}</Alert>}
+      </div>
+    </div>
+  )
+}
+
 function ProductForm({ product }: { product?: ProductFull }) {
   const me = useMe().data
   const navigate = useNavigate()
@@ -347,11 +431,8 @@ function ProductForm({ product }: { product?: ProductFull }) {
             <CardHeader title="Asosiy ma'lumot" />
             <div className="grid gap-4 p-4 sm:grid-cols-2">
               {product && (
-                <div className="flex items-center gap-4 sm:col-span-2">
-                  <ProductThumb src={product.image_url ?? product.thumb_url} alt={product.name} size="lg" />
-                  <p className="text-xs text-muted">
-                    {product.image_url ? 'Mahsulot rasmi' : "Rasm biriktirilmagan"}
-                  </p>
+                <div className="sm:col-span-2">
+                  <ProductImageEditor product={product} canManage={canManage} />
                 </div>
               )}
               <div className="sm:col-span-2">

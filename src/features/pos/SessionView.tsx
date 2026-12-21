@@ -7,7 +7,7 @@ import { errorMessage } from '@/api/errors'
 import { useCancelDraft, useCashMove, useCloseSession, useSessionDrafts, useSessionSummary } from '@/api/pos'
 import type { Register, Session, SessionSummary } from '@/api/types'
 import { IconClock, IconCoins, IconReceipt, IconRefresh, IconWallet } from '@/components/icons'
-import { Alert, Button, Card, CardHeader, ErrorState, SkeletonRows, StatCard, TextField } from '@/components/ui'
+import { Alert, Badge, Button, Card, CardHeader, ErrorState, SkeletonRows, StatCard, TextField } from '@/components/ui'
 import { NUM, TD, WRAP } from '@/components/table'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { usePosUi } from '@/features/pos/posUi'
@@ -257,9 +257,13 @@ function DraftList({ sessionId }: { sessionId: string }) {
       <ul className="flex flex-col gap-2" aria-label="Qoralama buyurtmalar">
         {items.map((o) => (
           <li key={o.id} className="flex items-center justify-between gap-2 text-sm">
-            <span>
-              {o.number} · {formatMoney(o.amount_total)}
-              {o.id === cartDraftId && ' (joriy savat)'}
+            <span className="flex flex-wrap items-center gap-2">
+              <span>
+                {o.number} · {formatMoney(o.amount_total)}
+                {o.hold_label && ` · "${o.hold_label}"`}
+                {o.id === cartDraftId && ' (joriy savat)'}
+              </span>
+              {o.held_at && <Badge tone="warn">Kutishda</Badge>}
             </span>
             <Button
               variant="secondary"
