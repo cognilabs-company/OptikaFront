@@ -5,12 +5,13 @@ import type { ReactNode } from 'react'
 import { api } from '@/api/client'
 import { checkoutKey } from '@/api/pos'
 import type { Customer, Order, Register, Session } from '@/api/types'
-import { IconClock, IconMonitor, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
+import { IconClock, IconMonitor, IconPrinter, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
 import { openCustomerDisplayWindow } from '@/features/pos/customerDisplayChannel'
 import { useCustomerDisplaySync } from '@/features/pos/useCustomerDisplaySync'
 import { fromTiyin, lineTotal, normalizeAmount, sumQtys, toInputDecimal, toMilli, toTiyin } from '@/lib/money'
+import { usePrintAgentStatus } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
 import { OrdersView } from '@/features/pos/OrdersView'
@@ -173,6 +174,7 @@ export function PosWorkspace({
             })}
           </div>
           <div className="flex shrink-0 items-center gap-2 pr-1">
+            <PrintAgentStatusButton />
             <CustomerDisplayLaunchButton live={displayLive} />
             <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
             <PosShortcutsButton />
@@ -198,6 +200,7 @@ export function PosWorkspace({
               </TabButton>
             ))}
           </div>
+          <PrintAgentStatusButton />
           <CustomerDisplayLaunchButton live={displayLive} />
           <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
           <PosShortcutsButton />
@@ -258,6 +261,50 @@ export function PosWorkspace({
         {tab === 'customers' && <PosCustomersTab register={register} onSelectCustomer={openCustomerOrders} />}
       </div>
     </div>
+  )
+}
+
+function PrintAgentStatusButton() {
+  const status = usePrintAgentStatus()
+  const ok = status.data?.ok === true
+  const errText = status.data?.error ?? null
+  const checking = status.isFetching
+
+  const label = ok
+    ? 'Printer tayyor — qayta tekshirish'
+    : errText
+      ? `Printer: ${errText} — qayta tekshirish`
+      : 'Print agent topilmadi (chek brauzerda ochiladi) — qayta tekshirish'
+
+  return (
+    <button
+      type="button"
+      disabled={checking}
+      onClick={() => {
+        void status.refetch().then((res) => {
+          if (res.data?.ok) toast.success('Printer tayyor')
+          else if (res.data?.error) toast.error(`Printer: ${res.data.error}`)
+          else toast.info('Print agent topilmadi — chek brauzerda ochiladi')
+        })
+      }}
+      title={label}
+      aria-label={label}
+      className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-70 ${
+        ok
+          ? 'border-ok/40 bg-ok-soft text-ok hover:bg-ok-soft/80'
+          : errText
+            ? 'border-danger-line bg-danger-soft text-danger hover:bg-danger-soft/80'
+            : 'border-line bg-surface text-muted hover:border-field hover:text-ink'
+      }`}
+    >
+      <IconPrinter size={15} />
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full ${
+          checking ? 'animate-pulse bg-muted' : ok ? 'bg-ok' : errText ? 'bg-danger' : 'bg-field'
+        }`}
+      />
+    </button>
   )
 }
 

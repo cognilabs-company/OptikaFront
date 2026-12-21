@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 
 import { api } from '@/api/client'
@@ -82,9 +83,19 @@ function openReceiptTab(orderId: string): boolean {
   return true
 }
 
-export type PrintResult = 'printed' | 'tab' | 'blocked'
+/** Cached print-agent readiness for POS status UI (shares cache with `printReceipt`). */
+export function usePrintAgentStatus() {
+  return useQuery({
+    queryKey: printAgentKey,
+    queryFn: agentReady,
+    staleTime: (q) => (q.state.data?.ok ? 60_000 : 0),
+    retry: false,
+  })
+}
 
-/** Prints through the agent when there is one; otherwise (or on failure) opens the receipt tab. */
+export type PrintResult = 'printed' | 'tab' | 'blocked' | 'error'
+
+/** Prints through the agent when there is one; otherwise (or on agent failure) opens the receipt tab. */
 export async function printReceipt(orderId: string): Promise<PrintResult> {
   const health = await agentPresent()
   if (health.ok) {
@@ -93,12 +104,16 @@ export async function printReceipt(orderId: string): Promise<PrintResult> {
       toast.success('Chek chop etildi')
       return 'printed'
     } catch (err) {
-      // the agent may be gone or out of paper: check again next time instead of trusting the cached "present"
-      void queryClient.invalidateQueries({ queryKey: printAgentKey })
-      const opened = openReceiptTab(orderId)
-      const why = err instanceof AgentError ? err.message : errorMessage(err)
-      toast.error(`Printer: ${why}. ${opened ? 'Chek brauzerda ochildi' : 'Chek oynasi bloklandi'}`)
-      return opened ? 'tab' : 'blocked'
+      if (err instanceof AgentError) {
+        // the agent may be gone or out of paper: check again next time instead of trusting the cached "present"
+        void queryClient.invalidateQueries({ queryKey: printAgentKey })
+        const opened = openReceiptTab(orderId)
+        toast.error(`Printer: ${err.message}. ${opened ? 'Chek brauzerda ochildi' : 'Chek oynasi bloklandi'}`)
+        return opened ? 'tab' : 'blocked'
+      }
+      // Backend / network failed while fetching ESC/POS: do not blame the printer or open a broken error tab.
+      toast.error(`Chekni yuklab bo'lmadi: ${errorMessage(err)}`)
+      return 'error'
     }
   }
   const opened = openReceiptTab(orderId)
