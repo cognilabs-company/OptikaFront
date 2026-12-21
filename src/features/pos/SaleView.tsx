@@ -6,6 +6,7 @@ import { useMe } from '@/api/auth'
 import { useBranchEmployees } from '@/api/branches'
 import { checkoutKey, useDoctors } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
+import { useLabServiceIds } from '@/api/lab'
 import { useMasters } from '@/api/workshop'
 import { IconChevronRight, IconGlasses } from '@/components/icons'
 import { Modal } from '@/components/Modal'
@@ -28,19 +29,22 @@ export function SaleView({ register, session, active }: { register: Register; se
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const posMode = useUi((s) => s.posMode)
   const [rxOpen, setRxOpen] = useState(false)
-  const { sellerId, doctorId, masterId, examCount, expectedDate } = useCart(
+  const { sellerId, doctorId, masterId, examCount, lineIds } = useCart(
     useShallow((s) => ({
       sellerId: s.sellerId,
       doctorId: s.doctorId,
       masterId: s.masterId,
       examCount: s.examIds.length,
-      expectedDate: s.expectedDate,
+      lineIds: s.lines.map((l) => l.key).join(','),
     })),
   )
   const me = useMe()
   const employees = useBranchEmployees(register.branch_id)
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
+  const labIds = useLabServiceIds(register.branch_id)
+  const labCount = lineIds ? lineIds.split(',').filter((k) => labIds.has(k)).length : 0
+  const needsMaster = labCount > 0 && !masterId
   const setSeller = useCart((s) => s.setSeller)
   const setDoctor = useCart((s) => s.setDoctor)
   const setMaster = useCart((s) => s.setMaster)
@@ -62,7 +66,7 @@ export function SaleView({ register, session, active }: { register: Register; se
     doctorId ? `Shifokor: ${doctorName ?? 'tanlangan'}` : null,
     masterId ? `Usta: ${masterName ?? 'tanlangan'}` : null,
     examCount > 0 ? `${examCount} ta retsept` : null,
-    expectedDate ? 'Muddat' : null,
+    labCount > 0 ? `${labCount} ta lab. xizmat` : null,
   ].filter((x): x is string => x !== null)
   const hasRx = badges.length > 0
 
@@ -103,7 +107,9 @@ export function SaleView({ register, session, active }: { register: Register; se
             disabled={busy}
             onClick={() => setRxOpen(true)}
             className={`flex min-h-10 shrink-0 items-center justify-between gap-2.5 rounded-lg border px-2.5 py-1 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55 ${
-              hasRx
+              needsMaster
+                ? 'border-warn bg-warn-soft text-ink hover:border-warn'
+                : hasRx
                 ? 'border-coat bg-coat-soft text-ink hover:bg-coat-tint/60'
                 : 'border-coat-tint bg-coat-soft/45 text-ink hover:border-coat hover:bg-coat-soft'
             }`}
@@ -113,13 +119,19 @@ export function SaleView({ register, session, active }: { register: Register; se
                 <IconGlasses size={15} />
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="font-semibold text-ink">Sotuvchi, shifokor va usta</span>
+                <span className="font-semibold text-ink">Usta, laboratoriya, shifokor</span>
                 <span className="truncate text-xs text-muted">
-                  {hasRx ? badges.join(' · ') : 'Chek, bonus, retsept va muddatni tanlash'}
+                  {needsMaster
+                    ? 'Usta tanlanmagan: komissiya yozilmaydi'
+                    : hasRx
+                      ? badges.join(' · ')
+                      : "Ramka o'rnatish xizmati, usta, retsept"}
                 </span>
               </span>
             </span>
-            {hasRx ? (
+            {needsMaster ? (
+              <Badge tone="warn">Usta?</Badge>
+            ) : hasRx ? (
               <Badge tone="coat">{badges.length} ta</Badge>
             ) : (
               <IconChevronRight size={18} className="shrink-0 text-coat" />
@@ -133,8 +145,8 @@ export function SaleView({ register, session, active }: { register: Register; se
       <Modal
         open={rxOpen}
         onClose={() => setRxOpen(false)}
-        title="Sotuvchi, shifokor, usta va retsept"
-        size="lg"
+        title="Laboratoriya, usta, shifokor va retsept"
+        size="xl"
         footer={
           <>
             <Button

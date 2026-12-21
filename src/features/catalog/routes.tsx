@@ -2,7 +2,16 @@ import type { RouteObject } from 'react-router-dom'
 
 import { guard } from '@/app/guard'
 
-import { CatalogLayout, CategoriesPage, LabelsPage, PricelistsPage, ProductPage, ProductsPage, RefsPage } from './lazy'
+import {
+  CatalogLayout,
+  CategoriesPage,
+  LabelsPage,
+  LabServicesPage,
+  PricelistsPage,
+  ProductPage,
+  ProductsPage,
+  RefsPage,
+} from './lazy'
 
 export const catalogRoutes: RouteObject[] = [
   {
@@ -11,6 +20,7 @@ export const catalogRoutes: RouteObject[] = [
     children: [
       { index: true, element: <ProductsPage /> },
       { path: 'categories', element: <CategoriesPage /> },
+      { path: 'lab', element: <LabServicesPage /> },
       { path: 'pricelists', element: <PricelistsPage /> },
       { path: 'labels', element: <LabelsPage /> },
       { path: 'refs', element: <RefsPage /> },

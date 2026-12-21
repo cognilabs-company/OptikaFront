@@ -4,16 +4,17 @@ import { useShallow } from 'zustand/react/shallow'
 import { useMe } from '@/api/auth'
 import { useBranchEmployees } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
+import { useLabServiceIds } from '@/api/lab'
 import { useCustomerExams, useDoctors } from '@/api/pos'
 import type { DiagnosisType, Employee, Exam, Register } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { IconGlasses } from '@/components/icons'
-import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
 import { Alert, Badge, Card, CardHeader } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
+import { LabServicesPanel } from '@/features/pos/LabServicesPanel'
 import { formatDate } from '@/lib/format'
 
 const SELLER_POSITIONS: ReadonlySet<Employee['position']> = new Set([
@@ -29,7 +30,7 @@ const SELLER_POSITIONS: ReadonlySet<Employee['position']> = new Set([
  */
 export function PrescriptionPanel({ register, bare = false }: { register: Register; bare?: boolean }) {
   const id = useId()
-  const { customer, sellerId, doctorId, masterId, diagnosis, examIds, expectedDate, draftId } = useCart(
+  const { customer, sellerId, doctorId, masterId, diagnosis, examIds, draftId, lineIds } = useCart(
     useShallow((s) => ({
       customer: s.customer,
       sellerId: s.sellerId,
@@ -37,14 +38,15 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
       masterId: s.masterId,
       diagnosis: s.diagnosis,
       examIds: s.examIds,
-      expectedDate: s.expectedDate,
       draftId: s.draft?.id ?? null,
+      lineIds: s.lines.map((l) => l.key).join(','),
     })),
   )
   const setSeller = useCart((s) => s.setSeller)
   const setDoctor = useCart((s) => s.setDoctor)
   const setMaster = useCart((s) => s.setMaster)
-  const setExpectedDate = useCart((s) => s.setExpectedDate)
+  const labIds = useLabServiceIds(register.branch_id)
+  const needsMaster = !masterId && lineIds.split(',').some((k) => labIds.has(k))
   const toggleExam = useCart((s) => s.toggleExam)
   const me = useMe()
   const employees = useBranchEmployees(register.branch_id)
@@ -62,35 +64,8 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
   }
 
   const body = (
-    <div className={`flex flex-col gap-3 ${bare ? '' : 'p-4'}`}>
-      {employees.isError && <Alert>{errorMessage(employees.error)}</Alert>}
-      {doctors.isError && <Alert>{errorMessage(doctors.error)}</Alert>}
-      {masters.isError && <Alert>{errorMessage(masters.error)}</Alert>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Select
-          label="Sotuvchi"
-          value={sellerId && sellerId !== me.data?.employee_id ? sellerId : ''}
-          onChange={(v) => setSeller(v || null)}
-          options={[
-            { value: '', label: selfName ? `${selfName} (o'zim)` : "Joriy kassir (o'zim)" },
-            ...(employees.data?.items ?? [])
-              .filter((e) => e.id !== me.data?.employee_id && (SELLER_POSITIONS.has(e.position) || e.id === sellerId))
-              .map((e) => ({ value: e.id, label: e.full_name })),
-          ]}
-          hint="Chek va sotuvchi komissiyasida chiqadi"
-        />
-        <Select
-          label="Yo'llagan shifokor"
-          value={doctorId ?? ''}
-          onChange={(v) => setDoctor(v || null, diagnosis ?? 'retsept')}
-          options={[
-            { value: '', label: 'Shifokorsiz' },
-            ...(doctors.data ?? []).map((d) => ({
-              value: d.id,
-              label: `${d.full_name}${d.clinic ? `, ${d.clinic}` : ''}`,
-            })),
-          ]}
-        />
+    <div className={`grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${bare ? '' : 'p-4'}`}>
+      <div className="flex min-w-0 flex-col gap-3">
         <Select
           label="Usta (bonus uchun)"
           value={masterId ?? ''}
@@ -102,74 +77,109 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
               label: m.full_name,
             })),
           ]}
-          hint="Tanlansa ustaxona ishi yaratiladi va bonus ustaga yoziladi"
+          hint="Laboratoriya xizmati summasining 80% ustaga yoziladi"
         />
-        {doctorId && (
+        {needsMaster && (
+          <Alert tone="warn">
+            Chekda laboratoriya xizmati bor, lekin usta tanlanmagan: usta komissiyasi (80%) yozilmaydi. Ustani tanlang.
+          </Alert>
+        )}
+        {employees.isError && <Alert>{errorMessage(employees.error)}</Alert>}
+        {doctors.isError && <Alert>{errorMessage(doctors.error)}</Alert>}
+        {masters.isError && <Alert>{errorMessage(masters.error)}</Alert>}
+        <div className="grid gap-3 sm:grid-cols-2">
           <Select
-            label="Yo'llanma turi"
-            value={diagnosis ?? 'retsept'}
-            onChange={(v) => setDoctor(doctorId, v as DiagnosisType)}
-            options={Object.entries(DIAGNOSIS).map(([v, label]) => ({ value: v, label }))}
+            label="Sotuvchi"
+            value={sellerId && sellerId !== me.data?.employee_id ? sellerId : ''}
+            onChange={(v) => setSeller(v || null)}
+            options={[
+              { value: '', label: selfName ? `${selfName} (o'zim)` : "Joriy kassir (o'zim)" },
+              ...(employees.data?.items ?? [])
+                .filter((e) => e.id !== me.data?.employee_id && (SELLER_POSITIONS.has(e.position) || e.id === sellerId))
+                .map((e) => ({ value: e.id, label: e.full_name })),
+            ]}
+            hint="Chek va sotuvchi komissiyasida chiqadi"
           />
-        )}
-        <div className="flex flex-col gap-1">
-          <DateField
-            label="Tayyor bo'lish sanasi"
-            value={expectedDate}
-            onChange={setExpectedDate}
+          <Select
+            label="Yo'llagan shifokor"
+            value={doctorId ?? ''}
+            onChange={(v) => setDoctor(v || null, diagnosis ?? 'retsept')}
+            options={[
+              { value: '', label: 'Shifokorsiz' },
+              ...(doctors.data ?? []).map((d) => ({
+                value: d.id,
+                label: `${d.full_name}${d.clinic ? `, ${d.clinic}` : ''}`,
+              })),
+            ]}
           />
-          <p className="text-xs text-muted">Ustaxonadagi muddat va kechikish belgisini to'ldiradi</p>
+          {doctorId && (
+            <Select
+              label="Yo'llanma turi"
+              value={diagnosis ?? 'retsept'}
+              onChange={(v) => setDoctor(doctorId, v as DiagnosisType)}
+              options={Object.entries(DIAGNOSIS).map(([v, label]) => ({ value: v, label }))}
+            />
+          )}
         </div>
-      </div>
-
-        {!customer ? (
-          <p className="text-xs text-muted">Retseptni bog'lash uchun mijozni tanlang.</p>
-        ) : exams.isError ? (
-          <Alert>{errorMessage(exams.error)}</Alert>
-        ) : exams.isPending ? (
-          <p className="text-xs text-muted">Ko'riklar yuklanmoqda…</p>
-        ) : exams.data.length === 0 ? (
-          <p className="text-xs text-muted">Bu mijozning ko'rigi yo'q.</p>
-        ) : (
-          <ul aria-label="Mijozning ko'riklari" className="flex flex-col gap-2">
-            {exams.data
-              // the latest five, and any linked one wherever it is in the list
-              .filter((e, i) => i < 5 || examIds.includes(e.id))
-              .map((e) => {
-                const elsewhere = e.order_id !== null && e.order_id !== draftId
-                const checked = examIds.includes(e.id)
-                // only a confirmed exam is a prescription (the server refuses the rest); a checked one can be unchecked
-                const blocked = (elsewhere || e.status !== 'confirmed') && !checked
-                return (
-                  <li key={e.id} className="rounded-md border border-line-soft p-3">
-                    <label className="flex items-start gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="mt-1 size-4 accent-coat"
-                        checked={checked}
-                        disabled={blocked}
-                        onChange={(ev) => pickExam(e, ev.target.checked)}
-                      />
-                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                        <span className="font-medium text-ink">{e.number}</span>
-                        <span className="text-muted">{formatDate(e.exam_at)}</span>
-                        {e.status === 'draft' && <Badge tone="warn">tasdiqlanmagan</Badge>}
-                        {elsewhere && <Badge tone="muted">boshqa buyurtmaga bog'langan</Badge>}
-                      </span>
-                    </label>
-                    <div className="mt-1 pl-6">
-                      <PrescriptionTable exam={e} />
-                      {e.recommendation && <p className="mt-1 text-xs text-muted">{e.recommendation}</p>}
-                      <ExamPrintLink exam={e} />
-                    </div>
-                  </li>
-                )
-              })}
-          </ul>
+          {!customer ? (
+            <p className="text-xs text-muted">Retseptni bog'lash uchun mijozni tanlang.</p>
+          ) : exams.isError ? (
+            <Alert>{errorMessage(exams.error)}</Alert>
+          ) : exams.isPending ? (
+            <p className="text-xs text-muted">Ko'riklar yuklanmoqda…</p>
+          ) : exams.data.length === 0 ? (
+            <p className="text-xs text-muted">Bu mijozning ko'rigi yo'q.</p>
+          ) : (
+            <ul aria-label="Mijozning ko'riklari" className="flex flex-col gap-2">
+              {exams.data
+                // the latest five, and any linked one wherever it is in the list
+                .filter((e, i) => i < 5 || examIds.includes(e.id))
+                .map((e) => {
+                  const elsewhere = e.order_id !== null && e.order_id !== draftId
+                  const checked = examIds.includes(e.id)
+                  // only a confirmed exam is a prescription (the server refuses the rest); a checked one can be unchecked
+                  const blocked = (elsewhere || e.status !== 'confirmed') && !checked
+                  return (
+                    <li key={e.id} className="rounded-md border border-line-soft p-3">
+                      <label className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="mt-1 size-4 accent-coat"
+                          checked={checked}
+                          disabled={blocked}
+                          onChange={(ev) => pickExam(e, ev.target.checked)}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                          <span className="font-medium text-ink">{e.number}</span>
+                          <span className="text-muted">{formatDate(e.exam_at)}</span>
+                          {e.status === 'draft' && <Badge tone="warn">tasdiqlanmagan</Badge>}
+                          {elsewhere && <Badge tone="muted">boshqa buyurtmaga bog'langan</Badge>}
+                        </span>
+                      </label>
+                      <div className="mt-1 pl-6">
+                        <PrescriptionTable exam={e} />
+                        {e.recommendation && <p className="mt-1 text-xs text-muted">{e.recommendation}</p>}
+                        <ExamPrintLink exam={e} />
+                      </div>
+                    </li>
+                  )
+                })}
+            </ul>
+          )}
+        {exams.data && exams.data.length > 5 && (
+          <p className="text-xs text-muted">Oxirgi 5 ta ko'rik ko'rsatilgan (jami {exams.data.length} ta).</p>
         )}
-      {exams.data && exams.data.length > 5 && (
-        <p className="text-xs text-muted">Oxirgi 5 ta ko'rik ko'rsatilgan (jami {exams.data.length} ta).</p>
-      )}
+      </div>
+      <div className="min-w-0 border-line-soft lg:border-l lg:pl-5">
+        <LabServicesPanel
+          register={register}
+          // a branch with one master: the service and its master in one tap
+          onAdded={() => {
+            const only = masters.data?.length === 1 ? masters.data[0] : undefined
+            if (!useCart.getState().masterId && only) setMaster(only.id)
+          }}
+        />
+      </div>
     </div>
   )
 
