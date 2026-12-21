@@ -122,7 +122,7 @@ export const useSaveEmployee = () =>
 export const useRegisterRows = (branchId: string, enabled = true) =>
   useList<RegisterRow[]>(['registers'], '/pos/registers', { branch_id: branchId || undefined }, enabled)
 export const useSaveRegister = () =>
-  useWrite<{ id?: string; body: RegisterIn }, RegisterRow>(
+  useWrite<{ id?: string; body: Omit<RegisterIn, 'max_discount_pct'> }, RegisterRow>(
     async ({ id, body }) =>
       (id ? await api.put<RegisterRow>(`/pos/registers/${id}`, body) : await api.post<RegisterRow>('/pos/registers', body))
         .data,

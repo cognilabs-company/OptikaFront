@@ -143,12 +143,10 @@ test('karta bilan aniq to\'lov qaytimsiz o\'tadi; ortiqcha karta to\'lovi taqiql
   await page.getByRole('button', { name: 'Yangi sotuv' }).click()
 })
 
-test('chegirma limiti va noto\'g\'ri soni to\'lovga o\'tkazmaydi', async ({ page }) => {
+test("chegirma limitsiz ishlaydi, noto'g'ri soni to'lovga o'tkazmaydi", async ({ page }) => {
   await addByName(page, 'Silhouette', /Silhouette/)
-  await page.getByLabel(/Silhouette 5500: chegirma foizi/).fill('15') // register limit is 10%
-  await expect(page.getByText("Savatda noto'g'ri soni yoki chegirma bor")).toBeVisible()
-  await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeDisabled()
-  await page.getByLabel(/Silhouette 5500: chegirma foizi/).fill('10')
+  await page.getByLabel(/Silhouette 5500: chegirma foizi/).fill('15')
+  await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeEnabled()
   await page.getByLabel(/Silhouette 5500: soni/).fill('0')
   await expect(page.getByRole('button', { name: "To'lovga o'tish" })).toBeDisabled()
   await page.getByLabel(/Silhouette 5500: soni/).fill('1')

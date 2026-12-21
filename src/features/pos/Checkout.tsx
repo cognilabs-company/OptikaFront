@@ -9,7 +9,7 @@ import { AmountInput } from '@/components/AmountInput'
 import { IconCheck, IconClock, IconClose, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
-import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
+import { lineIsValid, useCanDiscount } from '@/features/pos/cartRules'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
@@ -51,7 +51,7 @@ export function Checkout({ register, session }: { register: Register; session: S
   const dropDraft = useCart((s) => s.dropDraft)
   const finish = useCart((s) => s.finish)
   const reset = useCart((s) => s.reset)
-  const maxDiscount = useMaxDiscount(register)
+  const canDiscount = useCanDiscount(register)
   const save = useSaveDraft(session.id)
   const cancel = useCancelDraft(session.id)
   const hold = useHoldOrder(session.id)
@@ -93,8 +93,8 @@ export function Checkout({ register, session }: { register: Register; session: S
   const effectiveSellerId = sellerId ?? me.data?.employee_id ?? null
   const signature = cartSignature({ lines, customer, sellerId, doctorId, masterId, diagnosis, examIds, note, expectedDate })
   const fresh = draft !== null && draftOf === signature
-  const cartOk = lines.length > 0 && lines.every((l) => lineIsValid(l, maxDiscount))
-  const validLines = lines.filter((l) => lineIsValid(l, maxDiscount))
+  const cartOk = lines.length > 0 && lines.every(lineIsValid)
+  const validLines = lines.filter(lineIsValid)
   const total = validLines.reduce((sum, l) => sum + (lineDiscount(l)?.net ?? 0n), 0n)
   const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
   const discount = gross - total
@@ -236,12 +236,11 @@ export function Checkout({ register, session }: { register: Register; session: S
               {totalText}
             </output>
           </div>
-          {maxDiscount !== 0 && lines.length > 0 && (
+          {canDiscount && lines.length > 0 && (
             <ReceiptDiscount
               gross={gross}
               discount={discount}
               validCart={validLines.length === lines.length}
-              maxDiscount={maxDiscount}
             />
           )}
           <button
@@ -765,12 +764,10 @@ function ReceiptDiscount({
   gross,
   discount,
   validCart,
-  maxDiscount,
 }: {
   gross: bigint
   discount: bigint
   validCart: boolean
-  maxDiscount: number | null
 }) {
   const id = useId()
   const lines = useCart((s) => s.lines)
@@ -782,8 +779,8 @@ function ReceiptDiscount({
   const typed = SUM.test(value) ? toTiyin(value) : null
   const off = typed === null ? null : by === 'amount' ? typed : gross - typed
   const inRange = validCart && off !== null && off >= 0n && off <= gross
-  // spread now, so the cashier sees before "Qo'llash" whether it fits every line's limit
-  const spread = inRange ? spreadDiscount(lines, off, maxDiscount) : null
+  // spread now so each line gets its proportional share in whole so'm
+  const spread = inRange ? spreadDiscount(lines, off, null) : null
   const ok = inRange && spread !== null
   const pct = inRange && gross > 0n ? Number((off * 10000n) / gross) / 100 : null
 
@@ -793,11 +790,11 @@ function ReceiptDiscount({
     setText('')
   }
 
-  const quickPcts = [5, 10, 15, 20].filter((p) => maxDiscount === null || p <= maxDiscount)
+  const quickPcts = [5, 10, 15, 20]
   const applyQuickPct = (p: number) => {
     if (!validCart || gross <= 0n) return
     const targetOff = (gross * BigInt(p)) / 100n
-    const nextSpread = spreadDiscount(lines, targetOff, maxDiscount)
+    const nextSpread = spreadDiscount(lines, targetOff, null)
     if (!nextSpread) return
     setDiscounts(nextSpread)
     setText('')
@@ -817,7 +814,10 @@ function ReceiptDiscount({
         size="sm"
         fullWidth
         value={by}
-        onChange={setBy}
+        onChange={(v) => {
+          setBy(v)
+          setText('')
+        }}
         options={[
           { id: 'amount', label: "Chegirma, so'm" },
           { id: 'final', label: 'Yakuniy jami' },
@@ -882,9 +882,7 @@ function ReceiptDiscount({
             ? `Chegirma ${formatMoney(off)} (${pct === null ? '' : formatPercent(String(pct))}), jami ${formatMoney(gross - off)}: qatorlarga taqsimlanadi`
             : !validCart
               ? "Avval savatdagi xatolarni to'g'rilang"
-              : inRange
-                ? `Chegirma limitidan oshadi${maxDiscount === null ? '' : ` (har bir mahsulotga ≤ ${maxDiscount}%)`}`
-                : `0 dan ${formatMoney(gross)} gacha summa kiriting`}
+              : `0 dan ${formatMoney(gross)} gacha summa kiriting`}
         </p>
       )}
     </form>

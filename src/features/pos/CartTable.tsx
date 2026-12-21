@@ -8,7 +8,7 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { ProductThumb } from '@/features/catalog/ProductThumb'
-import { lineIsValid, useMaxDiscount } from '@/features/pos/cartRules'
+import { lineIsValid, useCanDiscount } from '@/features/pos/cartRules'
 import type { CartLine, DiscountBy } from '@/features/pos/cartStore'
 import { lineDiscount, lineGross, shownDiscount } from '@/features/pos/discount'
 import { normalizeAmount, QTY } from '@/lib/money'
@@ -36,7 +36,7 @@ export function CartTable({ register }: { register: Register }) {
   const setQty = useCart((s) => s.setQty)
   const setDiscount = useCart((s) => s.setDiscount)
   const remove = useCart((s) => s.remove)
-  const maxDiscount = useMaxDiscount(register)
+  const canDiscount = useCanDiscount(register)
   const stock = useAvailability(
     register.branch_id,
     lines.map((l) => l.key),
@@ -78,7 +78,7 @@ export function CartTable({ register }: { register: Register }) {
         <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
           <ul aria-label="Savatdagi mahsulotlar" className="divide-y divide-line-soft">
             {lines.map((l) => {
-              const valid = lineIsValid(l, maxDiscount)
+              const valid = lineIsValid(l)
               const onHand = stock.data?.[l.key]
               const short =
                 !register.allow_negative_stock && onHand !== undefined && valid && Number(l.qty) > Number(onHand)
@@ -132,7 +132,7 @@ export function CartTable({ register }: { register: Register }) {
                         </button>
                       </div>
                     </div>
-                    {maxDiscount !== 0 && (
+                    {canDiscount && (
                       <>
                         <div className="flex flex-col gap-0.5">
                           <span className="text-xs text-muted">Chegirma</span>
@@ -146,23 +146,21 @@ export function CartTable({ register }: { register: Register }) {
                           />
                         </div>
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-xs text-muted">
-                            %{maxDiscount !== null ? ` ≤ ${maxDiscount}` : ''}
-                          </span>
+                          <span className="text-xs text-muted">%</span>
                           <DiscountInput
                             line={l}
                             field="pct"
                             label="chegirma foizi"
                             valid={valid}
                             onChange={setDiscount}
-                            width="w-14"
+                            width="w-16"
                           />
                         </div>
                       </>
                     )}
                     <div className="ml-auto flex flex-col items-end gap-0.5">
                       <span className="text-xs text-muted">Summa</span>
-                      {maxDiscount !== 0 ? (
+                      {canDiscount ? (
                         <DiscountInput
                           line={l}
                           field="final"
@@ -176,7 +174,7 @@ export function CartTable({ register }: { register: Register }) {
                           {valid ? formatMoney(lineDiscount(l)?.net ?? 0n) : '—'}
                         </span>
                       )}
-                      {maxDiscount !== 0 && lineDiscount(l)?.amount ? (
+                      {canDiscount && lineDiscount(l)?.amount ? (
                         <span className="text-xs text-muted line-through tabular-nums">
                           {formatMoney(lineGross(l))}
                         </span>
@@ -200,17 +198,13 @@ export function CartTable({ register }: { register: Register }) {
               <th scope="col" className={`${TH} px-1.5! text-right`}>
                 Soni
               </th>
-              {maxDiscount !== 0 && (
+              {canDiscount && (
                 <>
                   <th scope="col" className={`${TH} px-1.5! text-right`}>
                     Chegirma
                   </th>
                   <th scope="col" className={`${TH} px-1.5! text-right`}>
-                    %{maxDiscount !== null && (
-                      <span className="ml-1 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-xs font-semibold leading-none normal-case tracking-normal text-warn">
-                        ≤{maxDiscount}%
-                      </span>
-                    )}
+                    %
                   </th>
                 </>
               )}
@@ -224,7 +218,7 @@ export function CartTable({ register }: { register: Register }) {
           </thead>
           <tbody>
             {lines.map((l) => {
-              const valid = lineIsValid(l, maxDiscount)
+              const valid = lineIsValid(l)
               const onHand = stock.data?.[l.key]
               const short =
                 !register.allow_negative_stock && onHand !== undefined && valid && Number(l.qty) > Number(onHand)
@@ -271,7 +265,7 @@ export function CartTable({ register }: { register: Register }) {
                       </button>
                     </div>
                   </td>
-                  {maxDiscount !== 0 && (
+                  {canDiscount && (
                     <>
                       <td className={`${TD} ${NUM} px-1.5! py-3! align-top!`}>
                         <DiscountInput
@@ -290,13 +284,13 @@ export function CartTable({ register }: { register: Register }) {
                           label="chegirma foizi"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-11 xl:w-13"
+                          width="w-14 xl:w-16"
                         />
                       </td>
                     </>
                   )}
                   <td className={`${TD} ${NUM} px-1.5! py-3! align-top! whitespace-nowrap`}>
-                    {maxDiscount !== 0 ? (
+                    {canDiscount ? (
                       <>
                         <DiscountInput
                           line={l}

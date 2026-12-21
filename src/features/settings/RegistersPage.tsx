@@ -6,9 +6,9 @@ import { type RegisterRow, useAllBranches, useMethodRows, usePriceLists, useRegi
 import { AmountField } from '@/components/AmountInput'
 import { IconEdit, IconPlus, IconRegister } from '@/components/icons'
 import { Select } from '@/components/Select'
-import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Checkbox, TextAreaField, TextField } from '@/components/ui'
-import { formatMoney, formatPercent } from '@/lib/format'
+import { formatMoney } from '@/lib/format'
 import { useSetParams } from '@/lib/urlParams'
 
 import { CheckList, FormModal, SectionBar } from './form'
@@ -57,7 +57,6 @@ export function RegistersPage() {
               <tr>
                 <th className={TH}>Nomi</th>
                 <th className={TH}>Filial</th>
-                <th className={`${TH} ${NUM}`}>Chegirma limiti</th>
                 <th className={TH}>To'lov usullari</th>
                 <th className={TH}>Sozlamalar</th>
                 <th className={TH}>
@@ -70,7 +69,6 @@ export function RegistersPage() {
                 <tr key={r.id} className={r.is_active ? '' : 'text-muted'}>
                   <td className={`${TD} font-medium`}>{r.name}</td>
                   <td className={TD}>{branchName(r.branch_id)}</td>
-                  <td className={`${TD} ${NUM}`}>{r.allow_manual_discount ? formatPercent(r.max_discount_pct) : 'Yo‘q'}</td>
                   <td className={TD}>{(r.methods ?? []).map((m) => m.name).join(', ') || '—'}</td>
                   <td className={TD}>
                     <span className="flex flex-wrap gap-1">
@@ -107,7 +105,6 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
     price_list_id: reg?.price_list_id ?? '',
     cash_control: reg?.cash_control ?? false,
     allow_manual_discount: reg?.allow_manual_discount ?? true,
-    max_discount_pct: toInputDecimal(reg?.max_discount_pct, '0'),
     ship_later: reg?.ship_later ?? false,
     show_stock_qty: reg?.show_stock_qty ?? true,
     hide_out_of_stock: reg?.hide_out_of_stock ?? false,
@@ -130,14 +127,12 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
     const errs: Record<string, string> = {}
     if (!v.name.trim()) errs.name = 'Nomi kiritilishi shart'
     if (!v.branch_id) errs.branch_id = 'Filialni tanlang'
-    const maxPct = decimalOrNull(v.max_discount_pct)
     const minPct = decimalOrNull(v.preorder_min_pct)
     const minAmt = decimalOrNull(v.preorder_min_amount)
-    if (maxPct === null || Number(maxPct) < 0 || Number(maxPct) > 100) errs.max_discount_pct = '0 dan 100 gacha son kiriting'
     if (minPct === null || Number(minPct) < 0 || Number(minPct) > 100) errs.preorder_min_pct = '0 dan 100 gacha son kiriting'
     if (minAmt === null || Number(minAmt) < 0) errs.preorder_min_amount = "0 yoki undan katta son kiriting"
     setLocal(errs)
-    if (Object.keys(errs).length || maxPct === null || minPct === null || minAmt === null) return
+    if (Object.keys(errs).length || minPct === null || minAmt === null) return
     save.mutate(
       {
         id: reg?.id,
@@ -147,7 +142,6 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
           price_list_id: v.price_list_id || null,
           cash_control: v.cash_control,
           allow_manual_discount: v.allow_manual_discount,
-          max_discount_pct: maxPct,
           ship_later: v.ship_later,
           show_stock_qty: v.show_stock_qty,
           hide_out_of_stock: v.hide_out_of_stock,
@@ -194,7 +188,6 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
           hint={priceLists.isError ? errorMessage(priceLists.error) : undefined}
           options={[{ value: '', label: 'Standart narxlar' }, ...(priceLists.data ?? []).map((p) => ({ value: p.id, label: p.name }))]}
         />
-        <TextField label="Chegirma limiti, %" value={v.max_discount_pct} onChange={(e) => set('max_discount_pct', e.target.value)} error={fe.max_discount_pct} inputMode="decimal" />
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium text-ink">Kassa qoidalari</legend>
