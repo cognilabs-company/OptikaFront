@@ -1,4 +1,6 @@
-import axios from 'axios'
+import axios, { isAxiosError, isCancel } from 'axios'
+
+import { markConnectionOffline, markConnectionOnline, probeConnection } from '@/lib/connection'
 
 /**
  * Same-origin API (Vite proxies /api in dev, nginx in prod). The session JWT lives in an httpOnly cookie set by
@@ -11,3 +13,34 @@ export const api = axios.create({
   timeout: 30_000,
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
 })
+
+api.interceptors.response.use(
+  (response) => {
+    markConnectionOnline()
+    return response
+  },
+  (err: unknown) => {
+    if (isCancel(err)) return Promise.reject(err)
+    if (isAxiosError(err)) {
+      if (err.code === 'ERR_CANCELED') return Promise.reject(err)
+      if (!err.response) {
+        if (err.code === 'ECONNABORTED') {
+          // A single slow query timed out; verify real reachability instead of flashing offline blindly.
+          void probeConnection()
+        } else {
+          const reason = typeof navigator !== 'undefined' && !navigator.onLine ? 'network' : 'server'
+          markConnectionOffline(reason)
+        }
+      } else {
+        const status = err.response.status
+        const proxyError = Boolean(err.response.headers['x-vercel-error'])
+        if (status === 502 || status === 504 || proxyError) {
+          markConnectionOffline('server')
+        } else {
+          markConnectionOnline()
+        }
+      }
+    }
+    return Promise.reject(err instanceof Error ? err : new Error('Request failed'))
+  },
+)

@@ -12,6 +12,7 @@ import { RouterProvider } from 'react-router-dom'
 import { queryClient } from '@/app/queryClient'
 import { router } from '@/app/router'
 import { ConfirmHost } from '@/components/ConfirmDialog'
+import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { ToastHost } from '@/components/ToastHost'
 
 const root = document.getElementById('root')
@@ -23,6 +24,7 @@ createRoot(root).render(
       <RouterProvider router={router} />
       <ConfirmHost />
       <ToastHost />
+      <ConnectionBanner />
     </QueryClientProvider>
   </StrictMode>,
 )
