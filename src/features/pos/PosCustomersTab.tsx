@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
 import { CUSTOMERS_SUMMARY_PAGE, useCustomerTotals } from '@/api/pos'
+import type { OrderFilter } from '@/api/pos'
 import type { Register } from '@/api/types'
 import { Pager } from '@/components/Pager'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -17,7 +18,7 @@ export function PosCustomersTab({
   onSelectCustomer,
 }: {
   register: Register
-  onSelectCustomer: (phoneOrName: string) => void
+  onSelectCustomer: (customer: { id: string; name: string; view?: OrderFilter['view'] }) => void
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -85,7 +86,7 @@ export function PosCustomersTab({
                   <td className={`${TD} font-medium`}>
                     <button
                       type="button"
-                      onClick={() => onSelectCustomer(c.phone || c.full_name)}
+                      onClick={() => onSelectCustomer({ id: c.customer_id, name: c.full_name })}
                       className="text-left text-coat hover:underline focus-visible:outline-2 focus-visible:outline-coat"
                     >
                       {c.full_name}

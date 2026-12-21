@@ -144,7 +144,15 @@ export function OrderDetail({
     action.mutate(
       { order: o, action: a },
       {
-        onSuccess: (r) => done(text(r), a.kind === 'refund' ? { id: r.id, label: 'Qaytarish cheki' } : undefined),
+        onSuccess: (r) =>
+          done(
+            text(r),
+            a.kind === 'refund'
+              ? { id: r.id, label: 'Qaytarish cheki' }
+              : a.kind === 'deposit'
+                ? { id: r.id, label: 'Chek' }
+                : undefined,
+          ),
         onError,
       },
     )
@@ -398,7 +406,7 @@ export function OrderDetail({
               Bekor qilish
             </Button>
           )}
-          {(o.status === 'paid' || o.order_type === 'return') && (
+          {(o.status === 'paid' || pre || o.order_type === 'return') && (
             <Button
               variant="secondary"
               loading={printer.pending}
@@ -445,7 +453,6 @@ export function OrderDetail({
         <PanelBox title="Depozit qo'shish" onClose={close} disabled={busy}>
           <DepositForm
             order={o}
-            register={register}
             methods={methods}
             pending={action.isPending}
             error={action.error ? errorMessage(action.error) : null}

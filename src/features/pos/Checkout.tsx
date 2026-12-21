@@ -312,7 +312,6 @@ export function Checkout({ register, session }: { register: Register; session: S
         <DepositForm
           key={`${draft.id}:${draft.amount_total}`}
           order={draft}
-          register={register}
           methods={register.methods.filter((m) => m.is_active)}
           pending={deposit.isPending}
           error={deposit.error ? errorMessage(deposit.error) : null}

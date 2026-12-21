@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
 import { useMe } from '@/api/auth'
-import { useCustomerSearch } from '@/api/pos'
+import { useCustomerOpenPreorders, useCustomerSearch } from '@/api/pos'
 import { IconClose, IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { Alert, Button, Card, FIELD } from '@/components/ui'
 import type { Register, Session } from '@/api/types'
@@ -14,7 +14,15 @@ import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
 import { ScrollArea } from '@/components/ScrollArea'
 
-export function CustomerPicker({ register, session }: { register: Register; session: Session }) {
+export function CustomerPicker({
+  register,
+  session,
+  onOpenOrders,
+}: {
+  register: Register
+  session: Session
+  onOpenOrders?: (customer: { id: string; name: string; view?: 'all' | 'preorders' }) => void
+}) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const customer = useCart((s) => s.customer)
@@ -25,6 +33,8 @@ export function CustomerPicker({ register, session }: { register: Register; sess
   const [text, setText] = useState('')
   const q = useDebounce(text.trim(), 300)
   const search = useCustomerSearch(q)
+  const openPreorders = useCustomerOpenPreorders(register.branch_id, customer?.id ?? null)
+  const preorderCount = openPreorders.data?.length ?? 0
   const results = q.length >= 2 ? (search.data ?? []) : []
 
   const returnToScanner = () => {
@@ -54,6 +64,17 @@ export function CustomerPicker({ register, session }: { register: Register; sess
           </Button>
         </div>
         <DebtPanel key={customer.id} customer={customer} register={register} session={session} />
+        {preorderCount > 0 && (
+          <button
+            type="button"
+            onClick={() => onOpenOrders?.({ id: customer.id, name: customer.full_name, view: 'preorders' })}
+            disabled={!onOpenOrders}
+            className="flex w-full touch-manipulation items-center justify-between gap-2 rounded-md border border-coat-tint bg-coat-soft px-2.5 py-1.5 text-left text-xs font-medium text-coat-strong transition-colors hover:bg-coat-tint/70 disabled:cursor-default"
+          >
+            <span>Bu mijozda {preorderCount} ta kutilayotgan buyurtma bor</span>
+            {onOpenOrders && <span className="shrink-0 underline">Ko'rish</span>}
+          </button>
+        )}
       </Card>
     )
   }

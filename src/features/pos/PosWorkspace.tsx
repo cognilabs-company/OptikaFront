@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { api } from '@/api/client'
-import { checkoutKey } from '@/api/pos'
-import type { Customer, Order, Register, Session } from '@/api/types'
+import { checkoutKey, type OrderFilter } from '@/api/pos'
+import type { Customer, Order, Page, Register, Session } from '@/api/types'
 import { IconClock, IconMonitor, IconPrinter, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
@@ -42,7 +42,11 @@ export function PosWorkspace({
 }) {
   const posMode = useUi((s) => s.posMode)
   const [tab, setTab] = useState<Tab>('sale')
-  const [ordersSeed, setOrdersSeed] = useState<{ key: number; q: string }>({ key: 0, q: '' })
+  const [ordersSeed, setOrdersSeed] = useState<{
+    key: number
+    customer: { id: string; name: string } | null
+    view: OrderFilter['view']
+  }>({ key: 0, customer: null, view: 'all' })
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
   const loadLines = useCart((s) => s.loadLines)
@@ -63,9 +67,29 @@ export function PosWorkspace({
     document.getElementById(`pos-tab-${next.id}`)?.focus()
   }
 
-  const openCustomerOrders = (q: string) => {
-    setOrdersSeed((s) => ({ key: s.key + 1, q }))
-    setTab('orders')
+  const openCustomerOrders = (customer: { id: string; name: string; view?: OrderFilter['view'] }) => {
+    if (customer.view) {
+      setOrdersSeed((s) => ({ key: s.key + 1, customer: { id: customer.id, name: customer.name }, view: customer.view ?? 'all' }))
+      setTab('orders')
+      return
+    }
+    void api
+      .get<Page<Order>>('/pos/orders', {
+        params: { branch_id: register.branch_id, customer_id: customer.id, preorder: true, limit: 20 },
+      })
+      .then((r) => {
+        const hasOpen = r.data.items.some((o) => o.status === 'preorder_open' || o.status === 'preorder_ready')
+        setOrdersSeed((s) => ({
+          key: s.key + 1,
+          customer: { id: customer.id, name: customer.name },
+          view: hasOpen ? 'preorders' : 'all',
+        }))
+        setTab('orders')
+      })
+      .catch(() => {
+        setOrdersSeed((s) => ({ key: s.key + 1, customer: { id: customer.id, name: customer.name }, view: 'all' }))
+        setTab('orders')
+      })
   }
 
   const resellOrder = (o: Order, refundedLines: { line_id: string; qty: string }[]) => {
@@ -213,7 +237,7 @@ export function PosWorkspace({
         hidden={tab !== 'sale'}
         className={posMode ? 'md:min-h-0 md:flex-1' : 'lg:min-h-0 lg:flex-1'}
       >
-        <SaleView register={register} session={session} active={tab === 'sale'} />
+        <SaleView register={register} session={session} active={tab === 'sale'} onOpenOrders={openCustomerOrders} />
       </div>
       <div
         id="pos-panel-orders"
@@ -227,7 +251,8 @@ export function PosWorkspace({
             key={ordersSeed.key}
             register={register}
             session={session}
-            initialQuery={ordersSeed.q}
+            initialCustomer={ordersSeed.customer}
+            initialView={ordersSeed.view}
             onResell={resellOrder}
             onGoToSale={() => setTab('sale')}
           />

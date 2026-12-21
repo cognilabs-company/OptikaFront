@@ -24,7 +24,17 @@ import { useUi } from '@/stores/ui'
  * Left: scan/search (fixed) + cart (scrolls only internally when many items).
  * Right: customer + optional prescription modal trigger + checkout summary (always visible, no page scroll).
  */
-export function SaleView({ register, session, active }: { register: Register; session: Session; active: boolean }) {
+export function SaleView({
+  register,
+  session,
+  active,
+  onOpenOrders,
+}: {
+  register: Register
+  session: Session
+  active: boolean
+  onOpenOrders?: (customer: { id: string; name: string; view?: 'all' | 'preorders' }) => void
+}) {
   // while the draft is saved or paid, the cart can't change under it (no paying lines the cashier just edited)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const posMode = useUi((s) => s.posMode)
@@ -100,7 +110,7 @@ export function SaleView({ register, session, active }: { register: Register; se
         >
           <fieldset disabled={busy} className="min-w-0 shrink-0">
             <legend className="sr-only">Mijoz</legend>
-            <CustomerPicker register={register} session={session} />
+            <CustomerPicker register={register} session={session} onOpenOrders={onOpenOrders} />
           </fieldset>
           <button
             type="button"

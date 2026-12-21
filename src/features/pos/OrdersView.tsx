@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
-import { ORDERS_PAGE, checkoutKey, useDoctors, useOrders } from '@/api/pos'
+import { ORDERS_PAGE, checkoutKey, useCustomerSearch, useDoctors, useOrders } from '@/api/pos'
 import type { OrderFilter } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
 import { useMasters } from '@/api/workshop'
@@ -113,12 +113,141 @@ interface SavedOrderFilter {
   period: PeriodKey
   customFrom: string
   customTo: string
+  customerId?: string
+  customerName?: string
   methodId: string
   doctorId: string
   masterId: string
   hasDebt: boolean
   hasNote: boolean
   groupBy: string
+}
+
+/** Search-as-you-type customer picker using the SuggestInput combobox pattern (no native datalist). */
+function CustomerFilterPicker({
+  customerId,
+  customerName,
+  onChange,
+}: {
+  customerId: string
+  customerName: string
+  onChange: (id: string, name: string) => void
+}) {
+  const inputId = useId()
+  const listId = useId()
+  const anchor = useRef<HTMLInputElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [text, setText] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const q = useDebounce(text.trim(), 300)
+  const search = useCustomerSearch(q)
+  const items = q.length >= 2 ? (search.data ?? []) : []
+  const visible = open && q.length >= 2 && (items.length > 0 || search.isPending || search.isError)
+
+  const pick = (id: string, name: string) => {
+    onChange(id, name)
+    setText('')
+    setOpen(false)
+    setActive(0)
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 sm:col-span-2">
+      <label htmlFor={inputId} className={LABEL}>
+        Mijoz
+      </label>
+      {customerId ? (
+        <div className="flex h-10 items-center justify-between gap-2 rounded-md border border-coat-tint bg-coat-soft px-3 text-sm text-coat-strong">
+          <span className="truncate font-medium">Mijoz: {customerName || 'tanlangan'}</span>
+          <button
+            type="button"
+            aria-label="Mijoz filtrini olib tashlash"
+            onClick={() => onChange('', '')}
+            className="flex size-7 shrink-0 items-center justify-center rounded-sm text-coat-strong hover:bg-coat-tint focus-visible:outline-2 focus-visible:outline-coat"
+          >
+            <IconClose size={14} />
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="relative">
+            <IconSearch
+              size={15}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+            />
+            <input
+              id={inputId}
+              ref={anchor}
+              type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={visible}
+              aria-controls={visible ? listId : undefined}
+              aria-activedescendant={visible && items[active] ? `${listId}-${active}` : undefined}
+              autoComplete="off"
+              spellCheck={false}
+              value={text}
+              placeholder="Ism yoki telefon (kamida 2 belgi)…"
+              onChange={(e) => {
+                setText(e.target.value)
+                setOpen(true)
+                setActive(0)
+              }}
+              onFocus={() => setOpen(true)}
+              onBlur={(e) => {
+                if (!panel.current?.contains(e.relatedTarget)) setOpen(false)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown' && items.length > 0) {
+                  e.preventDefault()
+                  setOpen(true)
+                  setActive((a) => Math.min(a + 1, items.length - 1))
+                } else if (e.key === 'ArrowUp' && items.length > 0) {
+                  e.preventDefault()
+                  setActive((a) => Math.max(a - 1, 0))
+                } else if (e.key === 'Enter' && visible && items[active]) {
+                  e.preventDefault()
+                  const chosen = items[active]
+                  if (chosen) pick(chosen.id, chosen.full_name)
+                } else if (e.key === 'Escape' && visible) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setOpen(false)
+                }
+              }}
+              className={`${FIELD} pl-9`}
+            />
+          </div>
+          <Popover anchor={anchor} open={visible} panelRef={panel} minWidth="anchor">
+            {search.isError ? (
+              <p className="px-3 py-2 text-xs text-danger">{errorMessage(search.error)}</p>
+            ) : search.isPending ? (
+              <p className="px-3 py-2 text-xs text-muted">Qidirilmoqda…</p>
+            ) : (
+              <ul id={listId} role="listbox" className="max-h-60 overflow-y-auto py-1">
+                {items.map((c, i) => (
+                  <li
+                    key={c.id}
+                    id={`${listId}-${i}`}
+                    role="option"
+                    aria-selected={i === active}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onPointerMove={() => setActive(i)}
+                    onClick={() => pick(c.id, c.full_name)}
+                    className={`mx-1.5 cursor-pointer rounded-sm px-2.5 py-2 text-sm text-ink ${i === active ? 'bg-coat-soft' : ''}`}
+                  >
+                    <span className="block truncate font-medium">{c.full_name}</span>
+                    {c.phone && <span className="block truncate text-xs text-muted tabular-nums">{c.phone}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Popover>
+        </>
+      )}
+    </div>
+  )
 }
 
 function loadFavorites(): SavedOrderFilter[] {
@@ -154,12 +283,16 @@ export function OrdersView({
   register,
   session,
   initialQuery = '',
+  initialCustomer = null,
+  initialView = 'all',
   onResell,
   onGoToSale,
 }: {
   register: Register
   session: Session
   initialQuery?: string
+  initialCustomer?: { id: string; name: string } | null
+  initialView?: OrderFilter['view']
   onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
   onGoToSale?: () => void
 }) {
@@ -169,10 +302,12 @@ export function OrdersView({
   const q = useDebounce(text.trim(), 300)
   // while money moves for the open order, it stays open (its result and receipt link must not be lost)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
-  const [view, setView] = useState<OrderFilter['view']>('all')
+  const [view, setView] = useState<OrderFilter['view']>(initialView)
   const [period, setPeriod] = useState<PeriodKey>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
+  const [customerId, setCustomerId] = useState(initialCustomer?.id ?? '')
+  const [customerName, setCustomerName] = useState(initialCustomer?.name ?? '')
   const [methodId, setMethodId] = useState('')
   const [doctorId, setDoctorId] = useState('')
   const [masterId, setMasterId] = useState('')
@@ -196,6 +331,8 @@ export function OrdersView({
         period,
         customFrom,
         customTo,
+        customerId: customerId || undefined,
+        customerName: customerId ? customerName : undefined,
         methodId,
         doctorId,
         masterId,
@@ -214,6 +351,8 @@ export function OrdersView({
     setPeriod(f.period)
     setCustomFrom(f.customFrom)
     setCustomTo(f.customTo)
+    setCustomerId(f.customerId ?? '')
+    setCustomerName(f.customerName ?? '')
     setMethodId(f.methodId)
     setDoctorId(f.doctorId)
     setMasterId(f.masterId)
@@ -238,13 +377,14 @@ export function OrdersView({
   }
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
-  const extraCount = [methodId, doctorId, masterId, groupBy, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
+  const extraCount = [customerId, methodId, doctorId, masterId, groupBy, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
   const range = periodRange(period, customFrom, customTo)
   const baseFilter = {
     branchId: register.branch_id,
     q,
     view,
     ...range,
+    customerId: customerId || undefined,
     methodId: methodId || undefined,
     doctorId: doctorId || undefined,
     masterId: masterId || undefined,
@@ -338,6 +478,23 @@ export function OrdersView({
           </div>
           {extraCount > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
+              {customerId && (
+                <span className="inline-flex items-center gap-1 rounded-sm bg-coat-soft px-2 py-0.5 text-xs font-medium text-coat-strong ring-1 ring-coat-tint">
+                  Mijoz: {customerName || 'tanlangan'}
+                  <button
+                    type="button"
+                    aria-label="Mijoz filtrini olib tashlash"
+                    onClick={() => {
+                      setCustomerId('')
+                      setCustomerName('')
+                      setOffset(0)
+                    }}
+                    className="ml-0.5 rounded-sm p-0.5 hover:bg-coat-tint focus-visible:outline-2 focus-visible:outline-coat"
+                  >
+                    <IconClose size={12} />
+                  </button>
+                </span>
+              )}
               {groupBy && (
                 <Badge tone="coat">
                   Guruh: {groupBy === 'month,day' ? 'Oy → Kun' : groupBy === 'doctor' ? 'Shifokor' : groupBy === 'master' ? 'Usta' : "To'lov usuli"}
@@ -363,6 +520,8 @@ export function OrdersView({
               <button
                 type="button"
                 onClick={() => {
+                  setCustomerId('')
+                  setCustomerName('')
                   setMethodId('')
                   setDoctorId('')
                   setMasterId('')
@@ -408,6 +567,8 @@ export function OrdersView({
                   variant="ghost"
                   disabled={extraCount === 0}
                   onClick={() => {
+                    setCustomerId('')
+                    setCustomerName('')
                     setMethodId('')
                     setDoctorId('')
                     setMasterId('')
@@ -428,6 +589,15 @@ export function OrdersView({
           >
             <div className="flex flex-col gap-5">
               <div className="grid gap-4 sm:grid-cols-2">
+                <CustomerFilterPicker
+                  customerId={customerId}
+                  customerName={customerName}
+                  onChange={(cid, cname) => {
+                    setCustomerId(cid)
+                    setCustomerName(cname)
+                    setOffset(0)
+                  }}
+                />
                 <Select
                   label="To'lov turi"
                   value={methodId}

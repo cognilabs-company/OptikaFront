@@ -159,6 +159,23 @@ export function useCustomerSearch(q: string) {
   })
 }
 
+/** Open pre-orders of the selected customer in this branch (so the cashier spots waiting orders immediately). */
+export function useCustomerOpenPreorders(branchId: string, customerId: string | null) {
+  return useQuery({
+    queryKey: [...posKeys.orders, 'customer-open-preorders', branchId, customerId ?? ''],
+    queryFn: async ({ signal }) => {
+      const items = (
+        await api.get<Page<Order>>('/pos/orders', {
+          params: { branch_id: branchId, customer_id: customerId, preorder: true, limit: 20 },
+          signal,
+        })
+      ).data.items
+      return items.filter((o) => o.status === 'preorder_open' || o.status === 'preorder_ready')
+    },
+    enabled: Boolean(branchId && customerId),
+  })
+}
+
 export interface DraftInput {
   sessionId: string
   customerId: string | null
@@ -336,6 +353,7 @@ export interface OrderFilter {
   branchId: string
   q: string
   view: 'all' | 'preorders'
+  customerId?: string
   dateFrom?: string
   dateTo?: string
   methodId?: string
@@ -361,6 +379,7 @@ export function useOrders(f: OrderFilter) {
           params: {
             branch_id: f.branchId,
             q: f.q || undefined,
+            customer_id: f.customerId || undefined,
             preorder: f.view === 'preorders' || undefined,
             date_from: f.dateFrom || undefined,
             date_to: f.dateTo || undefined,
@@ -568,6 +587,7 @@ export function useOrderGroups(groupBy: string, f: Omit<OrderFilter, 'offset'>, 
             group_by: groupBy,
             branch_id: f.branchId,
             q: f.q || undefined,
+            customer_id: f.customerId || undefined,
             preorder: f.view === 'preorders' || undefined,
             date_from: f.dateFrom || undefined,
             date_to: f.dateTo || undefined,

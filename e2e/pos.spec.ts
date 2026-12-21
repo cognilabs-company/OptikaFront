@@ -345,8 +345,8 @@ test("oldindan buyurtma: depozit, tayyor, olib ketishda qolganini to'lash", asyn
   await page.getByLabel('Oldindan buyurtma (depozit)').check()
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
   await expect(page.getByRole('button', { name: 'Depozitni olish' })).toBeDisabled() // nothing typed yet
-  await expect(page.getByText(/^Kamida/)).toBeVisible()
-  await page.getByRole('button', { name: 'Minimal' }).click()
+  await expect(page.getByText('Depozit summasini kiriting')).toBeVisible()
+  await page.getByLabel("Depozit (so'm)").fill('50 000')
   await page.getByRole('button', { name: 'Depozitni olish' }).click()
   const done = page.getByRole('status').filter({ hasText: 'Oldindan buyurtma qabul qilindi' })
   await expect(done).toContainText("Olib ketishda to'lanadi")
