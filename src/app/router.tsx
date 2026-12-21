@@ -29,6 +29,7 @@ import {
   ExamPage,
   ExamsPage,
   MovesPage,
+  CustomerDisplayPage,
   PosPage,
   ReportsLayout,
   SalesReport,
@@ -44,6 +45,11 @@ const guard = (perms: readonly string[], page: ReactNode) => <RequirePerm perms=
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
+  {
+    path: '/pos/display',
+    errorElement: <RouteError />,
+    element: <CustomerDisplayPage />,
+  },
   {
     path: '/',
     errorElement: <RouteError />,

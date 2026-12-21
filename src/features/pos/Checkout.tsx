@@ -465,9 +465,16 @@ export function PaymentForm({
     setAmounts((a) => ({ ...a, [methodId]: toInputDecimal(fromTiyin(cur + addTiyin)) }))
   }
 
-  // F1–F4 shortcuts (Billz style) for instant single-tap / hotkey payment selection
+  // F1–F4 shortcuts (Billz style) for instant single-tap / hotkey payment selection; F10 submits payment
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
+      if (e.key === 'F10') {
+        if (problem !== null || pending) return
+        e.preventDefault()
+        onPay(parsed.filter((p) => p.value > 0n).map((p) => ({ method_id: p.m.id, amount: fromTiyin(p.value) })))
+        return
+      }
       const match = /^F([1-4])$/.exec(e.key)
       if (!match) return
       const idx = Number(match[1]) - 1
@@ -651,6 +658,9 @@ export function PaymentForm({
           className="h-13 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]"
         >
           To'lash
+          <kbd className="ml-1 hidden rounded-sm border border-on-coat/35 bg-on-coat/15 px-1.5 py-0.5 text-[11px] font-medium sm:inline">
+            F10
+          </kbd>
         </Button>
       </div>
     </form>

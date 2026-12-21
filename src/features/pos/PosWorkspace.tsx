@@ -5,9 +5,11 @@ import type { ReactNode } from 'react'
 import { api } from '@/api/client'
 import { checkoutKey } from '@/api/pos'
 import type { Customer, Order, Register, Session } from '@/api/types'
-import { IconClock, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
+import { IconClock, IconMonitor, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
+import { openCustomerDisplayWindow } from '@/features/pos/customerDisplayChannel'
+import { useCustomerDisplaySync } from '@/features/pos/useCustomerDisplaySync'
 import { fromTiyin, lineTotal, normalizeAmount, sumQtys, toInputDecimal, toMilli, toTiyin } from '@/lib/money'
 import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
@@ -43,6 +45,7 @@ export function PosWorkspace({
   const bound = useCart((s) => s.sessionId === session.id)
   const loadLines = useCart((s) => s.loadLines)
   const setCustomer = useCart((s) => s.setCustomer)
+  const displayLive = useCustomerDisplaySync(register)
   // a payment or refund in flight keeps its tab open: its result is shown there
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   // the cart belongs to one session (external store); until bound, nothing renders the other session's cart
@@ -168,6 +171,7 @@ export function PosWorkspace({
             })}
           </div>
           <div className="flex shrink-0 items-center gap-2 pr-1">
+            <CustomerDisplayLaunchButton live={displayLive} />
             <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
             {headerBadge && <div className="hidden shrink-0 items-center sm:flex">{headerBadge}</div>}
           </div>
@@ -191,6 +195,7 @@ export function PosWorkspace({
               </TabButton>
             ))}
           </div>
+          <CustomerDisplayLaunchButton live={displayLive} />
           <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
         </div>
       )}
@@ -249,5 +254,30 @@ export function PosWorkspace({
         {tab === 'customers' && <PosCustomersTab register={register} onSelectCustomer={openCustomerOrders} />}
       </div>
     </div>
+  )
+}
+
+function CustomerDisplayLaunchButton({ live }: { live: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const win = openCustomerDisplayWindow()
+        if (!win) {
+          toast.warning("Brauzer yangi oynani blokladi — ruxsat bering yoki /pos/display manzilini oching")
+        }
+      }}
+      title="Ikkinchi ekranda mijoz oynasini ochish (F11 — to'liq ekran)"
+      aria-label={live ? "Mijoz ekrani (ulangan)" : "Mijoz ekranini ochish"}
+      className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat ${
+        live
+          ? 'border-ok/40 bg-ok-soft text-ok hover:bg-ok-soft/80'
+          : 'border-line bg-surface text-muted hover:border-field hover:text-ink'
+      }`}
+    >
+      <IconMonitor size={15} />
+      <span className="hidden xl:inline">Mijoz ekrani</span>
+      {live && <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" />}
+    </button>
   )
 }

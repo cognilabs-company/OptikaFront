@@ -4,6 +4,9 @@ import { lazy } from 'react'
 export const ExamsPage = lazy(() => import('@/features/exams/ExamsPage').then((m) => ({ default: m.ExamsPage })))
 export const ExamPage = lazy(() => import('@/features/exams/ExamPage').then((m) => ({ default: m.ExamPage })))
 export const PosPage = lazy(() => import('@/features/pos/PosPage').then((m) => ({ default: m.PosPage })))
+export const CustomerDisplayPage = lazy(() =>
+  import('@/features/pos/CustomerDisplayPage').then((m) => ({ default: m.CustomerDisplayPage })),
+)
 export const AbcReport = lazy(() => import('@/features/reports/AbcReport').then((m) => ({ default: m.AbcReport })))
 export const DeadStockReport = lazy(() => import('@/features/reports/DeadStockReport').then((m) => ({ default: m.DeadStockReport })))
 export const ReportsLayout = lazy(() => import('@/features/reports/ReportsLayout').then((m) => ({ default: m.ReportsLayout })))
