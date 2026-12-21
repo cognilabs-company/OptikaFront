@@ -24,14 +24,14 @@ export function Segmented<T extends string>({
   const itemCls =
     size === 'md'
       ? 'min-h-10 touch-manipulation px-3 py-1.5 text-sm font-semibold'
-      : 'h-8 px-3.5 text-sm font-medium'
+      : 'min-h-8 touch-manipulation px-2.5 py-1 text-xs font-semibold'
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="sr-only">{legend}</legend>
       <div
-        className={`max-w-full flex-wrap gap-1 rounded-full border border-field/50 bg-line-soft/75 p-1 ${
-          fullWidth ? 'flex w-full' : 'inline-flex'
-        }`}
+        className={`max-w-full flex-wrap gap-1 rounded-full border border-field/50 bg-line-soft/75 ${
+          size === 'sm' ? 'p-0.5' : 'p-1'
+        } ${fullWidth ? 'flex w-full' : 'inline-flex'}`}
       >
         {options.map((o) => (
           <label

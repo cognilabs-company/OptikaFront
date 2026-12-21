@@ -183,10 +183,10 @@ export function Checkout({ register, session }: { register: Register; session: S
   const totalText = formatMoney(total)
   const totalSize =
     totalText.length >= 18
-      ? 'text-xl sm:text-[1.625rem]'
+      ? 'text-xl sm:text-[1.375rem]'
       : totalText.length >= 14
-        ? 'text-2xl sm:text-[2.125rem]'
-        : 'text-2xl sm:text-display'
+        ? 'text-2xl sm:text-[1.625rem]'
+        : 'text-2xl sm:text-[2.125rem]'
   const units = formatQty(sumQtys(validLines.map((l) => l.qty)))
   const reason =
     lines.length === 0
@@ -198,12 +198,12 @@ export function Checkout({ register, session }: { register: Register; session: S
           : null
 
   return (
-    <Card className="flex flex-col gap-2.5 p-3">
+    <Card className="flex flex-col gap-2 p-2.5">
       {canPreorder && (
         <Segmented
           legend="Sotuv turi"
           name="sale-mode"
-          size="md"
+          size="sm"
           fullWidth
           value={preorder ? 'preorder' : 'pay'}
           onChange={setMode}
@@ -217,20 +217,22 @@ export function Checkout({ register, session }: { register: Register; session: S
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       {!fresh ? (
         <>
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-muted">Jami (taxminiy)</span>
+          <div className="flex items-center justify-between gap-2 rounded-md bg-paper px-2.5 py-1.5">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-xs font-medium text-muted">Jami (taxminiy)</span>
+              {lines.length > 0 && (
+                <span className="text-xs text-muted tabular-nums">
+                  {units} dona
+                  {discount > 0n && <span className="text-ok"> · -{formatMoney(discount)}</span>}
+                </span>
+              )}
+            </span>
             <output
-              className={`${totalSize} leading-tight font-bold tracking-tight whitespace-nowrap tabular-nums ${lines.length === 0 ? 'text-field' : 'text-ink'}`}
+              className={`${totalSize} shrink-0 leading-none font-bold tracking-tight whitespace-nowrap tabular-nums ${lines.length === 0 ? 'text-field' : 'text-ink'}`}
               aria-live="polite"
             >
               {totalText}
             </output>
-            {lines.length > 0 && (
-              <p className="text-sm text-muted tabular-nums">
-                {units} dona
-                {discount > 0n && <span> · chegirma {formatMoney(discount)}</span>}
-              </p>
-            )}
           </div>
           {maxDiscount !== 0 && lines.length > 0 && (
             <ReceiptDiscount
@@ -243,7 +245,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           <button
             type="button"
             onClick={() => setNoteOpen(true)}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-line bg-paper px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-field hover:bg-line-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
+            className="flex min-h-9 w-full touch-manipulation items-center justify-center gap-1.5 rounded-md border border-line bg-paper px-2.5 py-1 text-sm font-medium text-ink transition-colors hover:border-field hover:bg-line-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
           >
             {note.trim() ? (
               <span className="truncate text-coat-strong">Izoh: {note.trim()}</span>
@@ -286,22 +288,22 @@ export function Checkout({ register, session }: { register: Register; session: S
               rows={4}
             />
           </Modal>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <Button
               size="lg"
               onClick={toPayment}
               disabled={!cartOk || needNote}
               loading={save.isPending}
-              icon={<IconWallet size={20} />}
-              className={`w-full touch-manipulation text-lg ${posMode ? 'h-14 font-semibold active:scale-[0.98]' : ''}`}
+              icon={<IconWallet size={19} />}
+              className={`w-full touch-manipulation text-base ${posMode ? 'h-12 font-semibold active:scale-[0.98] xl:h-14 xl:text-lg' : ''}`}
             >
               To'lovga o'tish
-              <kbd className="ml-1 hidden rounded-sm border border-on-coat/35 bg-on-coat/15 px-1.5 py-0.5 text-[11px] font-medium sm:inline">
+              <kbd className="ml-1 hidden rounded-sm border border-on-coat/35 bg-on-coat/15 px-1.5 py-0.5 text-xs leading-none font-medium sm:inline">
                 F9
               </kbd>
             </Button>
             {reason && (
-              <p className={`text-center text-sm ${lines.length > 0 ? 'text-danger' : 'text-muted'}`}>{reason}</p>
+              <p className={`text-center text-xs ${lines.length > 0 ? 'text-danger' : 'text-muted'}`}>{reason}</p>
             )}
           </div>
         </>
@@ -507,17 +509,17 @@ export function PaymentForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
       {/* Header: Total vs Remaining (Billz style) */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line-soft bg-paper px-3 py-2 tabular-nums">
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line-soft bg-paper px-2.5 py-1.5 tabular-nums">
         <div className="flex flex-col">
           <span className="text-xs text-muted">Jami ({order.number})</span>
-          <output className="text-lg font-bold leading-tight text-ink" aria-live="polite">
+          <output className="text-lg font-bold leading-tight text-ink sm:text-xl" aria-live="polite">
             {formatMoney(due)}
           </output>
         </div>
         <div className="flex flex-col text-right">
           <span className="text-xs text-muted">Qoldi</span>
           <output
-            className={`text-lg font-bold leading-tight ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
+            className={`text-lg font-bold leading-tight sm:text-xl ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
             aria-live="polite"
           >
             {remaining <= 0n ? formatMoney(0n) : formatMoney(remaining)}
@@ -796,7 +798,7 @@ function ReceiptDiscount({
 
   return (
     <form
-      className="flex flex-col gap-2 rounded-md border border-line-soft p-3"
+      className="flex flex-col gap-1.5 rounded-md border border-line-soft p-2"
       onSubmit={(e) => {
         e.preventDefault()
         apply()
@@ -805,7 +807,7 @@ function ReceiptDiscount({
       <Segmented
         legend="Umumiy chegirma (chekdan)"
         name="receipt-discount"
-        size="md"
+        size="sm"
         fullWidth
         value={by}
         onChange={setBy}
@@ -815,7 +817,7 @@ function ReceiptDiscount({
         ]}
       />
       {quickPcts.length > 0 && (
-        <div className="flex gap-1.5" role="group" aria-label="Tezkor chegirmalar">
+        <div className="flex gap-1" role="group" aria-label="Tezkor chegirmalar">
           {quickPcts.map((p) => {
             const targetOff = gross > 0n ? (gross * BigInt(p)) / 100n : 0n
             const isActive = discount > 0n && gross > 0n && (discount >= targetOff ? discount - targetOff : targetOff - discount) <= 100n
@@ -825,7 +827,7 @@ function ReceiptDiscount({
                 type="button"
                 disabled={!validCart || gross <= 0n}
                 onClick={() => applyQuickPct(p)}
-                className={`h-9 flex-1 touch-manipulation rounded-sm border text-xs font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
+                className={`h-8 flex-1 touch-manipulation rounded-sm border text-xs font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
                   isActive
                     ? 'border-coat bg-coat-soft text-coat-strong'
                     : 'border-line bg-paper text-ink hover:border-coat hover:bg-coat-soft hover:text-coat-strong'
@@ -837,7 +839,7 @@ function ReceiptDiscount({
           })}
         </div>
       )}
-      <div className="flex gap-2">
+      <div className="flex gap-1.5">
         <label htmlFor={id} className="sr-only">
           {by === 'amount' ? 'Umumiy chegirma summasi' : 'Yakuniy jami summa'}
         </label>
@@ -847,9 +849,9 @@ function ReceiptDiscount({
           placeholder={by === 'amount' ? 'masalan 20 000' : 'masalan 300 000'}
           onChange={(e) => setText(e.target.value)}
           aria-invalid={(text !== '' && !ok) || undefined}
-          className={`${FIELD} min-w-0 flex-1 text-right tabular-nums`}
+          className={`${FIELD} h-9! min-w-0 flex-1 text-right tabular-nums`}
         />
-        <Button type="submit" variant="secondary" disabled={!ok}>
+        <Button type="submit" size="sm" variant="secondary" disabled={!ok} className="h-9">
           Qo'llash
         </Button>
       </div>

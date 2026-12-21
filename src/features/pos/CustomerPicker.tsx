@@ -33,7 +33,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
 
   if (customer) {
     return (
-      <Card className="flex flex-col gap-2.5 p-3">
+      <Card className="flex flex-col gap-2 p-2.5">
         <div className="flex items-center gap-2.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-coat-soft text-coat">
             <IconUser size={16} />
@@ -59,7 +59,7 @@ export function CustomerPicker({ register, session }: { register: Register; sess
   }
 
   return (
-    <Card className="flex flex-col gap-2 p-3">
+    <Card className="flex flex-col gap-1.5 p-2.5">
       <div className="flex items-center gap-2">
         <label htmlFor={id} className="sr-only">
           Mijoz (ixtiyoriy): ism yoki telefon

@@ -89,8 +89,8 @@ export function SaleView({ register, session, active }: { register: Register; se
         <aside
           className={
             posMode
-              ? 'flex min-h-0 min-w-0 flex-col gap-2.5 md:overflow-y-auto'
-              : 'flex min-h-0 min-w-0 flex-col gap-2.5 lg:overflow-y-auto'
+              ? 'flex min-h-0 min-w-0 flex-col gap-2 md:overflow-y-auto'
+              : 'flex min-h-0 min-w-0 flex-col gap-2 lg:overflow-y-auto'
           }
           aria-label="Mijoz va to'lov"
         >
@@ -102,15 +102,15 @@ export function SaleView({ register, session, active }: { register: Register; se
             type="button"
             disabled={busy}
             onClick={() => setRxOpen(true)}
-            className={`flex min-h-12 shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55 ${
+            className={`flex min-h-10 shrink-0 items-center justify-between gap-2.5 rounded-lg border px-2.5 py-1 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-55 ${
               hasRx
                 ? 'border-coat bg-coat-soft text-ink hover:bg-coat-tint/60'
                 : 'border-coat-tint bg-coat-soft/45 text-ink hover:border-coat hover:bg-coat-soft'
             }`}
           >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-coat text-on-coat">
-                <IconGlasses size={18} />
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-coat text-on-coat">
+                <IconGlasses size={15} />
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="font-semibold text-ink">Sotuvchi, shifokor va usta</span>

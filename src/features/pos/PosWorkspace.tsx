@@ -137,9 +137,9 @@ export function PosWorkspace({
   }
 
   return (
-    <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 lg:gap-2.5">
+    <div className="flex flex-col gap-2 md:min-h-0 md:flex-1">
       {posMode ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-1.5 shadow-card">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-1 shadow-card">
           <div
             className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="tablist"
@@ -160,13 +160,13 @@ export function PosWorkspace({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setTab(t.id)}
                   disabled={busy && !selected}
-                  className={`inline-flex h-10 shrink-0 touch-manipulation items-center gap-2 rounded-md px-3.5 text-sm font-semibold whitespace-nowrap transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
+                  className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
                     selected
                       ? 'bg-coat text-on-coat shadow-card'
                       : 'text-muted hover:bg-line-soft hover:text-ink'
                   }`}
                 >
-                  <Icon size={17} />
+                  <Icon size={16} />
                   {t.label}
                 </button>
               )
