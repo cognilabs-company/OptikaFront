@@ -510,18 +510,18 @@ export function PaymentForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
-      {/* Header: Total vs Remaining (Billz style) */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-line-soft bg-paper px-2.5 py-1.5 tabular-nums">
-        <div className="flex flex-col">
-          <span className="text-xs text-muted">Jami ({order.number})</span>
-          <output className="text-lg font-bold leading-tight text-ink sm:text-xl" aria-live="polite">
+      {/* Header: Total vs Remaining (stacked rows prevent overlap on narrow POS monoblocks) */}
+      <div className="flex flex-col gap-1 rounded-lg border border-line-soft bg-paper px-3 py-2 tabular-nums">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate text-xs text-muted">Jami ({order.number})</span>
+          <output className="shrink-0 text-base font-bold leading-tight whitespace-nowrap text-ink sm:text-lg" aria-live="polite">
             {formatMoney(due)}
           </output>
         </div>
-        <div className="flex flex-col text-right">
+        <div className="flex items-baseline justify-between gap-2 border-t border-line-soft pt-1">
           <span className="text-xs text-muted">Qoldi</span>
           <output
-            className={`text-lg font-bold leading-tight sm:text-xl ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
+            className={`shrink-0 text-base font-bold leading-tight whitespace-nowrap sm:text-lg ${remaining <= 0n ? 'text-ok' : 'text-danger'}`}
             aria-live="polite"
           >
             {remaining <= 0n ? formatMoney(0n) : formatMoney(remaining)}
@@ -541,27 +541,28 @@ export function PaymentForm({
             <button
               key={m.id}
               type="button"
+              aria-pressed={isSelected}
               disabled={disabledCredit}
-              title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : undefined}
+              title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : m.name}
               onClick={() => addOrFillMethod(m)}
-              className={`flex min-h-12 touch-manipulation items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-sm font-medium transition-[transform,background-color,border-color,color] select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`flex min-h-11 touch-manipulation items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-sm font-medium transition-[transform,background-color,border-color,color] select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected
                   ? 'border-coat bg-coat-soft text-coat-strong'
                   : 'border-line bg-surface text-ink hover:border-field hover:bg-paper'
               }`}
             >
               <span className="flex min-w-0 flex-col">
-                <span className="flex min-w-0 items-center gap-1.5">
+                <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate">{m.name}</span>
                   {idx < 4 && (
-                    <kbd className="hidden rounded-sm border border-line bg-paper px-1.5 py-0.5 text-xs leading-none font-medium text-muted sm:inline">
+                    <kbd className="hidden rounded-sm border border-line bg-paper px-1 py-0.5 text-xs leading-none font-medium text-muted xl:inline">
                       F{idx + 1}
                     </kbd>
                   )}
                 </span>
                 {disabledCredit && <span className="text-xs font-normal text-muted">Mijoz kerak</span>}
               </span>
-              <IconPlus size={15} className={`shrink-0 ${isSelected ? 'text-coat' : 'text-muted'}`} />
+              {isSelected && <IconCheck size={14} className="shrink-0 text-coat" />}
             </button>
           )
         })}

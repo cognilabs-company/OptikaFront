@@ -15,21 +15,40 @@ import { toast } from '@/lib/toast'
 const AGENT = 'http://127.0.0.1:9100'
 export const printAgentKey = ['print-agent'] as const
 
-/** Is a working agent (with a printer) on this PC? Never throws: no agent = false. */
-async function agentReady(): Promise<boolean> {
+interface AgentHealth {
+  ok: boolean
+  error: string | null
+}
+
+/** Is a working agent (with a printer) on this PC? Never throws; preserves the agent's error message if reachable. */
+async function agentReady(): Promise<AgentHealth> {
   try {
-    const r = await fetch(`${AGENT}/health`, { signal: AbortSignal.timeout(1000) })
-    if (!r.ok) return false
-    const body = (await r.json()) as { ok?: unknown }
-    return body.ok === true
+    const r = await fetch(`${AGENT}/health`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2000),
+    })
+    if (!r.ok) return { ok: false, error: null }
+    const body = (await r.json()) as { ok?: unknown; error?: unknown }
+    if (body.ok === true) return { ok: true, error: null }
+    return { ok: false, error: typeof body.error === 'string' && body.error ? body.error : null }
   } catch {
-    return false
+    return { ok: false, error: null }
   }
 }
 
-/** The agent's presence, remembered for 60 s (no health check per click or per render). */
-function agentPresent(): Promise<boolean> {
-  return queryClient.fetchQuery({ queryKey: printAgentKey, queryFn: agentReady, staleTime: 60_000, retry: false })
+/**
+ * The agent's presence, remembered for 60 s ONLY when healthy.
+ * Failures (timeout on cold spooler, Local Network Access prompt, unplugged printer) are never cached for 60 s,
+ * so the next print checks the agent again instead of getting stuck opening browser tabs.
+ */
+async function agentPresent(): Promise<AgentHealth> {
+  const health = await queryClient.fetchQuery({
+    queryKey: printAgentKey,
+    queryFn: agentReady,
+    staleTime: (q) => (q.state.data?.ok ? 60_000 : 0),
+    retry: false,
+  })
+  return health
 }
 
 /** The agent's own (Uzbek) error text. */
@@ -67,7 +86,8 @@ export type PrintResult = 'printed' | 'tab' | 'blocked'
 
 /** Prints through the agent when there is one; otherwise (or on failure) opens the receipt tab. */
 export async function printReceipt(orderId: string): Promise<PrintResult> {
-  if (await agentPresent()) {
+  const health = await agentPresent()
+  if (health.ok) {
     try {
       await printViaAgent(orderId)
       toast.success('Chek chop etildi')
@@ -81,9 +101,13 @@ export async function printReceipt(orderId: string): Promise<PrintResult> {
       return opened ? 'tab' : 'blocked'
     }
   }
-  if (openReceiptTab(orderId)) return 'tab'
-  toast.error('Chek oynasi bloklandi')
-  return 'blocked'
+  const opened = openReceiptTab(orderId)
+  if (health.error) {
+    toast.error(`Printer: ${health.error}. ${opened ? 'Chek brauzerda ochildi' : 'Chek oynasi bloklandi'}`)
+  } else if (!opened) {
+    toast.error('Chek oynasi bloklandi')
+  }
+  return opened ? 'tab' : 'blocked'
 }
 
 /**

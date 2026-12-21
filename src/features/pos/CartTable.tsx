@@ -142,7 +142,7 @@ export function CartTable({ register }: { register: Register }) {
                             label="chegirma summasi"
                             valid={valid}
                             onChange={setDiscount}
-                            width="w-26"
+                            width="w-20 xl:w-26"
                           />
                         </div>
                         <div className="flex flex-col gap-0.5">
@@ -169,7 +169,7 @@ export function CartTable({ register }: { register: Register }) {
                           label="yakuniy summa"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-28 font-semibold"
+                          width="w-22 xl:w-28 font-semibold"
                         />
                       ) : (
                         <span className="inline-flex h-10 items-center font-semibold text-ink tabular-nums">
@@ -207,7 +207,7 @@ export function CartTable({ register }: { register: Register }) {
                   </th>
                   <th scope="col" className={`${TH} px-1.5! text-right`}>
                     %{maxDiscount !== null && (
-                      <span className="ml-1 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none normal-case tracking-normal text-warn">
+                      <span className="ml-1 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-xs font-semibold leading-none normal-case tracking-normal text-warn">
                         ≤{maxDiscount}%
                       </span>
                     )}
@@ -259,7 +259,7 @@ export function CartTable({ register }: { register: Register }) {
                         value={l.qty}
                         onChange={(e) => setQty(l.key, e.target.value.replace(',', '.'))}
                         aria-invalid={!QTY.test(l.qty) || Number(l.qty) <= 0 || undefined}
-                        className={`${CELL_INPUT} w-12 text-center`}
+                        className={`${CELL_INPUT} w-10 text-center xl:w-12`}
                       />
                       <button
                         type="button"
@@ -280,7 +280,7 @@ export function CartTable({ register }: { register: Register }) {
                           label="chegirma summasi"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-26"
+                          width="w-20 xl:w-26"
                         />
                       </td>
                       <td className={`${TD} ${NUM} px-1.5! py-3! align-top!`}>
@@ -290,7 +290,7 @@ export function CartTable({ register }: { register: Register }) {
                           label="chegirma foizi"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-13"
+                          width="w-11 xl:w-13"
                         />
                       </td>
                     </>
@@ -304,7 +304,7 @@ export function CartTable({ register }: { register: Register }) {
                           label="yakuniy summa"
                           valid={valid}
                           onChange={setDiscount}
-                          width="w-28 font-semibold"
+                          width="w-22 xl:w-28 font-semibold"
                         />
                         {lineDiscount(l)?.amount ? (
                           <div className="mt-0.5 text-xs leading-none text-muted line-through">{formatMoney(lineGross(l))}</div>
