@@ -84,6 +84,7 @@ async function buildResumedCart(order: Order, branchId: string) {
 
   const meta = {
     customer,
+    sellerId: order.seller_id,
     doctorId: order.doctor_id,
     masterId: order.master_id,
     diagnosis: order.diagnosis_type,

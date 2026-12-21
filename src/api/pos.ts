@@ -162,6 +162,7 @@ export function useCustomerSearch(q: string) {
 export interface DraftInput {
   sessionId: string
   customerId: string | null
+  sellerId?: string | null
   doctorId: string | null
   masterId: string | null
   diagnosisType: DiagnosisType | null
@@ -193,8 +194,10 @@ export function useSaveDraft(sessionId: string) {
       ]),
     mutationFn: async ({ draftId, input }: { draftId: string | null; input: DraftInput }) => {
       // all fields every time: a PATCH must also clear a doctor or prescription the cashier removed
+      // (seller_id is sent only when known, so an omitted seller never wipes the server's default cashier)
       const body = {
         customer_id: input.customerId,
+        ...(input.sellerId ? { seller_id: input.sellerId } : {}),
         doctor_id: input.doctorId,
         master_id: input.masterId,
         diagnosis_type: input.diagnosisType,

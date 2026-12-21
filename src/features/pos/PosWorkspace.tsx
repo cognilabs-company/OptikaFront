@@ -112,6 +112,7 @@ export function PosWorkspace({
       }
     }
     loadLines(merged, {
+      sellerId: o.seller_id,
       doctorId: o.doctor_id,
       masterId: o.master_id,
       diagnosis: o.diagnosis_type,

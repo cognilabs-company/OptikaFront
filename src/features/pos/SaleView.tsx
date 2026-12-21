@@ -2,8 +2,11 @@ import { useIsMutating } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
-import { checkoutKey } from '@/api/pos'
+import { useMe } from '@/api/auth'
+import { useBranchEmployees } from '@/api/branches'
+import { checkoutKey, useDoctors } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
+import { useMasters } from '@/api/workshop'
 import { IconChevronRight, IconGlasses } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Badge, Button } from '@/components/ui'
@@ -25,27 +28,39 @@ export function SaleView({ register, session, active }: { register: Register; se
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const posMode = useUi((s) => s.posMode)
   const [rxOpen, setRxOpen] = useState(false)
-  const { doctorId, masterId, examCount, expectedDate } = useCart(
+  const { sellerId, doctorId, masterId, examCount, expectedDate } = useCart(
     useShallow((s) => ({
+      sellerId: s.sellerId,
       doctorId: s.doctorId,
       masterId: s.masterId,
       examCount: s.examIds.length,
       expectedDate: s.expectedDate,
     })),
   )
+  const me = useMe()
+  const employees = useBranchEmployees(register.branch_id)
+  const doctors = useDoctors(register.branch_id)
+  const masters = useMasters(register.branch_id)
+  const setSeller = useCart((s) => s.setSeller)
   const setDoctor = useCart((s) => s.setDoctor)
   const setMaster = useCart((s) => s.setMaster)
   const setExpectedDate = useCart((s) => s.setExpectedDate)
   const toggleExam = useCart((s) => s.toggleExam)
   const clearRx = () => {
+    setSeller(null)
     setDoctor(null, null)
     setMaster(null)
     setExpectedDate('')
     for (const examId of useCart.getState().examIds) toggleExam(examId, false)
   }
+  const otherSellerId = sellerId && sellerId !== me.data?.employee_id ? sellerId : null
+  const sellerName = otherSellerId ? employees.data?.items.find((e) => e.id === otherSellerId)?.full_name : undefined
+  const doctorName = doctorId ? doctors.data?.find((d) => d.id === doctorId)?.full_name : undefined
+  const masterName = masterId ? masters.data?.find((m) => m.id === masterId)?.full_name : undefined
   const badges = [
-    doctorId ? 'Shifokor' : null,
-    masterId ? 'Usta' : null,
+    otherSellerId ? `Sotuvchi: ${sellerName ?? 'tanlangan'}` : null,
+    doctorId ? `Shifokor: ${doctorName ?? 'tanlangan'}` : null,
+    masterId ? `Usta: ${masterName ?? 'tanlangan'}` : null,
     examCount > 0 ? `${examCount} ta retsept` : null,
     expectedDate ? 'Muddat' : null,
   ].filter((x): x is string => x !== null)
@@ -98,9 +113,9 @@ export function SaleView({ register, session, active }: { register: Register; se
                 <IconGlasses size={18} />
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="font-semibold text-ink">Shifokor, usta va retsept</span>
+                <span className="font-semibold text-ink">Sotuvchi, shifokor va usta</span>
                 <span className="truncate text-xs text-muted">
-                  {hasRx ? badges.join(' · ') : 'Bonus, retsept va muddatni biriktirish'}
+                  {hasRx ? badges.join(' · ') : 'Chek, bonus, retsept va muddatni tanlash'}
                 </span>
               </span>
             </span>
@@ -118,7 +133,7 @@ export function SaleView({ register, session, active }: { register: Register; se
       <Modal
         open={rxOpen}
         onClose={() => setRxOpen(false)}
-        title="Shifokor, usta va retsept (ixtiyoriy)"
+        title="Sotuvchi, shifokor, usta va retsept"
         size="lg"
         footer={
           <>

@@ -27,6 +27,7 @@ interface CartState {
   sessionId: string | null
   lines: CartLine[]
   customer: Customer | null
+  sellerId: string | null // salesperson on receipt & commission (defaults to current cashier)
   doctorId: string | null // referring doctor (commission)
   masterId: string | null // workshop master/technician (commission)
   diagnosis: DiagnosisType | null
@@ -47,6 +48,7 @@ interface CartState {
   clearDiscounts: () => void
   remove: (key: string) => void
   setCustomer: (c: Customer | null) => void
+  setSeller: (sellerId: string | null) => void
   setDoctor: (doctorId: string | null, diagnosis: DiagnosisType | null) => void
   setMaster: (masterId: string | null) => void
   toggleExam: (examId: string, on: boolean) => void
@@ -57,12 +59,13 @@ interface CartState {
   finish: (o: Order) => void
   reset: () => void
   /** Replace the cart with items from a refunded order so the cashier can ring it up again. */
-  loadLines: (lines: CartLine[], meta?: { customer?: Customer | null; doctorId?: string | null; masterId?: string | null; diagnosis?: DiagnosisType | null; note?: string; expectedDate?: string }) => void
+  loadLines: (lines: CartLine[], meta?: { customer?: Customer | null; sellerId?: string | null; doctorId?: string | null; masterId?: string | null; diagnosis?: DiagnosisType | null; note?: string; expectedDate?: string }) => void
   /** Atomically restore a resumed held order along with its server draft & signature. */
   restoreCart: (
     lines: CartLine[],
     meta: {
       customer: Customer | null
+      sellerId: string | null
       doctorId: string | null
       masterId: string | null
       diagnosis: DiagnosisType | null
@@ -78,6 +81,7 @@ interface CartState {
 const empty = {
   lines: [],
   customer: null,
+  sellerId: null,
   doctorId: null,
   masterId: null,
   diagnosis: null,
@@ -132,6 +136,7 @@ export const useCart = create<CartState>()((set) => ({
   remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key) })),
   // exams belong to a customer: another customer means none of them is linked any more
   setCustomer: (customer) => set((s) => ({ customer, examIds: customer?.id === s.customer?.id ? s.examIds : [] })),
+  setSeller: (sellerId) => set({ sellerId }),
   // a referral always has a type: "retsept" unless said otherwise (the select never shows what isn't sent)
   setDoctor: (doctorId, diagnosis) => set({ doctorId, diagnosis: doctorId ? (diagnosis ?? 'retsept') : null }),
   setMaster: (masterId) => set({ masterId }),
@@ -148,6 +153,7 @@ export const useCart = create<CartState>()((set) => ({
       ...empty,
       lines,
       customer: meta?.customer ?? null,
+      sellerId: meta?.sellerId ?? null,
       doctorId: meta?.doctorId ?? null,
       masterId: meta?.masterId ?? null,
       diagnosis: meta?.diagnosis ?? null,
@@ -160,6 +166,7 @@ export const useCart = create<CartState>()((set) => ({
       ...empty,
       lines,
       customer: meta.customer,
+      sellerId: meta.sellerId,
       doctorId: meta.doctorId,
       masterId: meta.masterId,
       diagnosis: meta.diagnosis,
@@ -174,10 +181,11 @@ export const useCart = create<CartState>()((set) => ({
 
 /** What the server would get: compared with `draftOf` to know whether the draft is stale. */
 export function cartSignature(
-  s: Pick<CartState, 'lines' | 'customer' | 'doctorId' | 'masterId' | 'diagnosis' | 'examIds' | 'note' | 'expectedDate'>,
+  s: Pick<CartState, 'lines' | 'customer' | 'sellerId' | 'doctorId' | 'masterId' | 'diagnosis' | 'examIds' | 'note' | 'expectedDate'>,
 ): string {
   return JSON.stringify([
     s.customer?.id ?? null,
+    s.sellerId,
     s.doctorId,
     s.masterId,
     s.diagnosis,

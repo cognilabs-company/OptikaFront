@@ -1,9 +1,11 @@
 import { useId } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
+import { useMe } from '@/api/auth'
+import { useBranchEmployees } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { useCustomerExams, useDoctors } from '@/api/pos'
-import type { DiagnosisType, Exam, Register } from '@/api/types'
+import type { DiagnosisType, Employee, Exam, Register } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { IconGlasses } from '@/components/icons'
 import { DateField } from '@/components/DateField'
@@ -14,15 +16,23 @@ import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
 import { formatDate } from '@/lib/format'
 
+const SELLER_POSITIONS: ReadonlySet<Employee['position']> = new Set([
+  'seller',
+  'cashier',
+  'consultant',
+  'manager',
+])
+
 /**
  * A glasses sale is made by a prescription: the cashier links the customer's eye exam to the order and names
  * the referring doctor (it decides the doctor's commission). Both are optional for a plain sale.
  */
 export function PrescriptionPanel({ register, bare = false }: { register: Register; bare?: boolean }) {
   const id = useId()
-  const { customer, doctorId, masterId, diagnosis, examIds, expectedDate, draftId } = useCart(
+  const { customer, sellerId, doctorId, masterId, diagnosis, examIds, expectedDate, draftId } = useCart(
     useShallow((s) => ({
       customer: s.customer,
+      sellerId: s.sellerId,
       doctorId: s.doctorId,
       masterId: s.masterId,
       diagnosis: s.diagnosis,
@@ -31,13 +41,17 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
       draftId: s.draft?.id ?? null,
     })),
   )
+  const setSeller = useCart((s) => s.setSeller)
   const setDoctor = useCart((s) => s.setDoctor)
   const setMaster = useCart((s) => s.setMaster)
   const setExpectedDate = useCart((s) => s.setExpectedDate)
   const toggleExam = useCart((s) => s.toggleExam)
+  const me = useMe()
+  const employees = useBranchEmployees(register.branch_id)
   const doctors = useDoctors(register.branch_id)
   const masters = useMasters(register.branch_id)
   const exams = useCustomerExams(customer?.id ?? null)
+  const selfName = employees.data?.items.find((e) => e.id === me.data?.employee_id)?.full_name
 
   const pickExam = (e: Exam, on: boolean) => {
     toggleExam(e.id, on)
@@ -49,9 +63,22 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
 
   const body = (
     <div className={`flex flex-col gap-3 ${bare ? '' : 'p-4'}`}>
+      {employees.isError && <Alert>{errorMessage(employees.error)}</Alert>}
       {doctors.isError && <Alert>{errorMessage(doctors.error)}</Alert>}
       {masters.isError && <Alert>{errorMessage(masters.error)}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
+        <Select
+          label="Sotuvchi"
+          value={sellerId && sellerId !== me.data?.employee_id ? sellerId : ''}
+          onChange={(v) => setSeller(v || null)}
+          options={[
+            { value: '', label: selfName ? `${selfName} (o'zim)` : "Joriy kassir (o'zim)" },
+            ...(employees.data?.items ?? [])
+              .filter((e) => e.id !== me.data?.employee_id && (SELLER_POSITIONS.has(e.position) || e.id === sellerId))
+              .map((e) => ({ value: e.id, label: e.full_name })),
+          ]}
+          hint="Chek va sotuvchi komissiyasida chiqadi"
+        />
         <Select
           label="Yo'llagan shifokor"
           value={doctorId ?? ''}

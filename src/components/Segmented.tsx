@@ -10,6 +10,7 @@ export function Segmented<T extends string>({
   onChange,
   disabled = false,
   size = 'sm',
+  fullWidth = false,
 }: {
   legend: string
   name: string
@@ -18,19 +19,26 @@ export function Segmented<T extends string>({
   onChange: (id: T) => void
   disabled?: boolean
   size?: 'sm' | 'md'
+  fullWidth?: boolean
 }) {
   const itemCls =
     size === 'md'
-      ? 'h-10 touch-manipulation px-4 text-sm font-semibold'
+      ? 'min-h-10 touch-manipulation px-3 py-1.5 text-sm font-semibold'
       : 'h-8 px-3.5 text-sm font-medium'
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="sr-only">{legend}</legend>
-      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-full border border-line bg-paper p-1">
+      <div
+        className={`max-w-full flex-wrap gap-1 rounded-full border border-field/50 bg-line-soft/75 p-1 ${
+          fullWidth ? 'flex w-full' : 'inline-flex'
+        }`}
+      >
         {options.map((o) => (
           <label
             key={o.id}
-            className={`relative flex cursor-pointer items-center rounded-full whitespace-nowrap text-muted transition-colors has-checked:bg-surface has-checked:text-coat-strong has-checked:shadow-[0_0_0_1px_var(--color-line)] has-focus-visible:outline-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55 ${itemCls}`}
+            className={`relative flex cursor-pointer items-center justify-center rounded-full text-center whitespace-nowrap text-ink/80 transition-colors hover:bg-surface/80 hover:text-ink has-checked:bg-coat has-checked:font-semibold has-checked:text-on-coat has-checked:shadow-card has-checked:hover:bg-coat-hover has-checked:hover:text-on-coat has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-coat has-disabled:cursor-not-allowed has-disabled:opacity-55 ${
+              fullWidth ? 'flex-1' : ''
+            } ${itemCls}`}
           >
             <input
               type="radio"

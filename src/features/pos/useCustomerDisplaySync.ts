@@ -29,6 +29,7 @@ export function useCustomerDisplaySync(register: Register): boolean {
     useShallow((s) => ({
       lines: s.lines,
       customer: s.customer,
+      sellerId: s.sellerId,
       doctorId: s.doctorId,
       masterId: s.masterId,
       diagnosis: s.diagnosis,
@@ -50,6 +51,7 @@ export function useCustomerDisplaySync(register: Register): boolean {
   const signature = cartSignature({
     lines: cart.lines,
     customer: cart.customer,
+    sellerId: cart.sellerId,
     doctorId: cart.doctorId,
     masterId: cart.masterId,
     diagnosis: cart.diagnosis,

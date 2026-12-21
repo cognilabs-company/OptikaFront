@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
+import { useMe } from '@/api/auth'
 import { errorMessage, httpStatus } from '@/api/errors'
 import { draftState, receiptUrl, useCancelDraft, useHoldOrder, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
@@ -26,10 +27,12 @@ import { useUi } from '@/stores/ui'
  * the button rewrites it (PATCH) before paying, so stale lines are never paid.
  */
 export function Checkout({ register, session }: { register: Register; session: Session }) {
-  const { lines, customer, doctorId, masterId, diagnosis, examIds, note, expectedDate, draft, draftOf, done } = useCart(
+  const me = useMe()
+  const { lines, customer, sellerId, doctorId, masterId, diagnosis, examIds, note, expectedDate, draft, draftOf, done } = useCart(
     useShallow((s) => ({
       lines: s.lines,
       customer: s.customer,
+      sellerId: s.sellerId,
       doctorId: s.doctorId,
       masterId: s.masterId,
       diagnosis: s.diagnosis,
@@ -85,7 +88,8 @@ export function Checkout({ register, session }: { register: Register; session: S
     if (draft) cancel.mutate(draft.id, { onSuccess: next, onError: (err) => void reconcile(err) })
     else next()
   }
-  const signature = cartSignature({ lines, customer, doctorId, masterId, diagnosis, examIds, note, expectedDate })
+  const effectiveSellerId = sellerId ?? me.data?.employee_id ?? null
+  const signature = cartSignature({ lines, customer, sellerId, doctorId, masterId, diagnosis, examIds, note, expectedDate })
   const fresh = draft !== null && draftOf === signature
   const cartOk = lines.length > 0 && lines.every((l) => lineIsValid(l, maxDiscount))
   const validLines = lines.filter((l) => lineIsValid(l, maxDiscount))
@@ -110,6 +114,7 @@ export function Checkout({ register, session }: { register: Register; session: S
         input: {
           sessionId: session.id,
           customerId: customer?.id ?? null,
+          sellerId: effectiveSellerId,
           doctorId,
           masterId,
           diagnosisType: diagnosis,
@@ -137,6 +142,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           input: {
             sessionId: session.id,
             customerId: customer?.id ?? null,
+            sellerId: effectiveSellerId,
             doctorId,
             masterId,
             diagnosisType: diagnosis,
@@ -197,6 +203,8 @@ export function Checkout({ register, session }: { register: Register; session: S
         <Segmented
           legend="Sotuv turi"
           name="sale-mode"
+          size="md"
+          fullWidth
           value={preorder ? 'preorder' : 'pay'}
           onChange={setMode}
           disabled={pay.isPending || deposit.isPending}
@@ -797,6 +805,8 @@ function ReceiptDiscount({
       <Segmented
         legend="Umumiy chegirma (chekdan)"
         name="receipt-discount"
+        size="md"
+        fullWidth
         value={by}
         onChange={setBy}
         options={[
