@@ -2,7 +2,7 @@
 import type { components } from './schema'
 
 export type Schemas = components['schemas']
-export type Me = Schemas['MeOut']
+export type Me = Schemas['app__modules__org__schemas__MeOut']
 export type Branch = Schemas['BranchOut']
 export type Employee = Schemas['EmployeeOut']
 export type LoginIn = Schemas['LoginIn']
@@ -44,7 +44,7 @@ export interface Page<T> {
 export type Location = Schemas['LocationOut']
 export type Category = Schemas['app__modules__catalog__schemas__CategoryOut']
 export type Quant = Schemas['QuantOut']
-export type Move = Schemas['MoveOut']
+export type Move = Schemas['app__modules__inventory__schemas__MoveOut']
 export type MoveType = Schemas['MoveType']
 export type AdjustIn = Schemas['AdjustIn']
 export type ScrapIn = Schemas['ScrapIn']

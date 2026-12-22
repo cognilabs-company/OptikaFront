@@ -15,6 +15,7 @@ import { treasuryRoutes } from '@/features/treasury/routes'
 import { commissionRoutes } from '@/features/commission/routes'
 import { settingsRoutes } from '@/features/settings/routes'
 import { salesRoutes } from '@/features/sales/routes'
+import { tgRoutes } from '@/features/tg/routes'
 import { AppLayout } from '@/layout/AppLayout'
 import { HomePage } from '@/pages/HomePage'
 import { NotFound } from '@/pages/NotFound'
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     element: <CustomerDisplayPage />,
   },
+  tgRoutes,
   {
     path: '/',
     errorElement: <RouteError />,

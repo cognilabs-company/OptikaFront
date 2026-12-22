@@ -18,7 +18,7 @@ export type RuleChange = Schemas['RuleChange']
 export type RunSummary = Schemas['RunListOut']
 export type RunResult = Schemas['RunOut']
 export type Accrual = Schemas['AccrualOut']
-export type CommissionBalance = Schemas['BalanceOut']
+export type CommissionBalance = Schemas['app__modules__commission__schemas__BalanceOut']
 export type Payout = Schemas['PayoutOut']
 export type PayoutIn = Schemas['PayoutIn']
 

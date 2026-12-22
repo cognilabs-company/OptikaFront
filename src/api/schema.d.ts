@@ -3061,6 +3061,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tg/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mini app: kim kirdi (kartalar, usta yoki yo'q) */
+        get: operations["me_api_v1_tg_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tg/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mini app: ishlar (my, ready, free), muddat bo'yicha */
+        get: operations["jobs_api_v1_tg_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tg/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mini app: ish kartasi (tovarlar, retsept, tugmalar) */
+        get: operations["job_api_v1_tg_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tg/jobs/{job_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mini app: ish holatini o'zgartirish */
+        post: operations["move_api_v1_tg_jobs__job_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tg/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mini app: komissiya balansi (hamma kartalar) */
+        get: operations["balance_api_v1_tg_balance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -3386,37 +3471,6 @@ export interface components {
              */
             created_at: string;
         };
-        /** BalanceOut */
-        BalanceOut: {
-            /** Beneficiary Type */
-            beneficiary_type: string;
-            /**
-             * Beneficiary Id
-             * Format: uuid
-             */
-            beneficiary_id: string;
-            /** Name */
-            name: string;
-            /** Branch Id */
-            branch_id: string | null;
-            /**
-             * Accrued
-             * @description Jami hisoblangan
-             */
-            accrued: string;
-            /** Paid */
-            paid: string;
-            /**
-             * Pending
-             * @description Kutilayotgan: usta bonusi, ko'zoynak hali topshirilmagan. To'lab bo'lmaydi
-             */
-            pending: string;
-            /**
-             * Balance
-             * @description Faol qoldiq (to'lash mumkin): hisoblangan - to'langan - kutilayotgan
-             */
-            balance: string;
-        };
         /** Body_put_image_api_v1_catalog_products__pid__image_put */
         Body_put_image_api_v1_catalog_products__pid__image_put: {
             /**
@@ -3424,6 +3478,13 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** BranchBalanceOut */
+        BranchBalanceOut: {
+            /** Branch Name */
+            branch_name: string;
+            /** Balance */
+            balance: string;
         };
         /** BranchFigures */
         BranchFigures: {
@@ -3667,6 +3728,22 @@ export interface components {
              * @description Depozit qaysi usulda qaytariladi
              */
             method_id: string;
+        };
+        /** CardOut */
+        CardOut: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            position: components["schemas"]["Position"];
         };
         /** CashMoveIn */
         CashMoveIn: {
@@ -4951,8 +5028,8 @@ export interface components {
             /** Amount */
             amount: string;
         };
-        /** JobOut */
-        JobOut: {
+        /** JobItemOut */
+        JobItemOut: {
             /**
              * Id
              * Format: uuid
@@ -4960,49 +5037,40 @@ export interface components {
             id: string;
             /** Number */
             number: string;
-            /**
-             * Order Id
-             * Format: uuid
-             */
-            order_id: string;
-            /**
-             * Branch Id
-             * Format: uuid
-             */
-            branch_id: string;
-            /** Master Id */
-            master_id: string | null;
-            /** Exam Id */
-            exam_id: string | null;
             status: components["schemas"]["JobStatus"];
+            /** Status Label */
+            status_label: string;
             /** Due Date */
             due_date: string | null;
-            /** Started At */
-            started_at: string | null;
-            /** Ready At */
-            ready_at: string | null;
-            /** Delivered At */
-            delivered_at: string | null;
-            /** Note */
-            note: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
+            /** Due Label */
+            due_label: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Branch Name */
+            branch_name: string;
             /** Order Number */
-            order_number?: string | null;
+            order_number: string;
             /** Customer Name */
-            customer_name?: string | null;
-            /** Customer Phone */
-            customer_phone?: string | null;
-            /** Master Name */
-            master_name?: string | null;
-            /**
-             * Can Work
-             * @default false
-             */
-            can_work: boolean;
+            customer_name: string | null;
+        };
+        /** JobLineOut */
+        JobLineOut: {
+            /** Name */
+            name: string;
+            /** Eye */
+            eye: string | null;
+            /** Qty */
+            qty: string;
+        };
+        /** JobMoveIn */
+        JobMoveIn: {
+            status: components["schemas"]["JobStatus"];
+        };
+        /** JobMovedOut */
+        JobMovedOut: {
+            /** Message */
+            message: string;
+            job: components["schemas"]["app__modules__staffbot__webapp_router__JobOut"];
         };
         /**
          * JobStatus
@@ -5271,16 +5339,6 @@ export interface components {
             /** On Hand */
             on_hand: string;
         };
-        /** MeOut */
-        MeOut: {
-            user: components["schemas"]["UserOut"];
-            /** Employee Id */
-            employee_id: string | null;
-            /** Permissions */
-            permissions: string[];
-            /** Branch Ids */
-            branch_ids: string[] | null;
-        };
         /** MethodIn */
         MethodIn: {
             /** Name */
@@ -5332,68 +5390,6 @@ export interface components {
          * @enum {string}
          */
         MethodType: "cash" | "card" | "credit" | "other";
-        /** MoveOut */
-        MoveOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            move_type: components["schemas"]["MoveType"];
-            /** Source Type */
-            source_type: string | null;
-            /** Source Id */
-            source_id: string | null;
-            /**
-             * Variant Id
-             * Format: uuid
-             */
-            variant_id: string;
-            /** Lot Id */
-            lot_id: string | null;
-            /**
-             * From Location Id
-             * Format: uuid
-             */
-            from_location_id: string;
-            /**
-             * To Location Id
-             * Format: uuid
-             */
-            to_location_id: string;
-            /** Qty */
-            qty: string;
-            /** Unit Cost */
-            unit_cost?: string | null;
-            /** Value */
-            value?: string | null;
-            /** Branch Id */
-            branch_id: string | null;
-            /** Note */
-            note: string | null;
-            /**
-             * Done At
-             * Format: date-time
-             */
-            done_at: string;
-            /**
-             * Variant Name
-             * @default
-             */
-            variant_name: string;
-            /** Barcode */
-            barcode?: string | null;
-            /**
-             * From Location
-             * @default
-             */
-            from_location: string;
-            /**
-             * To Location
-             * @default
-             */
-            to_location: string;
-        };
         /**
          * MoveType
          * @enum {string}
@@ -6001,10 +5997,21 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[JobItemOut] */
+        Page_JobItemOut_: {
+            /** Items */
+            items: components["schemas"]["JobItemOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[JobOut] */
         Page_JobOut_: {
             /** Items */
-            items: components["schemas"]["JobOut"][];
+            items: components["schemas"]["app__modules__pos__schemas__JobOut"][];
             /** Total */
             total: number;
             /** Limit */
@@ -6026,7 +6033,7 @@ export interface components {
         /** Page[MoveOut] */
         Page_MoveOut_: {
             /** Items */
-            items: components["schemas"]["MoveOut"][];
+            items: components["schemas"]["app__modules__inventory__schemas__MoveOut"][];
             /** Total */
             total: number;
             /** Limit */
@@ -7278,6 +7285,21 @@ export interface components {
             /** By Beneficiary */
             by_beneficiary: components["schemas"]["RunLine"][];
         };
+        /** RxOut */
+        RxOut: {
+            /** Eye */
+            eye: string;
+            /** Sph */
+            sph: string | null;
+            /** Cyl */
+            cyl: string | null;
+            /** Axis */
+            axis: number | null;
+            /** Add Power */
+            add_power: string | null;
+            /** Pd Far */
+            pd_far: string | null;
+        };
         /** SalesRow */
         SalesRow: {
             /** Key */
@@ -8132,6 +8154,99 @@ export interface components {
             /** Full Name */
             full_name: string;
         };
+        /** BalanceOut */
+        app__modules__commission__schemas__BalanceOut: {
+            /** Beneficiary Type */
+            beneficiary_type: string;
+            /**
+             * Beneficiary Id
+             * Format: uuid
+             */
+            beneficiary_id: string;
+            /** Name */
+            name: string;
+            /** Branch Id */
+            branch_id: string | null;
+            /**
+             * Accrued
+             * @description Jami hisoblangan
+             */
+            accrued: string;
+            /** Paid */
+            paid: string;
+            /**
+             * Pending
+             * @description Kutilayotgan: usta bonusi, ko'zoynak hali topshirilmagan. To'lab bo'lmaydi
+             */
+            pending: string;
+            /**
+             * Balance
+             * @description Faol qoldiq (to'lash mumkin): hisoblangan - to'langan - kutilayotgan
+             */
+            balance: string;
+        };
+        /** MoveOut */
+        app__modules__inventory__schemas__MoveOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            move_type: components["schemas"]["MoveType"];
+            /** Source Type */
+            source_type: string | null;
+            /** Source Id */
+            source_id: string | null;
+            /**
+             * Variant Id
+             * Format: uuid
+             */
+            variant_id: string;
+            /** Lot Id */
+            lot_id: string | null;
+            /**
+             * From Location Id
+             * Format: uuid
+             */
+            from_location_id: string;
+            /**
+             * To Location Id
+             * Format: uuid
+             */
+            to_location_id: string;
+            /** Qty */
+            qty: string;
+            /** Unit Cost */
+            unit_cost?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Branch Id */
+            branch_id: string | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Done At
+             * Format: date-time
+             */
+            done_at: string;
+            /**
+             * Variant Name
+             * @default
+             */
+            variant_name: string;
+            /** Barcode */
+            barcode?: string | null;
+            /**
+             * From Location
+             * @default
+             */
+            from_location: string;
+            /**
+             * To Location
+             * @default
+             */
+            to_location: string;
+        };
         /** ReceiveIn */
         app__modules__inventory__schemas__ReceiveIn: {
             /**
@@ -8221,6 +8336,69 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["TransferLineOut"][];
         };
+        /** MeOut */
+        app__modules__org__schemas__MeOut: {
+            user: components["schemas"]["UserOut"];
+            /** Employee Id */
+            employee_id: string | null;
+            /** Permissions */
+            permissions: string[];
+            /** Branch Ids */
+            branch_ids: string[] | null;
+        };
+        /** JobOut */
+        app__modules__pos__schemas__JobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Master Id */
+            master_id: string | null;
+            /** Exam Id */
+            exam_id: string | null;
+            status: components["schemas"]["JobStatus"];
+            /** Due Date */
+            due_date: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Ready At */
+            ready_at: string | null;
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Order Number */
+            order_number?: string | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Customer Phone */
+            customer_phone?: string | null;
+            /** Master Name */
+            master_name?: string | null;
+            /**
+             * Can Work
+             * @default false
+             */
+            can_work: boolean;
+        };
         /** LineIn */
         app__modules__pos__schemas__LineIn: {
             /**
@@ -8267,6 +8445,73 @@ export interface components {
              * @default []
              */
             lines: components["schemas"]["ReceiveLineIn"][];
+        };
+        /** BalanceOut */
+        app__modules__staffbot__webapp_router__BalanceOut: {
+            /** Name */
+            name: string;
+            /** Balance */
+            balance: string;
+            /** Pending */
+            pending: string;
+            /** Accrued */
+            accrued: string;
+            /** Paid */
+            paid: string;
+            /** By Branch */
+            by_branch: components["schemas"]["BranchBalanceOut"][];
+        };
+        /** JobOut */
+        app__modules__staffbot__webapp_router__JobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            status: components["schemas"]["JobStatus"];
+            /** Status Label */
+            status_label: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Due Label */
+            due_label: string;
+            /** Branch Name */
+            branch_name: string;
+            /** Order Number */
+            order_number: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /** Master Name */
+            master_name: string | null;
+            /** Is Mine */
+            is_mine: boolean;
+            /** Note */
+            note: string | null;
+            /** Lines */
+            lines: components["schemas"]["JobLineOut"][];
+            /** Rx */
+            rx: components["schemas"]["RxOut"][];
+            /** Moves */
+            moves: components["schemas"]["app__modules__staffbot__webapp_router__MoveOut"][];
+        };
+        /** MeOut */
+        app__modules__staffbot__webapp_router__MeOut: {
+            /** Name */
+            name: string;
+            /** Is Master */
+            is_master: boolean;
+            /** Cards */
+            cards: components["schemas"]["CardOut"][];
+            /** Ready Count */
+            ready_count: number;
+        };
+        /** MoveOut */
+        app__modules__staffbot__webapp_router__MoveOut: {
+            status: components["schemas"]["JobStatus"];
+            /** Label */
+            label: string;
         };
         /** CategoryIn */
         app__modules__treasury__schemas__CategoryIn: {
@@ -8516,7 +8761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MeOut"];
+                    "application/json": components["schemas"]["app__modules__org__schemas__MeOut"];
                 };
             };
         };
@@ -11444,7 +11689,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MoveOut"][];
+                    "application/json": components["schemas"]["app__modules__inventory__schemas__MoveOut"][];
                 };
             };
             /** @description Validation Error */
@@ -11510,7 +11755,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MoveOut"][];
+                    "application/json": components["schemas"]["app__modules__inventory__schemas__MoveOut"][];
                 };
             };
             /** @description Validation Error */
@@ -13970,7 +14215,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobOut"];
+                    "application/json": components["schemas"]["app__modules__pos__schemas__JobOut"];
                 };
             };
             /** @description Validation Error */
@@ -14249,7 +14494,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BalanceOut"][];
+                    "application/json": components["schemas"]["app__modules__commission__schemas__BalanceOut"][];
                 };
             };
             /** @description Validation Error */
@@ -15798,6 +16043,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_v1_tg_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__modules__staffbot__webapp_router__MeOut"];
+                };
+            };
+        };
+    };
+    jobs_api_v1_tg_jobs_get: {
+        parameters: {
+            query?: {
+                scope?: "my" | "ready" | "free";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_JobItemOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_api_v1_tg_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__modules__staffbot__webapp_router__JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_v1_tg_jobs__job_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobMovedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    balance_api_v1_tg_balance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__modules__staffbot__webapp_router__BalanceOut"];
                 };
             };
         };

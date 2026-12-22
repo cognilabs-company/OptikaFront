@@ -319,13 +319,13 @@ const dotTones: Record<BadgeTone, string> = {
   muted: 'bg-field',
 }
 
-/** Status label: a coloured dot + text (colour is never the only signal). */
-export function Badge({ tone = 'neutral', children }: { tone?: BadgeTone; children: ReactNode }) {
+/** Status label: a coloured dot + text (colour is never the only signal). `dot={false}`: the text has its own icon. */
+export function Badge({ tone = 'neutral', dot = true, children }: { tone?: BadgeTone; dot?: boolean; children: ReactNode }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-medium whitespace-nowrap ${badgeTones[tone]}`}
     >
-      <span className={`size-1.5 rounded-full ${dotTones[tone]}`} aria-hidden="true" />
+      {dot && <span className={`size-1.5 rounded-full ${dotTones[tone]}`} aria-hidden="true" />}
       {children}
     </span>
   )

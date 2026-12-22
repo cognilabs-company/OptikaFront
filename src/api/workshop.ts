@@ -4,7 +4,7 @@ import { api } from '@/api/client'
 import type { Employee, Exam, Page, Schemas } from '@/api/types'
 import { searchText } from '@/lib/phone'
 
-export type Job = Schemas['JobOut']
+export type Job = Schemas['app__modules__pos__schemas__JobOut']
 export type JobStatus = Schemas['JobStatus']
 export type JobStatusBody = Schemas['JobStatusIn']
 

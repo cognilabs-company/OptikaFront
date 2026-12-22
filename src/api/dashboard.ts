@@ -152,7 +152,7 @@ export function useSellerRanking(from: string, to: string, enabled: boolean) {
   })
 }
 
-type Job = Schemas['JobOut']
+type Job = Schemas['app__modules__pos__schemas__JobOut']
 /** Unfinished jobs of a branch, earliest due first; the caller picks the overdue ones (due_date < today, not ready). */
 export function useActiveJobs(branchId: string | undefined, enabled: boolean) {
   return useQuery({
