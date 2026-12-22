@@ -186,6 +186,14 @@
   :root[data-pos-mode='true'] body {
     overscroll-behavior: none;
   }
+  /* everything clickable shows the hand (Tailwind 4 leaves buttons on the arrow); cursor-* utilities still win */
+  button:not(:disabled, [aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  input:is([type='checkbox'], [type='radio'], [type='file']):not(:disabled),
+  label:has(input:is([type='checkbox'], [type='radio'], [type='file']):not(:disabled)) {
+    cursor: pointer;
+  }
   /* keyboard users (cashiers) always see where they are */
   :focus-visible {
     outline: 2px solid var(--color-coat);

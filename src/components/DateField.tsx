@@ -262,15 +262,15 @@ export function DateField({
                 aria-disabled={disabled || undefined}
                 aria-label={formatDate(d)}
                 onClick={() => choose(d)}
-                className={`flex h-9 cursor-pointer items-center justify-center rounded-sm text-sm tabular-nums ${
+                className={`flex h-9 items-center justify-center rounded-sm text-sm tabular-nums ${
                   sel
                     ? 'bg-coat font-semibold text-on-coat'
                     : disabled
-                      ? 'cursor-not-allowed text-line'
+                      ? 'text-line'
                       : inMonth
                         ? 'text-ink hover:bg-coat-soft'
                         : 'text-muted hover:bg-line-soft'
-                } ${isFocus && !sel ? 'ring-2 ring-coat ring-inset' : ''} ${d === today && !sel ? 'font-semibold text-coat' : ''}`}
+                } ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${isFocus && !sel ? 'ring-2 ring-coat ring-inset' : ''} ${d === today && !sel ? 'font-semibold text-coat' : ''}`}
               >
                 {Number(d.slice(8, 10))}
               </div>
