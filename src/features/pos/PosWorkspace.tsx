@@ -50,7 +50,6 @@ export function PosWorkspace({
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
   const loadLines = useCart((s) => s.loadLines)
-  const setCustomer = useCart((s) => s.setCustomer)
   const displayLive = useCustomerDisplaySync(register)
   // a payment or refund in flight keeps its tab open: its result is shown there
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
@@ -136,29 +135,31 @@ export function PosWorkspace({
         line.discount = fromTiyin(off).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
       }
     }
-    loadLines(merged, {
-      sellerId: o.seller_id,
-      doctorId: o.doctor_id,
-      masterId: o.master_id,
-      diagnosis: o.diagnosis_type,
-      note: o.note ?? '',
-      expectedDate: o.expected_date ?? '',
-    })
-    const loadedSaleNo = useCart.getState().saleNo
-    if (o.customer_id) {
-      void api
-        .get<Customer>(`/customers/${o.customer_id}`)
-        .then(({ data }) => {
-          const cur = useCart.getState()
-          if (cur.sessionId === session.id && cur.saleNo === loadedSaleNo && cur.customer === null) {
-            setCustomer(data)
-          }
-        })
-        .catch(() => {
-          toast.warning("Mijozni yuklab bo'lmadi — qayta tanlang")
-        })
+    const load = (customer: Customer | null) => {
+      if (useCart.getState().sessionId !== session.id) return // the shift was closed meanwhile
+      loadLines(merged, {
+        customer,
+        sellerId: o.seller_id,
+        doctorId: o.doctor_id,
+        masterId: o.master_id,
+        diagnosis: o.diagnosis_type,
+        note: o.note ?? '',
+        expectedDate: o.expected_date ?? '',
+      })
+      setTab('sale')
     }
-    setTab('sale')
+    if (!o.customer_id) {
+      load(null)
+      return
+    }
+    // the customer comes with the goods: added later, it would make a draft the cashier has just saved stale
+    api
+      .get<Customer>(`/customers/${o.customer_id}`, { timeout: 5_000 })
+      .then(({ data }) => load(data))
+      .catch(() => {
+        load(null)
+        toast.warning("Mijozni yuklab bo'lmadi — qayta tanlang")
+      })
   }
 
   return (

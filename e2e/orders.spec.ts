@@ -186,6 +186,11 @@ test("qaytarib, qayta sotish: savatga tushadi; boshqa bo'limda F10 uni to'lab yu
   const o = await paid([['Biotrue', '1']])
   const detail = await openOrder(page, o.number)
   await detail.getByRole('button', { name: 'Qaytarib, qayta sotish' }).click()
+  // a slow customer answer must not leave the cart without its customer (or change it after "To'lovga o'tish")
+  await page.route(`**/api/v1/customers/${customer}`, async (route) => {
+    await new Promise((r) => setTimeout(r, 1000))
+    await route.continue()
+  })
   const dialog = page.getByRole('dialog', { name: 'Qaytarib, qayta sotish' })
   await expect(dialog.getByLabel(/Biotrue.*: qaytariladigan soni/)).toHaveValue('1') // the only piece is chosen
   await dialog.getByRole('button', { name: 'Xato urilgan' }).click()

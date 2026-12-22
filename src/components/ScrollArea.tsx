@@ -30,7 +30,8 @@ export function ScrollArea({
   const positioned = /(^|\s)(absolute|fixed|sticky)(\s|$)/.test(outer)
   return (
     <div className={`${positioned ? '' : 'relative '}min-w-0 ${outer}`} {...rest}>
-      <div ref={view} className={`h-full max-h-[inherit] rounded-[inherit] ${axis} ${viewportClassName}`}>
+      {/* relative: an absolutely placed child (sr-only text) scrolls and is clipped here, it must not widen the page */}
+      <div ref={view} className={`relative h-full max-h-[inherit] rounded-[inherit] ${axis} ${viewportClassName}`}>
         {children}
       </div>
       <Bars viewport={view} />

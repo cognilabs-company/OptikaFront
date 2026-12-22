@@ -363,8 +363,9 @@ function ProductForm({ product }: { product?: ProductFull }) {
     if (!isDecimal(price)) return setLocal("Sotuv narxi noto'g'ri")
     const disc = normalizeAmount(d.label_discount_price)
     if (disc && !isDecimal(disc)) return setLocal("Yorliqdagi chegirma narxi noto'g'ri")
-    if (d.expiry_days && !/^\d{1,5}$/.test(d.expiry_days.trim()))
-      return setLocal("Linza muddati butun son (kun) bo'lishi kerak")
+    const days = d.expiry_days.trim()
+    if (isContact && days && !(/^\d{1,4}$/.test(days) && Number(days) >= 1 && Number(days) <= 3650))
+      return setLocal("Linza muddati 1 dan 3650 kungacha butun son bo'lishi kerak")
     const dec = (v: string) => (v.trim() ? normalizeAmount(v) : null)
     for (const v of [d.spec.refractive_index, d.spec.sph_min, d.spec.sph_max, d.spec.cyl_max]) {
       if (isLens && v.trim() && !isDecimal(normalizeAmount(v))) return setLocal('Oyna parametrlari: son kiriting')

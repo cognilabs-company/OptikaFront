@@ -47,7 +47,7 @@ export function EmployeesPage() {
     <div className="flex flex-col gap-4">
       <SectionBar
         title="Xodimlar"
-        hint="PIN — kassada tez kirish uchun 4 xonali kod."
+        hint="PIN — kassada tez kirish uchun kod (4–8 raqam)."
         actions={
           canManage && (
             <Button icon={<IconPlus size={16} />} onClick={() => setTarget('new')}>
@@ -56,8 +56,10 @@ export function EmployeesPage() {
           )
         }
       />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <TextField label="Qidirish" type="search" placeholder="Ism yoki telefon" value={text} onChange={(e) => setQ(e.target.value)} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="max-sm:col-span-2">
+          <TextField label="Qidirish" type="search" placeholder="Ism yoki telefon" value={text} onChange={(e) => setQ(e.target.value)} />
+        </div>
         <Select
           label="Filial"
           value={branchId}
@@ -166,7 +168,7 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
     const errs: Record<string, string> = {}
     if (!v.full_name.trim()) errs.full_name = 'F.I.Sh. kiritilishi shart'
     if (!v.branch_id) errs.branch_id = 'Filialni tanlang'
-    if (v.pin && !/^\d{4}$/.test(v.pin)) errs.pin = 'PIN aynan 4 ta raqam bo‘lsin'
+    if (v.pin && !/^\d{4,8}$/.test(v.pin)) errs.pin = 'PIN 4–8 ta raqam'
     const pct = decimalOrNull(v.seller_commission_pct)
     const target = decimalOrNull(v.kpi_monthly_target)
     if (pct === null || Number(pct) < 0 || Number(pct) > 100) errs.seller_commission_pct = '0 dan 100 gacha son kiriting'
@@ -208,11 +210,11 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
         <TextField
           label="PIN"
           value={v.pin}
-          onChange={(e) => set('pin', e.target.value.replace(/\D/g, '').slice(0, 4))}
+          onChange={(e) => set('pin', e.target.value.replace(/\D/g, '').slice(0, 8))}
           error={fe.pin}
           inputMode="numeric"
           autoComplete="off"
-          hint={employee?.has_pin ? "PIN o'rnatilgan. Yangisini kiritsangiz, almashadi" : '4 xonali kod'}
+          hint={employee?.has_pin ? "PIN o'rnatilgan. Yangisini kiritsangiz, almashadi" : '4–8 ta raqam'}
         />
         <Select
           label="Bog'langan foydalanuvchi"

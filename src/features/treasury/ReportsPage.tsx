@@ -56,8 +56,9 @@ export function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody>
+                      {/* one source may come as several rows, each with its own name */}
                       {flow.data.rows.map((r) => (
-                        <tr key={r.source}>
+                        <tr key={`${r.source}-${r.name ?? ''}`}>
                           <td className={TD}>{r.name || (SOURCE_LABEL[r.source] ?? r.source)}</td>
                           <td className={`${TD} ${NUM}`}>{formatMoney(r.in)}</td>
                           <td className={`${TD} ${NUM}`}>{formatMoney(r.out)}</td>

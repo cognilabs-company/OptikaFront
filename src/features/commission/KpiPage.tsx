@@ -44,7 +44,9 @@ export function KpiPage() {
   const readAll = hasPerm(me, 'kpi.read_all')
   const showMargin = hasPerm(me, 'cost.view')
   const views = VIEWS.filter((v) => readAll || !v.all)
-  const [view, setView] = useChoiceParam<View>('view', views.map((v) => v.key), 'sellers')
+  // a master has no sales: their own figures are on the masters' tab
+  const workshopOnly = !readAll && hasPerm(me, 'workshop.read') && !hasPerm(me, 'pos.sell')
+  const [view, setView] = useChoiceParam<View>('view', views.map((v) => v.key), workshopOnly ? 'masters' : 'sellers')
   const [period, setPeriod] = usePeriod()
   const p = { dateFrom: period.dateFrom, dateTo: period.dateTo }
   const on = (v: View) => view === v && period.valid

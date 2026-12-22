@@ -7,6 +7,7 @@ import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } f
 import { z } from 'zod'
 
 import { api } from '@/api/client'
+import { httpStatus } from '@/api/errors'
 import type { Doctor, Employee, Page, Schemas } from '@/api/types'
 import { clean } from '@/features/accounting/helpers'
 import { formatPhone } from '@/lib/phone'
@@ -251,7 +252,11 @@ export function usePartnerNames(type: string, ids: string[]): (id: string | null
   const list = usePartnerOptions(type === 'customer' ? '' : type, '')
   return (id) => {
     if (!id) return '—'
-    if (type === 'customer') return customers[ids.indexOf(id)]?.data ?? '…'
+    if (type === 'customer') {
+      const q = customers[ids.indexOf(id)]
+      if (q?.isError) return httpStatus(q.error) === 403 ? "Ismni ko'rishga ruxsat yo'q" : 'Ismi yuklanmadi'
+      return q?.data ?? '…'
+    }
     return list.data?.find((o) => o.value === id)?.label ?? (list.isPending ? '…' : '—')
   }
 }

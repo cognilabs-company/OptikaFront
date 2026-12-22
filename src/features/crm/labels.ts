@@ -35,6 +35,8 @@ export const KIND_LABEL: Record<string, string> = {
   lens_reminder: 'Linza eslatmasi',
   order_ready: 'Buyurtma tayyor',
   daily_revenue: 'Kunlik tushum',
+  staff_job: 'Ustaga yangi ish',
+  staff_link: 'Xodimni botga ulash',
 }
 
 export const CHANNEL_LABEL = { telegram: 'Telegram', sms: 'SMS' } as const

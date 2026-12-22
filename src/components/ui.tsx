@@ -332,6 +332,9 @@ export function Badge({ tone = 'neutral', dot = true, children }: { tone?: Badge
 }
 export type { BadgeTone }
 
+/** A long sum in a narrow card: the unit may go to the next line, the number itself never breaks. */
+const looseUnit = (v: ReactNode) => (typeof v === 'string' ? v.replace(/\u00a0(?=so'm$)/, ' ') : v)
+
 /** One KPI figure: label, the number, an optional line under it. With `to` the whole card opens that page
  * (the only element that grows and tints on hover; table rows never do). */
 export function StatCard({
@@ -361,7 +364,7 @@ export function StatCard({
       <div className="min-w-0">
         <dt className="text-xs font-semibold tracking-[0.1em] text-muted uppercase">{label}</dt>
         <dd className="mt-2 text-lg font-bold tracking-tight break-words tabular-nums text-ink 2xl:text-xl">
-          {value}
+          {looseUnit(value)}
           {hint && <span className="block text-xs font-normal text-muted">{hint}</span>}
         </dd>
       </div>

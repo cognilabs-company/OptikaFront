@@ -303,7 +303,7 @@ test("klaviatura: ↓/↑ natijalar bo'ylab yuradi, Enter tanlanganini qo'shadi"
   const first = list.getByRole('option').first()
   await expect(first).toHaveAttribute('aria-selected', 'true')
   await expect(box).toHaveAttribute('aria-activedescendant', (await first.getAttribute('id')) ?? '')
-  const name = (await first.locator('span').first().locator('span').first().textContent()) ?? ''
+  const name = (await first.locator('span.font-medium').textContent()) ?? ''
   await box.press('Enter')
   await expect(page.getByText(`Savatga qo'shildi: ${name}`)).toBeVisible()
   await expect(cart(page).getByRole('row', { name: new RegExp(name) })).toHaveCount(1)
