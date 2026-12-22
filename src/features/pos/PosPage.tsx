@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMe } from "@/api/auth";
 import { errorMessage } from "@/api/errors";
@@ -22,6 +22,7 @@ import { SummaryTable } from "@/features/pos/SessionView";
 import { confirmAction } from "@/lib/confirm";
 import { useCurrentBranch } from "@/lib/currentBranch";
 import { hasPerm } from "@/lib/permissions";
+import { toast } from "@/lib/toast";
 import { useUi } from "@/stores/ui";
 
 const PAGE = "flex flex-col gap-5 p-4 sm:p-6";
@@ -39,6 +40,19 @@ export function PosPage() {
   const closed = usePosUi((s) => s.closed);
   const dismissClosed = usePosUi((s) => s.dismissClosed);
   const posMode = useUi((s) => s.posMode);
+
+  // the shift on screen is gone and it was not closed here (that shows the Z report): tell the cashier why
+  const registerId = register?.id;
+  const sessionId = session.data === undefined ? undefined : (session.data?.id ?? null);
+  const shown = useRef<{ registerId: string; sessionId: string | null } | null>(null);
+  useEffect(() => {
+    if (!registerId || sessionId === undefined) return;
+    const prev = shown.current;
+    shown.current = { registerId, sessionId };
+    if (prev?.registerId !== registerId || !prev.sessionId || prev.sessionId === sessionId) return;
+    if (usePosUi.getState().closed?.registerId === registerId) return;
+    toast.warning("Smena boshqa oynada yoki qurilmada yopilgan");
+  }, [registerId, sessionId]);
 
   const switchRegister = async (id: string) => {
     const unsaved = useCart.getState().lines.length > 0;
@@ -161,7 +175,7 @@ export function PosPage() {
         </Card>
       ) : session.isPending ? (
         <PageSpinner />
-      ) : session.isError ? (
+      ) : session.isLoadingError ? (
         <Alert>{errorMessage(session.error)}</Alert>
       ) : session.data ? (
         <PosWorkspace

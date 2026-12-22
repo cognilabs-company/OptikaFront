@@ -11,5 +11,5 @@ export function MoneyField(
     ref?: React.Ref<HTMLInputElement>
   },
 ) {
-  return <AmountField {...props} />
+  return <AmountField decimals={2} {...props} />
 }

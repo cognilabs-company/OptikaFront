@@ -81,7 +81,7 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
 
   await page.getByLabel(/Ray-Ban RB5154: chegirma foizi/).fill('5')
   // 1 250 000 × 0.95 + 95 000 × 3 = 1 472 500
-  await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("1 472 500 so'm")
+  await expect(page.getByText('Jami (taxminiy)').locator('../..')).toContainText("1 472 500 so'm")
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
   const due = page.getByText(/^Jami \(S-/).locator('..')
@@ -164,14 +164,14 @@ test("chegirma summa bilan: so'm, yakuniy summa va chekdan umumiy chegirma", asy
   // "sell it for 310 000": the sum off becomes 10 000
   await page.getByLabel(/Acuvue Oasys.*: yakuniy summa/).fill('310 000')
   await expect(page.getByLabel(/Acuvue Oasys.*: chegirma summasi/)).toHaveValue('10 000')
-  await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("310 000 so'm")
+  await expect(page.getByText('Jami (taxminiy)').locator('../..')).toContainText("310 000 so'm")
 
   // a discount on the whole receipt is spread over the lines: 415 000 − 15 000 = 400 000
   await addByName(page, 'Biotrue', /Biotrue/)
   await page.getByLabel('Umumiy chegirma summasi').fill('15 000')
   await expect(page.getByText(/Chegirma 15\s000\sso'm \(3,6%\), jami 400\s000\sso'm/)).toBeVisible()
   await page.getByRole('button', { name: "Qo'llash" }).click()
-  await expect(page.getByText('Jami (taxminiy)').locator('..')).toContainText("400 000 so'm")
+  await expect(page.getByText('Jami (taxminiy)').locator('../..')).toContainText("400 000 so'm")
 
   // the server agrees to the tiyin (sums are sent as sums, not rounded percentages)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
@@ -511,7 +511,7 @@ test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ pag
   await page.getByLabel("Summa (so'm)").fill('50000')
   await page.getByLabel('Sabab').fill('Seyfga topshirildi')
   await page.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(page.getByText('Saqlandi')).toBeVisible()
+  await expect(page.getByText('Kassadan pul olindi')).toBeVisible()
   await expect.poll(async () => sum(await outRow.textContent())).toBe(outBefore + 50000)
 
   const expected = sum(await x.getByRole('row', { name: /Kutilgan naqd/ }).getByRole('cell').textContent())

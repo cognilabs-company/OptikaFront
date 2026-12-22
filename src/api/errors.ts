@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios'
 
 interface DomainErrorBody {
   error?: { code?: string; message?: string; details?: Record<string, unknown> }
-  detail?: { loc?: (string | number)[]; msg?: string }[] | string
+  detail?: { type?: string; loc?: (string | number)[]; msg?: string }[] | string
 }
 
 export function httpStatus(err: unknown): number | undefined {
@@ -17,6 +17,11 @@ export class UncertainResult extends Error {
   constructor() {
     super("Javob kelmadi: amal bajarilgan bo'lishi mumkin. Buyurtma holatini tekshiring, keyin qayta urinib ko'ring")
   }
+}
+
+/** Extra facts a domain error carries (e.g. the id of the session that is already open). */
+export function errorDetails(err: unknown): Record<string, unknown> {
+  return (isAxiosError<DomainErrorBody>(err) && err.response?.data?.error?.details) || {}
 }
 
 /** A user-facing Uzbek message for any API/network error. */
@@ -34,6 +39,7 @@ export function errorMessage(err: unknown): string {
   if (body?.error?.message) return body.error.message
   if (Array.isArray(body?.detail)) {
     const first = body.detail[0]
+    if (first?.type === 'decimal_max_digits' || first?.type === 'decimal_whole_digits') return 'Summa juda katta'
     const field = first?.loc?.filter((p) => p !== 'body').join('.')
     return field ? `Ma'lumot noto'g'ri: ${field}` : "Ma'lumot noto'g'ri"
   }

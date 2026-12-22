@@ -70,6 +70,12 @@ export function normalizeAmount(raw: string): string {
   return raw.replace(/[\s\u00a0]/g, '').replace(',', '.')
 }
 
+/** Drops the decimals typed past `places`: ("12,345", 2) -> "12,34". */
+export function limitDecimals(raw: string, places: number): string {
+  const at = raw.search(/[.,]/)
+  return at < 0 ? raw : raw.slice(0, at + 1 + places)
+}
+
 const INPUT_NUM_RE = /^(-?)(\d*)([.,]\d*)?$/
 
 /** "5000000" -> "5 000 000", "1250000,5" -> "1 250 000,5". Leaves invalid text untouched so validation shows errors. */

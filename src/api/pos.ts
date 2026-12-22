@@ -88,7 +88,8 @@ export function useCashMove(sessionId: string) {
     // counter_account has a server default (5011 safe); openapi-typescript marks defaulted fields as required
     mutationFn: (body: Omit<CashMoveIn, 'counter_account'> & { counter_account?: string }) =>
       api.post(`/pos/sessions/${sessionId}/cash`, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
+    // after a refusal too: "not enough cash in the till" must stand next to the current sum
+    onSettled: () => qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
   })
 }
 
@@ -100,6 +101,7 @@ export function useCloseSession(registerId: string, sessionId: string, onClosed:
       (await api.post<SessionSummary>(`/pos/sessions/${sessionId}/close`, body)).data,
     onSuccess: async (z) => {
       onClosed(z)
+      qc.setQueryData(posKeys.openSession(registerId), null)
       await qc.invalidateQueries({ queryKey: posKeys.openSession(registerId) })
     },
   })

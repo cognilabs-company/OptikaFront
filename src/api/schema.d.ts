@@ -6917,7 +6917,9 @@ export interface components {
             allow_manual_discount: boolean;
             /**
              * Max Discount Pct
-             * @default 10
+             * @deprecated
+             * @description Ishlatilmaydi
+             * @default 100
              */
             max_discount_pct: number | string;
             /**

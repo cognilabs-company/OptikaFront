@@ -2,12 +2,13 @@ import { useId, useLayoutEffect, useRef } from 'react'
 import type { ChangeEvent, InputHTMLAttributes, Ref } from 'react'
 
 import { FIELD, LABEL } from '@/components/ui'
-import { caretAfterAmountFormat, formatAmountInput } from '@/lib/money'
+import { caretAfterAmountFormat, formatAmountInput, limitDecimals } from '@/lib/money'
 
 /**
  * Text input for prices and money amounts that groups thousands with spaces while typing ("5 000 000").
  * - Controlled mode: renders formatted text while passing space-free text to `onChange` so dirty checks stay exact.
  * - Uncontrolled mode (React Hook Form `register`): keeps formatted text in the DOM (schemas run `normalizeAmount`).
+ * - `decimals`: how many decimals can be typed (2 for money). Leave it out for quantities, which have 3.
  */
 export function AmountInput({
   value,
@@ -15,8 +16,9 @@ export function AmountInput({
   onChange,
   ref,
   autoComplete = 'off',
+  decimals,
   ...rest
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { ref?: Ref<HTMLInputElement> }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { decimals?: number; ref?: Ref<HTMLInputElement> }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const pendingCaret = useRef<number | null>(null)
   const isControlled = value !== undefined
@@ -31,7 +33,8 @@ export function AmountInput({
   })
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value
+    const typed = e.target.value
+    const raw = decimals === undefined ? typed : limitDecimals(typed, decimals)
     const rawCaret = e.target.selectionStart ?? raw.length
     const formatted = formatAmountInput(raw)
     const nextCaret = caretAfterAmountFormat(raw, rawCaret, formatted)
@@ -50,7 +53,7 @@ export function AmountInput({
       return
     }
 
-    if (formatted !== raw) {
+    if (formatted !== typed) {
       e.target.value = formatted
       e.target.setSelectionRange(nextCaret, nextCaret)
     }
@@ -88,6 +91,7 @@ export function AmountField({
   label: string
   error?: string
   hint?: string
+  decimals?: number
   ref?: Ref<HTMLInputElement>
 }) {
   const ownId = useId()

@@ -2,13 +2,14 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { errorMessage } from '@/api/errors'
+import { errorDetails, errorMessage } from '@/api/errors'
 import { useOpenSessionMutation } from '@/api/pos'
 import type { Register } from '@/api/types'
 import { IconRegister } from '@/components/icons'
 import { Alert, Button, Card } from '@/components/ui'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { isDecimal, normalizeAmount } from '@/lib/money'
+import { toast } from '@/lib/toast'
 
 const schema = z.object({
   opening_cash: z
@@ -25,7 +26,14 @@ export function OpenSessionForm({ register: reg }: { register: Register }) {
     resolver: zodResolver(schema),
     defaultValues: { opening_cash: '0' },
   })
-  const onSubmit = handleSubmit(({ opening_cash }) => open.mutate(opening_cash || '0'))
+  const onSubmit = handleSubmit(({ opening_cash }) =>
+    open.mutate(opening_cash || '0', {
+      // the page moves on to that shift by itself (app/queryClient): say why the typed sum was not used
+      onError: (err) => {
+        if (errorDetails(err).session_id) toast.warning('Bu kassada smena allaqachon ochilgan ekan: shu smenaga o\'tildi')
+      },
+    }),
+  )
 
   return (
     <Card className="mx-auto w-full max-w-sm p-4">

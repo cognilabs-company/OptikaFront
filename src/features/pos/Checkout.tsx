@@ -585,6 +585,7 @@ export function PaymentForm({
                     {m.name}
                   </label>
                   <AmountInput
+                    decimals={2}
                     id={inputId}
                     value={amounts[m.id] ?? ''}
                     onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
@@ -850,6 +851,7 @@ function ReceiptDiscount({
           {by === 'amount' ? 'Umumiy chegirma summasi' : 'Yakuniy jami summa'}
         </label>
         <AmountInput
+          decimals={2}
           id={id}
           value={text}
           placeholder={by === 'amount' ? 'masalan 20 000' : 'masalan 300 000'}

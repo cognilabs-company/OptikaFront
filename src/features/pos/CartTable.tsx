@@ -353,6 +353,7 @@ function DiscountInput({
   const typed = line.discountBy === field
   return (
     <AmountInput
+      decimals={2}
       aria-label={`${line.variant.name}: ${label}`}
       value={shownDiscount(line, field).replace('.', ',')}
       onChange={(e) => onChange(line.key, field, normalizeAmount(e.target.value))}

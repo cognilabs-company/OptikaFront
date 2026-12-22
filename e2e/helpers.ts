@@ -19,7 +19,7 @@ export async function login(page: Page, who: keyof typeof USERS) {
   await page.getByLabel('Login').fill(l)
   await page.getByLabel('Parol').fill(p)
   await page.getByRole('button', { name: 'Kirish' }).click()
-  await expect(page.getByRole('heading', { name: /Xush kelibsiz/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Xush kelibsiz/ })).toBeVisible({ timeout: 20_000 }) // the first load on a busy PC is slow
 }
 
 export async function logout(page: Page) {
