@@ -81,6 +81,7 @@ export function AmountField({
   error,
   hint,
   ref,
+  id: givenId,
   className = '',
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
@@ -89,7 +90,8 @@ export function AmountField({
   hint?: string
   ref?: Ref<HTMLInputElement>
 }) {
-  const id = useId()
+  const ownId = useId()
+  const id = givenId ?? ownId // a caller's id must reach the label too
   const errId = `${id}-err`
   const hintId = `${id}-hint`
   const describedBy = [error && errId, hint && hintId].filter(Boolean).join(' ') || undefined

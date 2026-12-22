@@ -448,8 +448,8 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   await expect(page.getByRole('tab', { name: 'Sotuv' })).toBeVisible()
   await addByName(page, 'Kids', /Kids-01/)
   // doctor, master and prescription live in a dialog opened from the checkout column
-  const openPanel = page.getByRole('button', { name: /^Shifokor, usta va retsept/ })
-  const panel = page.getByRole('dialog', { name: /Shifokor, usta va retsept/ })
+  const openPanel = page.getByRole('button', { name: /^Usta, laboratoriya, shifokor/ })
+  const panel = page.getByRole('dialog', { name: 'Laboratoriya, usta, shifokor va retsept' })
   const closePanel = async () => {
     await panel.getByRole('button', { name: 'Tayyor' }).click()
     await expect(panel).toBeHidden()
