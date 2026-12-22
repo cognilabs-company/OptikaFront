@@ -30,6 +30,10 @@
   --color-on-brand: #ffffff;
   --color-scrim: rgb(10 14 23 / 0.45);
 
+  /* QR codes: dark on light in both themes (many scanners cannot read an inverted code) */
+  --color-qr-ink: #16222c;
+  --color-qr-paper: #ffffff;
+
   /* states */
   --color-ok: #1d7a4c;
   --color-ok-soft: #e5f3ea;

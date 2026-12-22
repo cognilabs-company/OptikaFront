@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useMe } from '@/api/auth'
 import { type Employee, type Position, useAllBranches, useEmployees, useSaveEmployee, useUsers } from '@/api/settings'
 import { AmountField } from '@/components/AmountInput'
-import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
+import { IconEdit, IconPlus, IconSend, IconUsers } from '@/components/icons'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
@@ -19,6 +19,7 @@ import { FormModal, SectionBar } from './form'
 import { decimalOrNull, fieldErrors, orNull } from './formUtils'
 import { ListShell } from './ListShell'
 import { POSITION_LABEL } from './labels'
+import { BotBadge, EmployeeBotDialog } from './EmployeeBotDialog'
 import { ScrollArea } from '@/components/ScrollArea'
 import { toInputDecimal } from '@/lib/money'
 
@@ -34,7 +35,9 @@ export function EmployeesPage() {
   const [active, setActive] = useChoiceParam<'' | 'true' | 'false'>('active', ACTIVE, '')
   const [text, q, setQ] = useSearchParam('q')
   const [offset, setOffset] = usePaging()
-  const list = useEmployees({ branchId, position, active, q, offset })
+  const [botFor, setBotFor] = useState<Employee | null>(null)
+  // while the bot dialog is open: notice that the employee has used the code
+  const list = useEmployees({ branchId, position, active, q, offset }, true, botFor ? 5_000 : false)
   const [target, setTarget] = useState<Employee | 'new' | null>(null)
   const canManage = hasPerm(useMe().data, 'org.employee.manage')
   const page = list.data
@@ -99,7 +102,12 @@ export function EmployeesPage() {
               {page?.items.map((e) => (
                 <tr key={e.id} className={e.is_active ? '' : 'text-muted'}>
                   <td className={`${TD} font-medium`}>{e.full_name}</td>
-                  <td className={TD}>{POSITION_LABEL[e.position] ?? e.position}</td>
+                  <td className={TD}>
+                    <span className="flex flex-col items-start gap-1">
+                      {POSITION_LABEL[e.position] ?? e.position}
+                      <BotBadge linked={e.telegram_linked} />
+                    </span>
+                  </td>
                   <td className={TD}>{branchName(e.branch_id)}</td>
                   <td className={`${TD} whitespace-nowrap`}>{e.phone ? formatPhone(e.phone) : '—'}</td>
                   <td className={`${TD} ${NUM}`}>{formatPercent(e.seller_commission_pct)}</td>
@@ -108,11 +116,16 @@ export function EmployeesPage() {
                   <td className={TD}>
                     <Badge tone={e.is_active ? 'ok' : 'muted'}>{e.is_active ? 'Faol' : 'Nofaol'}</Badge>
                   </td>
-                  <td className={`${TD} text-right`}>
+                  <td className={TD}>
                     {canManage && (
-                      <Button variant="ghost" size="sm" icon={<IconEdit size={14} />} onClick={() => setTarget(e)} aria-label={`${e.full_name}ni tahrirlash`}>
-                        Tahrirlash
-                      </Button>
+                      <span className="flex flex-col items-end">
+                        <Button variant="ghost" size="sm" icon={<IconEdit size={14} />} onClick={() => setTarget(e)} aria-label={`${e.full_name}ni tahrirlash`}>
+                          Tahrirlash
+                        </Button>
+                        <Button variant="ghost" size="sm" icon={<IconSend size={14} />} onClick={() => setBotFor(e)} aria-label={`${e.full_name}: Telegram bot`}>
+                          {e.telegram_linked ? 'Telegram bot' : 'Botga ulash'}
+                        </Button>
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -123,6 +136,7 @@ export function EmployeesPage() {
       </ListShell>
       {page && <Pager total={page.total} limit={page.limit} offset={offset} onChange={setOffset} />}
       {target && <EmployeeForm key={target === 'new' ? 'new' : target.id} employee={target === 'new' ? null : target} defaultBranch={branchId} onClose={() => setTarget(null)} />}
+      {botFor && <EmployeeBotDialog key={botFor.id} employee={page?.items.find((e) => e.id === botFor.id) ?? botFor} onClose={() => setBotFor(null)} />}
     </div>
   )
 }

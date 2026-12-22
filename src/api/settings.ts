@@ -35,12 +35,13 @@ export type AuditRow = Schemas['AuditOut']
 const KEY = 'settings'
 const STALE = 30_000
 
-function useList<T>(key: QueryKey, path: string, params?: Record<string, unknown>, enabled = true) {
+function useList<T>(key: QueryKey, path: string, params?: Record<string, unknown>, enabled = true, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: [KEY, ...key, params ?? {}],
     queryFn: async ({ signal }) => (await api.get<T>(path, { signal, params })).data,
     enabled,
     staleTime: STALE,
+    refetchInterval,
   })
 }
 
@@ -97,7 +98,7 @@ export interface EmployeeFilter {
   q: string
   offset: number
 }
-export const useEmployees = (f: EmployeeFilter, enabled = true) =>
+export const useEmployees = (f: EmployeeFilter, enabled = true, refetchInterval: number | false = false) =>
   useList<Page<Employee>>(
     ['employees'],
     '/employees',
@@ -110,6 +111,7 @@ export const useEmployees = (f: EmployeeFilter, enabled = true) =>
       offset: f.offset,
     },
     enabled,
+    refetchInterval,
   )
 export const useSaveEmployee = () =>
   useWrite<{ id?: string; body: EmployeeIn | EmployeeUpdate }, Employee>(

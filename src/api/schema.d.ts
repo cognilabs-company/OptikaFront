@@ -3027,6 +3027,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{emp_id}/telegram-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xodimni botga ulash: bir martalik kod (eskisi bekor bo'ladi) */
+        post: operations["telegram_code_api_v1_employees__emp_id__telegram_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{emp_id}/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Xodimni botdan uzish */
+        delete: operations["telegram_unlink_api_v1_employees__emp_id__telegram_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -4383,6 +4417,11 @@ export interface components {
              * @default false
              */
             has_pin: boolean;
+            /**
+             * Telegram Linked
+             * @default false
+             */
+            telegram_linked: boolean;
         };
         /** EmployeeUpdate */
         EmployeeUpdate: {
@@ -7567,6 +7606,24 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** TelegramCodeOut */
+        TelegramCodeOut: {
+            /**
+             * Code
+             * @description Bir martalik kod, xodim botga yuboradi (24 soat)
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Link
+             * @description t.me havolasi: bossa kod o'zi yuboriladi (bot nomi sozlangan bo'lsa)
+             */
+            link: string | null;
         };
         /**
          * TokenOut
@@ -15673,6 +15730,66 @@ export interface operations {
                 content: {
                     "text/html": string;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telegram_code_api_v1_employees__emp_id__telegram_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                emp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telegram_unlink_api_v1_employees__emp_id__telegram_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                emp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

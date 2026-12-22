@@ -24,6 +24,7 @@ export default defineConfig({
         // libraries change rarely: separate chunks stay cached across app releases
         manualChunks(id: string) {
           if (!id.includes('node_modules')) return undefined
+          if (/[\\/]uqr[\\/]/.test(id)) return undefined // one settings page needs it: stays in that page's chunk
           if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
           if (id.includes('react-router')) return 'router'
           if (id.includes('@tanstack')) return 'query'
