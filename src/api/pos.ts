@@ -26,6 +26,7 @@ import { searchText } from '@/lib/phone'
 export const posKeys = {
   registers: (branchId: string) => ['pos', 'registers', branchId] as const,
   openSession: (registerId: string) => ['pos', 'session-open', registerId] as const,
+  lastClosed: (registerId: string) => ['pos', 'session-last-closed', registerId] as const,
   summary: (sessionId: string) => ['pos', 'session-summary', sessionId] as const,
   variants: (branchId: string, q: string) => ['pos', 'variants', branchId, q] as const,
   availability: (branchId: string, ids: readonly string[]) => ['pos', 'availability', branchId, ids] as const,
@@ -62,6 +63,27 @@ export function useOpenSession(registerId: string | undefined) {
       return page.items[0] ?? null
     },
     enabled: Boolean(registerId),
+  })
+}
+
+/** The register's last closed shift, or null: its counted cash is what the drawer should hold now. */
+export async function fetchLastClosedSession(registerId: string): Promise<Session | null> {
+  const page = (
+    await api.get<Page<Session>>('/pos/sessions', { params: { register_id: registerId, status: 'closed', limit: 1 } })
+  ).data
+  return page.items[0] ?? null
+}
+
+/** Never cached: another device may have closed a shift since. */
+export function useLastClosedSession(registerId: string) {
+  return useQuery({
+    queryKey: posKeys.lastClosed(registerId),
+    queryFn: () => fetchLastClosedSession(registerId),
+    // a failed first load would go back to "pending" on focus and take the typed sum with it
+    refetchOnWindowFocus: (q) => q.state.status === 'success',
+    refetchOnReconnect: (q) => q.state.status === 'success',
+    staleTime: 0,
+    gcTime: 0,
   })
 }
 

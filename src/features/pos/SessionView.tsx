@@ -209,7 +209,8 @@ function CloseForm({ register: reg, session }: { register: Register; session: Se
       <CardHeader title="Smenani yopish (Z)" />
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 p-4">
         <p className="text-sm text-muted">
-          Kassadagi naqd pulni sanab, summani kiriting. Yopilgan smenani qayta ochib bo'lmaydi.
+          Kassadagi naqd pulni sanab, summani kiriting: keyingi smena shu summa bilan ochiladi. Seyfga topshiriladigan
+          pulni avval «Olish (seyfga)» orqali yozing. Yopilgan smenani qayta ochib bo'lmaydi.
         </p>
         {close.error && <Alert>{errorMessage(close.error)}</Alert>}
         <MoneyField

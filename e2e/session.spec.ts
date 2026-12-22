@@ -31,7 +31,9 @@ async function toShift(page: Page) {
 
 async function open(page: Page, cash: string) {
   await opening(page).fill(cash)
+  const differs = await page.getByText(/^Oxirgi yopilishdagidan/).isVisible()
   await openBtn(page).click()
+  if (differs) await answerConfirm(page)
   await expect(saleTab(page)).toBeVisible()
 }
 
@@ -169,14 +171,43 @@ test('qoralama yopishni to\'xtatadi; bekor qilingach kamomad bilan yopiladi', as
   await expect(openBtn(page)).toBeVisible()
 })
 
-test('qayta ochish: yangi smena noldan; ortiqcha pul bilan yopiladi', async ({ page }) => {
+test('qayta ochish: oxirgi summa taklif qilinadi, boshqasi so\'raladi; yangi smena noldan; ortiqcha pul bilan yopiladi', async ({ page }) => {
   await toTill(page)
-  await open(page, '') // empty = nothing in the drawer
+  // what the test before counted at closing is offered; another sum is asked about
+  const offered = sum(await opening(page).inputValue())
+  expect(offered).toBeGreaterThan(5000)
+  await expect(page.getByText(/^Oxirgi yopilishda kassada/)).toBeVisible()
+  await expect(page.getByText(/^Oxirgi yopilishdagidan/)).toHaveCount(0)
+  await opening(page).fill('')
+  await openBtn(page).click()
+  await expect(page.getByText(/^Summani kiriting \(/)).toBeVisible()
+  await opening(page).fill(String(offered - 5000).replace('.', ','))
+  await expect(page.getByText(/^Oxirgi yopilishdagidan 5\s000\sso'm kam/)).toBeVisible()
+  await openBtn(page).click()
+  await expect(page.getByRole('alertdialog')).toContainText(/Kassadagi naqd 5\s000\sso'm kam/)
+  await answerConfirm(page, false) // counts again
+  await expect(openBtn(page)).toBeEnabled()
+  await open(page, '0') // the money went to the safe
   await toShift(page)
   await expect(cell(page, /Kutilgan naqd/)).toHaveText("0 so'm")
   await expect(cell(page, /Cheklar soni/)).toHaveText('0')
   await close(page, 7000)
   await expect(cell(page, /^Farq/, z)).toHaveText("7 000 so'm")
+})
+
+test("ochish: oxirgi summa yuklanmasa ham kiritilgan summa yo'qolmaydi", async ({ page }) => {
+  // the last test closed with 7 000; the server does not answer that question while the form loads
+  const closed = (u: URL) => u.pathname.endsWith('/pos/sessions') && u.searchParams.get('status') === 'closed'
+  await page.route(closed, (r) => r.fulfill({ status: 500, json: { detail: 'x' } }))
+  await toTill(page)
+  await expect(page.getByText("Oxirgi yopilishdagi summani yuklab bo'lmadi")).toBeVisible({ timeout: 20_000 })
+  await expect(opening(page)).toHaveValue('') // no guess
+  await opening(page).fill('3 000')
+  await page.unroute(closed)
+  await openBtn(page).click()
+  await expect(page.getByRole('alertdialog')).toContainText(/Kassadagi naqd 4\s000\sso'm kam/) // answered by now
+  await answerConfirm(page, false)
+  await expect(opening(page)).toHaveValue('3 000')
 })
 
 test('ikki oyna: boshqa oynada ochilgan va yopilgan smena shu yerda ham yangilanadi', async ({ page, context }) => {

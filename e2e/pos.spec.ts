@@ -25,6 +25,10 @@ async function openPos(page: Page) {
   if (await openBtn.isVisible()) {
     await page.getByLabel("Boshlang'ich naqd (so'm)").fill('100 000')
     await openBtn.click()
+    // not the sum the last shift was closed with: asked once more
+    const ask = page.getByRole('alertdialog')
+    await expect(ask.or(sale)).toBeVisible()
+    if (await ask.isVisible()) await answerConfirm(page)
   }
   await expect(sale).toBeVisible()
 }
