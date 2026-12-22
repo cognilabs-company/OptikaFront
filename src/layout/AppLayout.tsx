@@ -4,7 +4,7 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '@/api/auth'
 import { useCompany } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
-import { IconClose, IconLens, IconMenu, IconRegister, IconSidebar } from '@/components/icons'
+import { IconClose, IconLens, IconMaximize, IconMenu, IconRegister, IconSidebar } from '@/components/icons'
 import { DocumentScrollbar, ScrollArea } from '@/components/ScrollArea'
 import { Alert, PageSpinner } from '@/components/ui'
 import { BranchSelect } from '@/layout/BranchSelect'
@@ -13,6 +13,7 @@ import { PosRail } from '@/layout/PosRail'
 import { SidebarNav } from '@/layout/SidebarNav'
 import { UserMenu } from '@/layout/UserMenu'
 import { HiddenPage, ViewModeToggle } from '@/layout/ViewModeToggle'
+import { canFullscreen, enterFullscreen, exitFullscreen, useIsFullscreen, useRestoreFullscreen } from '@/lib/fullscreen'
 import { useCurrentPageHidden } from '@/lib/viewMode'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { hasPerm } from '@/lib/permissions'
@@ -36,6 +37,7 @@ export function AppLayout() {
   const posMode = useUi((s) => s.posMode)
   const setPosMode = useUi((s) => s.setPosMode)
   const canPos = hasPerm(me, 'pos.sell')
+  const fullscreen = useIsFullscreen()
   const firstLink = useRef<HTMLAnchorElement>(null)
   const pageHidden = useCurrentPageHidden()
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => navVisible(me, n)) })).filter(
@@ -52,25 +54,20 @@ export function AppLayout() {
     }
   }, [posMode])
 
+  // the mode is remembered across visits, fullscreen is not: bring it back
+  useRestoreFullscreen(posMode && canPos)
+
   const enterPosMode = () => {
     setPosMode(true)
     closeSidebar()
     if (canPos) void navigate('/pos')
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      void document.documentElement.requestFullscreen().catch(() => {
-        // browsers may refuse fullscreen (e.g. embedded view or unsupported mobile Safari)
-      })
-    }
+    void enterFullscreen()
   }
 
   const exitPosMode = () => {
     setPosMode(false)
     closeSidebar()
-    if (document.fullscreenElement && document.exitFullscreen) {
-      void document.exitFullscreen().catch(() => {
-        // ignore if fullscreen already exited by user (Esc/F11)
-      })
-    }
+    exitFullscreen()
   }
 
   // mobile menu: focus moves into it on open, Escape closes it
@@ -207,6 +204,17 @@ export function AppLayout() {
           )}
           <div className="ml-auto flex items-center gap-2">
             {!posMode && <ViewModeToggle />}
+            {posMode && !fullscreen && canFullscreen() && (
+              <button
+                type="button"
+                onClick={() => void enterFullscreen()}
+                aria-label="To'liq ekran"
+                title="To'liq ekran"
+                className="flex size-9 items-center justify-center rounded-md text-muted transition-colors hover:bg-line-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-coat"
+              >
+                <IconMaximize size={18} />
+              </button>
+            )}
             <ThemeToggle />
             <UserMenu onLogout={onLogout} loggingOut={logout.isPending} />
           </div>

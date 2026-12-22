@@ -33,6 +33,16 @@ src/lib/         format, pul, ruxsatlar, mavzu
 e2e/             Playwright testlari
 ```
 
+## Kassa kompyuteri: bosishsiz to'liq ekran
+Brauzer saytga to'liq ekranni faqat bosishdan keyin beradi, shuning uchun POS rejim eslab qolingan bo'lsa ham u birinchi
+bosishda ochiladi. Umuman bosishsiz ochilishi uchun kassa kompyuterida bir marta, administrator PowerShell'da:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\kassa-fullscreen.ps1
+```
+
+Windows'dagi Chrome 124+ va Edge 132+ uchun. Boshqa domen: `-Sites https://...`, bekor qilish: `-Remove`.
+
 ## Vercel
 `vercel.json`: `/api/*` so'rovlari `https://optika.api.cognilabs.org` ga uzatiladi, qolgani ilovaga tushadi.
 Vercel loyihasida Root Directory bo'sh bo'lishi kerak: ilova endi repo ildizida.
