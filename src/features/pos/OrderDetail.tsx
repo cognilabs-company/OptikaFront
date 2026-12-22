@@ -1,25 +1,35 @@
 import { useIsMutating } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 
 import { useMe } from '@/api/auth'
 import { UncertainResult, errorMessage } from '@/api/errors'
 import { checkoutKey, useCancelDraft, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
-import { IconEdit, IconPrinter, IconUser } from '@/components/icons'
-import { Select } from '@/components/Select'
+import {
+  IconCheck,
+  IconCoins,
+  IconEdit,
+  IconReceipt,
+  IconRefresh,
+  IconUser,
+  IconWallet,
+} from '@/components/icons'
+import { Modal } from '@/components/Modal'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, ErrorState, PageSpinner } from '@/components/ui'
 import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { PaymentForm } from '@/features/pos/Checkout'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
+import { CancelOrderForm } from '@/features/pos/CancelOrderForm'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { ExamPrintLink } from '@/features/pos/ExamCard'
-import { PAYMENT_KIND, cashFirst, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { PAYMENT_KIND, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { confirmAction } from '@/lib/confirm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { useReceiptPrinter } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
 import { toMilli, toTiyin } from '@/lib/money'
@@ -52,7 +62,7 @@ export function OrderDetail({
   const cancelDraft = useCancelDraft(session.id)
   const [panel, setPanel] = useState<Panel>(null)
   const [editingMeta, setEditingMeta] = useState(false)
-  const [notice, setNotice] = useState<{ text: string; receipt?: { id: string; label: string } } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; receipt?: Order } | null>(null)
   const printer = useReceiptPrinter()
   const noticeRef = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -72,6 +82,7 @@ export function OrderDetail({
     hasPerm(me, 'pos.refund') &&
     o.lines.some((l) => toMilli(l.qty) > toMilli(l.qty_returned))
   const canDeliver = o.order_type === 'sale' && o.status === 'paid' && o.delivery_status !== 'delivered'
+  const who = `${o.number} · ${o.customer_name ?? 'Mijozsiz'}`
   const methodName = (mid: string) => register.methods.find((m) => m.id === mid)?.name ?? '—'
 
   const onCancelDraft = async () => {
@@ -127,7 +138,8 @@ export function OrderDetail({
     setNotice(null)
     setPanel(p)
   }
-  const done = (text: string, receipt?: { id: string; label: string }) => {
+  /** `receipt`: the order whose receipt this action made (a refund makes a new order with its own). */
+  const done = (text: string, receipt?: Order) => {
     setPanel(null)
     setNotice({ text, receipt })
     toast.success(text)
@@ -146,29 +158,57 @@ export function OrderDetail({
       { order: o, action: a },
       {
         onSuccess: (r) =>
-          done(
-            text(r),
-            a.kind === 'refund'
-              ? { id: r.id, label: 'Qaytarish cheki' }
-              : a.kind === 'deposit'
-                ? { id: r.id, label: 'Chek' }
-                : undefined,
-          ),
+          done(text(r), a.kind === 'refund' ? r : undefined),
         onError,
       },
     )
 
+  const info: [string, React.ReactNode][] = []
+  if (o.expected_date) info.push(["Tayyor bo'lish sanasi", <span className="tabular-nums">{formatDate(o.expected_date)}</span>])
+  if (o.seller_name) info.push(['Sotuvchi', o.seller_name])
+  if (o.master_name) info.push(['Usta', o.master_name])
+  if (o.note) info.push(['Izoh', <span className="whitespace-pre-wrap">{o.note}</span>])
+  if (o.doctor_name)
+    info.push([
+      'Shifokor',
+      <>
+        {o.doctor_name}
+        {o.diagnosis_type && <span className="text-muted"> · {DIAGNOSIS[o.diagnosis_type]}</span>}
+      </>,
+    ])
+  if (o.exams.length > 0)
+    info.push([
+      'Retsept',
+      <span className="flex flex-wrap gap-x-3">
+        {o.exams.map((e) => (
+          <ExamPrintLink key={e.id} exam={e} />
+        ))}
+      </span>,
+    ])
+
+  const deposit = toTiyin(o.deposit_total)
+  const owed = toTiyin(o.due_amount)
+  // Escape, × and a click outside: never while the money is on its way
+  const closeModal = () => {
+    if (!busy) close()
+  }
+
   return (
-    <Card as="article" className="flex flex-col gap-4 p-4" aria-labelledby={`${id}-h`}>
+    <Card as="article" className="flex flex-col gap-3.5 p-4" aria-labelledby={`${id}-h`}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h3 id={`${id}-h`} ref={heading} tabIndex={-1} className="text-xl font-semibold text-ink outline-none">
               {o.number}
             </h3>
             <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
           </div>
-          <p className="mt-1 text-sm text-muted tabular-nums">{formatDateTime(o.created_at)}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted tabular-nums">
+            <IconUser size={14} />
+            <span className="font-medium text-ink">{o.customer_name ?? 'Mijozsiz'}</span>
+            {o.customer_phone && <span>· {formatPhone(o.customer_phone)}</span>}
+            <span>· {formatDateTime(o.created_at)}</span>
+          </p>
         </div>
         {o.status === 'paid' && hasPerm(me, 'pos.order.edit') && (
           <Button variant="secondary" size="sm" icon={<IconEdit size={14} />} onClick={() => setEditingMeta(true)}>
@@ -178,85 +218,118 @@ export function OrderDetail({
       </header>
       {editingMeta && <OrderMetaForm order={o} register={register} onClose={() => setEditingMeta(false)} />}
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-        <dt className="text-muted">Mijoz</dt>
-        <dd className="flex items-center gap-1.5 text-ink">
-          <IconUser size={14} className="text-muted" />
-          <span>
-            {o.customer_name ?? 'Mijozsiz'}
-            {o.customer_phone && <span className="text-muted tabular-nums"> · {formatPhone(o.customer_phone)}</span>}
-          </span>
-        </dd>
-        {o.expected_date && (
-          <>
-            <dt className="text-muted">Tayyor bo'lish sanasi</dt>
-            <dd className="tabular-nums">{formatDate(o.expected_date)}</dd>
-          </>
-        )}
-        {o.seller_name && (
-          <>
-            <dt className="text-muted">Sotuvchi</dt>
-            <dd>{o.seller_name}</dd>
-          </>
-        )}
-        {o.master_name && (
-          <>
-            <dt className="text-muted">Usta</dt>
-            <dd>{o.master_name}</dd>
-          </>
-        )}
-        {o.note && (
-          <>
-            <dt className="text-muted">Izoh</dt>
-            <dd className="whitespace-pre-wrap text-ink">{o.note}</dd>
-          </>
-        )}
-        {o.doctor_name && (
-          <>
-            <dt className="text-muted">Shifokor</dt>
-            <dd>
-              {o.doctor_name}
-              {o.diagnosis_type && <span className="text-muted"> · {DIAGNOSIS[o.diagnosis_type]}</span>}
-            </dd>
-          </>
-        )}
-        {o.exams.length > 0 && (
-          <>
-            <dt className="text-muted">Retsept</dt>
-            <dd className="flex flex-wrap gap-x-3">
-              {o.exams.map((e) => (
-                <ExamPrintLink key={e.id} exam={e} />
-              ))}
-            </dd>
-          </>
-        )}
-      </dl>
-
-      {o.return_of_id && (
-        <Button variant="secondary" className="self-start" onClick={() => onOpen(o.return_of_id ?? '')}>
-          Asl buyurtmani ochish
-        </Button>
-      )}
-
       {/* always mounted: text put into an existing live region is announced */}
-      <div role="status" ref={noticeRef} tabIndex={-1} className="outline-none">
+      <div role="status" ref={noticeRef} tabIndex={-1} className="outline-none empty:hidden">
         {notice && (
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-ok/30 bg-ok-soft px-3 py-2 text-sm text-ok">
             <span className="font-medium">{notice.text}</span>
-            {notice.receipt && (
-              <button
-                type="button"
-                disabled={printer.pending}
-                onClick={() => notice.receipt && void printer.print(notice.receipt.id)}
-                className="font-medium text-coat hover:underline disabled:cursor-wait disabled:opacity-60"
-              >
-                {printer.pending ? 'Chop etilmoqda…' : notice.receipt.label}
-              </button>
+            {/* this order's own receipt has its button below; a refund's is another order's */}
+            {notice.receipt && notice.receipt.id !== o.id && (
+              <ReceiptButton order={notice.receipt} printer={printer} size="sm" className="ml-auto" />
             )}
           </div>
         )}
       </div>
       {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
+      {action.error && panel === null && <Alert>{errorMessage(action.error)}</Alert>}
+      {cancelDraft.error && panel === null && <Alert>{errorMessage(cancelDraft.error)}</Alert>}
+      {pay.error instanceof UncertainResult && panel === null && <Alert>{errorMessage(pay.error)}</Alert>}
+
+      {/* the money and what can be done with it come first: no scrolling past the goods to reach a button */}
+      <section aria-label="Summa va amallar" className="flex flex-col gap-3 rounded-md bg-paper p-3">
+        <dl className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 tabular-nums">
+          <Sum label="Jami" value={formatMoney(o.amount_total)} main={!pre} />
+          {deposit > 0n && <Sum label="Depozit" value={formatMoney(o.deposit_total)} />}
+          {pre && <Sum label="Olib ketishda to'lanadi" value={formatMoney(left)} main />}
+          {owed > 0n && <Sum label="Nasiyaga" value={formatMoney(o.due_amount)} warn />}
+        </dl>
+        {isDraft && <p className="text-sm text-warn">Qoralama: sotuv hali yakunlanmagan. To'lang yoki bekor qiling.</p>}
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {isDraft && (
+            <Button icon={<IconWallet size={16} />} onClick={onOpenPay} disabled={busy}>
+              To'lash
+            </Button>
+          )}
+          {pre && (
+            <Button icon={<IconWallet size={16} />} onClick={() => open('pay')} disabled={busy}>
+              Qolganini to'lash va berish
+            </Button>
+          )}
+          {canDeliver && (
+            <Button
+              icon={<IconCheck size={16} />}
+              loading={action.isPending && action.variables.action.kind === 'deliver'}
+              disabled={busy}
+              onClick={() => run({ kind: 'deliver' }, () => 'Mijozga topshirildi')}
+            >
+              Topshirish
+            </Button>
+          )}
+          {o.status === 'preorder_open' && left > 0n && (
+            <Button variant="secondary" icon={<IconCoins size={16} />} onClick={() => open('deposit')} disabled={busy}>
+              Depozit qo'shish
+            </Button>
+          )}
+          {o.status === 'preorder_open' && (
+            <Button
+              variant="secondary"
+              icon={<IconCheck size={16} />}
+              loading={action.isPending && action.variables.action.kind === 'ready'}
+              disabled={busy}
+              onClick={() => run({ kind: 'ready' }, () => 'Tayyor deb belgilandi')}
+            >
+              Tayyor
+            </Button>
+          )}
+          {hasReceipt(o) && (
+            // just paid here: printing is the next step, so it is the main button
+            <ReceiptButton
+              order={o}
+              printer={printer}
+              variant={o.status === 'paid' && notice?.receipt?.id === o.id ? 'primary' : 'secondary'}
+            />
+          )}
+          {o.return_of_id && (
+            <Button
+              variant="secondary"
+              icon={<IconReceipt size={16} />}
+              onClick={() => onOpen(o.return_of_id ?? '')}
+            >
+              Asl buyurtmani ochish
+            </Button>
+          )}
+          {canRefund && onResell && (
+            <Button
+              variant="secondary"
+              icon={<IconRefresh size={16} />}
+              onClick={() => void onOpenResell()}
+              disabled={busy}
+            >
+              Qaytarib, qayta sotish
+            </Button>
+          )}
+          {canRefund && (
+            <Button variant="danger" onClick={() => open('refund')} disabled={busy}>
+              Qaytarish
+            </Button>
+          )}
+          {isDraft && (
+            <Button
+              variant="danger"
+              onClick={() => void onCancelDraft()}
+              loading={cancelDraft.isPending}
+              disabled={busy}
+            >
+              Bekor qilish
+            </Button>
+          )}
+          {pre && (
+            <Button variant="danger" onClick={() => open('cancel')} disabled={busy}>
+              Bekor qilish
+            </Button>
+          )}
+        </div>
+      </section>
 
       <ScrollArea className={`${WRAP} relative`}>
         <table className={`${TABLE} min-w-[22rem]!`}>
@@ -291,28 +364,16 @@ export function OrderDetail({
         </table>
       </ScrollArea>
 
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 rounded-md bg-paper px-3 py-3 text-sm tabular-nums">
-        <dt className="self-center text-muted">Jami</dt>
-        <dd className="text-right text-xl font-semibold text-ink">{formatMoney(o.amount_total)}</dd>
-        {toTiyin(o.deposit_total) > 0n && (
-          <>
-            <dt className="text-muted">Depozit</dt>
-            <dd className="text-right">{formatMoney(o.deposit_total)}</dd>
-          </>
-        )}
-        {pre && (
-          <>
-            <dt className="font-medium text-ink">Olib ketishda to'lanadi</dt>
-            <dd className="text-right font-semibold">{formatMoney(left)}</dd>
-          </>
-        )}
-        {toTiyin(o.due_amount) > 0n && (
-          <>
-            <dt className="text-muted">Nasiyaga</dt>
-            <dd className="text-right text-warn">{formatMoney(o.due_amount)}</dd>
-          </>
-        )}
-      </dl>
+      {info.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          {info.map(([label, value]) => (
+            <Fragment key={label}>
+              <dt className="text-muted">{label}</dt>
+              <dd className="text-ink">{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
 
       {o.payments.length > 0 && (
         <details className="group rounded-md border border-line text-sm">
@@ -332,279 +393,128 @@ export function OrderDetail({
         </details>
       )}
 
-      {action.error && panel === null && <Alert>{errorMessage(action.error)}</Alert>}
-      {cancelDraft.error && panel === null && <Alert>{errorMessage(cancelDraft.error)}</Alert>}
-      {pay.error instanceof UncertainResult && panel === null && <Alert>{errorMessage(pay.error)}</Alert>}
-
-      {isDraft && (
-        <p className="rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn">
-          Qoralama: sotuv hali yakunlanmagan. Shu yerning o'zida to'lang yoki bekor qiling.
-        </p>
-      )}
-
-      {panel === null && (
-        <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
-          {isDraft && (
-            <>
-              <Button onClick={onOpenPay} disabled={busy}>
-                To'lash
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => void onCancelDraft()}
-                loading={cancelDraft.isPending}
-                disabled={busy}
-              >
-                Bekor qilish
-              </Button>
-            </>
-          )}
-          {pre && (
-            <Button onClick={() => open('pay')} disabled={busy}>
-              Qolganini to'lash va berish
-            </Button>
-          )}
-          {o.status === 'preorder_open' && (
-            <>
-              <Button
-                variant="secondary"
-                loading={action.isPending && action.variables.action.kind === 'ready'}
-                disabled={busy}
-                onClick={() => run({ kind: 'ready' }, () => 'Tayyor deb belgilandi')}
-              >
-                Tayyor
-              </Button>
-              {left > 0n && (
-                <Button variant="secondary" onClick={() => open('deposit')} disabled={busy}>
-                  Depozit qo'shish
-                </Button>
-              )}
-            </>
-          )}
-          {canDeliver && (
-            <Button
-              loading={action.isPending && action.variables.action.kind === 'deliver'}
-              disabled={busy}
-              onClick={() => run({ kind: 'deliver' }, () => 'Mijozga topshirildi')}
-            >
-              Topshirish
-            </Button>
-          )}
-          {canRefund && (
-            <>
-              <Button variant="danger" onClick={() => open('refund')} disabled={busy}>
-                Qaytarish
-              </Button>
-              {onResell && (
-                <Button variant="secondary" onClick={() => void onOpenResell()} disabled={busy}>
-                  Qaytarib, qayta sotish
-                </Button>
-              )}
-            </>
-          )}
-          {pre && (
-            <Button variant="danger" onClick={() => open('cancel')} disabled={busy}>
-              Bekor qilish
-            </Button>
-          )}
-          {(o.status === 'paid' || pre || o.order_type === 'return') && (
-            <Button
-              variant="secondary"
-              loading={printer.pending}
-              icon={<IconPrinter size={16} />}
-              onClick={() => void printer.print(o.id)}
-            >
-              Chek
-            </Button>
-          )}
-        </div>
-      )}
-
-      {panel === 'pay' && (
-        <PanelBox title={isDraft ? "Qoralamani to'lash" : "Qolgan summani to'lash"} onClose={close} disabled={busy}>
-          <PaymentForm
-            order={o}
-            methods={methods}
-            hasCustomer={o.customer_id !== null}
-            pending={pay.isPending}
-            error={pay.error ? errorMessage(pay.error) : null}
-            onPay={(payments) => {
-              if (isDraft && isStaleCurrentCartDraft(o.id)) {
-                toast.warning("Savat o'zgargan — to'lashdan oldin Sotuv bo'limida qoralamani yangilang")
-                onGoToSale?.()
-                return
-              }
-              pay.mutate(
-                { orderId: o.id, payments },
-                {
-                  onSuccess: (r) => {
-                    if (isDraft && useCart.getState().draft?.id === o.id) useCart.getState().reset()
-                    done(
-                      r.change && toTiyin(r.change) > 0n ? `To'landi. Qaytim: ${formatMoney(r.change)}` : "To'landi",
-                      { id: r.id, label: 'Chek' },
-                    )
-                  },
-                },
-              )
-            }}
-          />
-        </PanelBox>
-      )}
-      {panel === 'deposit' && (
-        <PanelBox title="Depozit qo'shish" onClose={close} disabled={busy}>
-          <DepositForm
-            order={o}
-            methods={methods}
-            pending={action.isPending}
-            error={action.error ? errorMessage(action.error) : null}
-            submitLabel="Depozitni olish"
-            onSubmit={(v) => run({ kind: 'deposit', ...v }, () => 'Depozit qabul qilindi')}
-          />
-        </PanelBox>
-      )}
-      {(panel === 'refund' || panel === 'resell') && (
-        <PanelBox
-          title={panel === 'resell' ? 'Qaytarib, qayta sotish' : 'Qaytarish'}
-          onClose={close}
-          disabled={busy}
-        >
-          <RefundForm
-            order={o}
-            methods={methods}
-            pending={action.isPending || cancelDraft.isPending}
-            error={action.error ? errorMessage(action.error) : null}
-            submitLabel={panel === 'resell' ? 'Qaytarish va savatga yuklash' : 'Qaytarish'}
-            hint={
-              panel === 'resell'
-                ? 'Qaytarish tugagach, ushbu tovarlar yangi sotuv uchun savatga avtomatik yuklanadi.'
-                : undefined
+      <Modal
+        open={panel === 'pay'}
+        onClose={closeModal}
+        size="sm"
+        title={isDraft ? "Qoralamani to'lash" : "Qolgan summani to'lash"}
+        description={isDraft ? who : `${who}. To'langach, buyurtma mijozga topshiriladi`}
+      >
+        <PaymentForm
+          order={o}
+          methods={methods}
+          hasCustomer={o.customer_id !== null}
+          pending={pay.isPending}
+          error={pay.error ? errorMessage(pay.error) : null}
+          onPay={(payments) => {
+            if (isDraft && isStaleCurrentCartDraft(o.id)) {
+              toast.warning("Savat o'zgargan — to'lashdan oldin Sotuv bo'limida qoralamani yangilang")
+              onGoToSale?.()
+              return
             }
-            onCancel={close}
-            onSubmit={(v) => {
-              if (panel !== 'resell') {
-                run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)
-                return
-              }
-              const oldDraft = useCart.getState().draft
-              action.mutate(
-                { order: o, action: { kind: 'refund', ...v } },
-                {
-                  onSuccess: () => {
-                    const proceed = () => {
-                      toast.success('Qaytarildi — tovarlar savatga yuklandi')
-                      onResell?.(o, v.lines)
-                    }
-                    if (!oldDraft) {
+            pay.mutate(
+              { orderId: o.id, payments },
+              {
+                onSuccess: (r) => {
+                  if (isDraft && useCart.getState().draft?.id === o.id) useCart.getState().reset()
+                  done(
+                    r.change && toTiyin(r.change) > 0n ? `To'landi. Qaytim: ${formatMoney(r.change)}` : "To'landi",
+                    r,
+                  )
+                },
+              },
+            )
+          }}
+        />
+      </Modal>
+      <Modal open={panel === 'deposit'} onClose={closeModal} size="sm" title="Depozit qo'shish" description={who}>
+        <DepositForm
+          order={o}
+          methods={methods}
+          pending={action.isPending}
+          error={action.error ? errorMessage(action.error) : null}
+          submitLabel="Depozitni olish"
+          onSubmit={(v) => run({ kind: 'deposit', ...v }, () => 'Depozit qabul qilindi')}
+        />
+      </Modal>
+      <Modal
+        open={panel === 'refund' || panel === 'resell'}
+        onClose={closeModal}
+        size="lg"
+        title={panel === 'resell' ? 'Qaytarib, qayta sotish' : 'Qaytarish'}
+        description={
+          panel === 'resell'
+            ? `${who}. Avval pul qaytariladi, keyin shu tovarlar savatga tushadi va yangi chek bilan to'lanadi`
+            : who
+        }
+      >
+        <RefundForm
+          order={o}
+          methods={methods}
+          pending={action.isPending || cancelDraft.isPending}
+          error={action.error ? errorMessage(action.error) : null}
+          submitLabel={panel === 'resell' ? 'Qaytarish va savatga yuklash' : 'Qaytarish'}
+          onCancel={closeModal}
+          onSubmit={(v) => {
+            if (panel !== 'resell') {
+              run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)
+              return
+            }
+            const oldDraft = useCart.getState().draft
+            action.mutate(
+              { order: o, action: { kind: 'refund', ...v } },
+              {
+                onSuccess: () => {
+                  const proceed = () => {
+                    toast.success('Qaytarildi — tovarlar savatga yuklandi')
+                    onResell?.(o, v.lines)
+                  }
+                  if (!oldDraft) {
+                    proceed()
+                    return
+                  }
+                  cancelDraft.mutate(oldDraft.id, {
+                    onSuccess: proceed,
+                    onError: () => {
+                      toast.warning(`${oldDraft.number} qoralamasini bekor qilib bo'lmadi — Smenalar bo'limidan yoping`)
                       proceed()
-                      return
-                    }
-                    cancelDraft.mutate(oldDraft.id, {
-                      onSuccess: proceed,
-                      onError: () => {
-                        toast.warning(`${oldDraft.number} qoralamasini bekor qilib bo'lmadi — Smenalar bo'limidan yoping`)
-                        proceed()
-                      },
-                    })
-                  },
-                  onError,
+                    },
+                  })
                 },
-              )
-            }}
-          />
-        </PanelBox>
-      )}
-      {panel === 'cancel' && (
-        <PanelBox title="Buyurtmani bekor qilish" onClose={close} disabled={busy}>
-          <CancelForm
-            order={o}
-            methods={cashFirst(methods.filter((m) => m.type !== 'credit'))}
-            pending={action.isPending}
-            error={action.error ? errorMessage(action.error) : null}
-            onSubmit={(methodId) =>
-              run({ kind: 'cancel', method_id: methodId }, () =>
-                toTiyin(o.deposit_total) > 0n ? 'Bekor qilindi, depozit qaytarildi' : 'Bekor qilindi',
-              )
-            }
-          />
-        </PanelBox>
-      )}
+                onError,
+              },
+            )
+          }}
+        />
+      </Modal>
+      <Modal open={panel === 'cancel'} onClose={closeModal} size="sm" title="Buyurtmani bekor qilish" description={who}>
+        <CancelOrderForm
+          order={o}
+          methods={methods}
+          pending={action.isPending}
+          error={action.error ? errorMessage(action.error) : null}
+          onCancel={closeModal}
+          onSubmit={(methodId) =>
+            run({ kind: 'cancel', method_id: methodId }, () =>
+              deposit > 0n ? 'Bekor qilindi, depozit qaytarildi' : 'Bekor qilindi',
+            )
+          }
+        />
+      </Modal>
     </Card>
   )
 }
 
-function PanelBox({
-  title,
-  onClose,
-  disabled,
-  children,
-}: {
-  title: string
-  onClose: () => void
-  disabled: boolean
-  children: React.ReactNode
-}) {
-  const id = useId()
+/** One figure of the order's money; `main` is the one the cashier says out loud. */
+function Sum({ label, value, main = false, warn = false }: { label: string; value: string; main?: boolean; warn?: boolean }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-md border border-line bg-paper p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h4 id={id} className="font-semibold text-ink">
-          {title}
-        </h4>
-        <Button variant="ghost" size="sm" onClick={onClose} disabled={disabled}>
-          Yopish
-        </Button>
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function CancelForm({
-  order,
-  methods,
-  pending,
-  error,
-  onSubmit,
-}: {
-  order: Order
-  methods: Register['methods']
-  pending: boolean
-  error: string | null
-  onSubmit: (methodId: string | undefined) => void
-}) {
-  const refund = toTiyin(order.deposit_total) > 0n
-  const [methodId, setMethodId] = useState(methods[0]?.id ?? '')
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    onSubmit(refund ? methodId : undefined)
-  }
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3 text-sm">
-      {refund ? (
-        <>
-          <p>
-            Mijozga depozit qaytariladi: <strong className="tabular-nums">{formatMoney(order.deposit_total)}</strong>
-          </p>
-          <Select
-            label="Qaytarish usuli"
-            value={methodId}
-            onChange={setMethodId}
-            options={methods.map((m) => ({ value: m.id, label: m.name }))}
-          />
-        </>
-      ) : (
-        <p>Buyurtma bekor qilinadi. Bu amalni qaytarib bo'lmaydi.</p>
-      )}
-      {error && <Alert>{error}</Alert>}
-      <Button
-        type="submit"
-        variant="destructive"
-        loading={pending}
-        disabled={refund && !methodId}
-        className="self-start"
+    <div className="flex flex-col">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd
+        className={`font-semibold whitespace-nowrap ${main ? 'text-2xl leading-tight' : 'text-base'} ${warn ? 'text-warn' : 'text-ink'}`}
       >
-        {refund ? 'Bekor qilish va depozitni qaytarish' : 'Bekor qilish'}
-      </Button>
-    </form>
+        {value}
+      </dd>
+    </div>
   )
 }

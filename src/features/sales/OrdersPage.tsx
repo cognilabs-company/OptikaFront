@@ -101,7 +101,7 @@ export function OrdersPage() {
                   <th className={TH}>Raqam</th>
                   <th className={TH}>Sana</th>
                   {showBranch && <th className={TH}>Filial</th>}
-                  <th className={TH}>Kassir</th>
+                  <th className={TH}>Sotuvchi</th>
                   <th className={TH}>Mijoz</th>
                   <th className={TH}>Holat</th>
                   <th className={`${TH} ${NUM}`}>Jami</th>

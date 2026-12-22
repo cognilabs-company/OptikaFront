@@ -53,9 +53,10 @@ export function ProductSearch({ register, active }: { register: Register; active
   const listId = `${id}-list`
   const optionId = (vid: string) => `${id}-opt-${vid}`
 
-  // back on the sale tab, unlocked after checkout, or a new sale started: ready for the next scan
+  // back on the sale tab, unlocked after checkout, or a new sale started: ready for the next scan. Not over the
+  // "paid" card: its Enter (new sale) and P (receipt) would be typed in here; a scan is caught without focus
   useEffect(() => {
-    if (active) inputRef.current?.focus()
+    if (active && !useCart.getState().done) inputRef.current?.focus()
   }, [active, saleNo])
 
   // close the dropdown when clicking/tapping outside the search box

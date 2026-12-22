@@ -131,20 +131,20 @@ export async function printReceipt(orderId: string): Promise<PrintResult> {
  */
 export function useReceiptPrinter() {
   const running = useRef(false)
-  const [pending, setPending] = useState(false)
+  const [pendingId, setPendingId] = useState<string | null>(null)
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
   const print = useCallback(async (orderId: string) => {
     if (running.current) return
     running.current = true
-    setPending(true)
+    setPendingId(orderId)
     setBlockedUrl(null)
     try {
       const res = await printReceipt(orderId)
       if (res === 'blocked') setBlockedUrl(receiptUrl(orderId))
     } finally {
       running.current = false
-      setPending(false)
+      setPendingId(null)
     }
   }, [])
-  return { print, pending, blockedUrl }
+  return { print, pendingId, blockedUrl }
 }

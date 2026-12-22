@@ -21,7 +21,7 @@ async function openPos(page: Page) {
   await menu(page).getByRole('link', { name: 'Kassa' }).click()
   const openBtn = page.getByRole('button', { name: 'Smenani ochish' })
   const sale = page.getByRole('tab', { name: 'Sotuv' })
-  await expect(openBtn.or(sale)).toBeVisible()
+  await expect(openBtn.or(sale)).toBeVisible({ timeout: 20_000 }) // the first load on a slow PC
   if (await openBtn.isVisible()) {
     await page.getByLabel("Boshlang'ich naqd (so'm)").fill('100 000')
     await openBtn.click()
@@ -96,8 +96,12 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
 
   const done = page.getByRole('status').filter({ hasText: "To'landi" })
   await expect(done).toContainText("27 500 so'm")
-  const href = await page.getByRole('link', { name: 'Chekni chop etish' }).getAttribute('href')
-  const receipt = await page.request.get(href ?? '')
+  const opened = page.context().waitForEvent('page') // no print agent on the test PC: the receipt opens in a tab
+  await page.getByRole('button', { name: 'Chekni chop etish' }).click()
+  const tab = await opened
+  await tab.waitForURL(/\/receipt$/)
+  const receipt = await page.request.get(tab.url())
+  await tab.close()
   expect(receipt.status()).toBe(200)
   expect(await receipt.text()).toContain('Ray-Ban')
   expect(receipt.headers()['content-security-policy']).toContain("default-src 'none'")
@@ -363,7 +367,7 @@ test("oldindan buyurtma: depozit, tayyor, olib ketishda qolganini to'lash", asyn
 
   await detail.getByRole('button', { name: "Qolganini to'lash va berish" }).click()
   await detail.getByRole('button', { name: /^Naqd/ }).click()
-  await detail.getByRole('button', { name: "To'lash" }).click()
+  await detail.getByRole('dialog').getByRole('button', { name: "To'lash" }).click()
   await expect(detail.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
   await expect(detail).toContainText('Yakunlangan')
 })
@@ -402,13 +406,13 @@ test("qaytarish: menejer sotuvni qisman qaytaradi, tovar omborga qaytadi", async
   const detail = page.getByRole('article')
   await detail.getByRole('button', { name: 'Qaytarish', exact: true }).click()
   const form = detail.getByRole('form', { name: 'Qaytarish' })
-  await form.getByRole('button', { name: 'Hammasini qaytarish' }).click()
+  await expect(form.getByLabel(/Kids.*: qaytariladigan soni/)).toHaveValue('1') // the only piece is already chosen
   await expect(form.getByRole('button', { name: 'Qaytarish', exact: true })).toBeDisabled() // reason required
   await form.getByLabel('Sabab').fill("O'lcham mos kelmadi")
   await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
   await answerConfirm(page)
   await expect(detail.getByRole('status').filter({ hasText: /Qaytarish rasmiylashtirildi: R/ })).toBeVisible()
-  await expect(detail.getByRole('link', { name: 'Qaytarish cheki' })).toBeVisible()
+  await expect(detail.getByRole('button', { name: 'Qaytarish chekini chop etish' })).toBeVisible()
   await expect(detail).toContainText('Qaytarilgan: 1')
   await expect(detail.getByRole('button', { name: 'Qaytarish', exact: true })).toHaveCount(0) // nothing left
   expect(await stockQty(baseURL ?? '', 'CHL', 'Kids')).toBe(before)

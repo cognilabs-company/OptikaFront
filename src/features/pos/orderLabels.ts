@@ -48,3 +48,8 @@ export const PAYMENT_KIND: Record<Payment['kind'], string> = {
 export function cashFirst(methods: PayMethod[]): PayMethod[] {
   return [...methods].sort((a, b) => Number(a.type !== 'cash') - Number(b.type !== 'cash'))
 }
+
+/** A receipt is proof of money taken or given back: a draft has none yet, a cancelled order must not look paid. */
+export function hasReceipt(o: Pick<Order, 'status'>): boolean {
+  return o.status !== 'draft' && o.status !== 'cancelled'
+}

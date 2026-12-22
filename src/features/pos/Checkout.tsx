@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { useMe } from '@/api/auth'
@@ -6,7 +6,7 @@ import { errorMessage, httpStatus } from '@/api/errors'
 import { draftState, useCancelDraft, useHoldOrder, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
-import { IconCheck, IconClock, IconClose, IconPlus, IconPrinter, IconWallet } from '@/components/icons'
+import { IconCheck, IconClock, IconClose, IconPlus, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
 import { lineIsValid, useCanDiscount } from '@/features/pos/cartRules'
@@ -14,6 +14,8 @@ import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
 import { Segmented } from '@/components/Segmented'
+import { outOfReach, useMoneyHotkeys } from '@/features/pos/moneyHotkeys'
+import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { cartSignature, useCart } from '@/features/pos/cartStore'
 import { confirmAction } from '@/lib/confirm'
 import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from '@/features/pos/discount'
@@ -170,8 +172,7 @@ export function Checkout({ register, session }: { register: Register; session: S
   useEffect(() => {
     if (done || fresh || !cartOk || needNote || save.isPending) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'F9') return
-      if (document.querySelector('dialog[open]')) return
+      if (e.key !== 'F9' || outOfReach(document.getElementById('pos-panel-sale'))) return
       e.preventDefault()
       toPayment()
     }
@@ -414,6 +415,7 @@ export function PaymentForm({
   onPay: (payments: { method_id: string; amount: string }[]) => void
 }) {
   const problemId = useId()
+  const form = useRef<HTMLFormElement>(null)
   const posMode = useUi((s) => s.posMode)
   const sorted = [...methods].sort((a, b) => METHOD_ORDER[a.type] - METHOD_ORDER[b.type])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -476,42 +478,27 @@ export function PaymentForm({
   }
 
   // F1–F4 shortcuts (Billz style) for instant single-tap / hotkey payment selection; F10 submits payment
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
-      if (e.key === 'F10') {
-        if (problem !== null || pending) return
-        e.preventDefault()
-        onPay(parsed.filter((p) => p.value > 0n).map((p) => ({ method_id: p.m.id, amount: fromTiyin(p.value) })))
-        return
-      }
-      const match = /^F([1-4])$/.exec(e.key)
-      if (!match) return
-      const idx = Number(match[1]) - 1
-      const m = sorted[idx]
-      if (!m) return
-      if (m.type === 'credit' && !hasCustomer) return
-      e.preventDefault()
-      addOrFillMethod(m)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+  useMoneyHotkeys(form, (i) => {
+    const m = sorted[i]
+    if (m && (m.type !== 'credit' || hasCustomer)) addOrFillMethod(m)
   })
 
   const activeRows = parsed.filter((p) => p.active)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (problem) return
+    if (problem || pending) return
     onPay(parsed.filter((p) => p.value > 0n).map((p) => ({ method_id: p.m.id, amount: fromTiyin(p.value) })))
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-2.5">
+    <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-2.5">
       {/* Header: Total vs Remaining (stacked rows prevent overlap on narrow POS monoblocks) */}
       <div className="flex flex-col gap-1 rounded-lg border border-line-soft bg-paper px-3 py-2 tabular-nums">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="min-w-0 truncate text-xs text-muted">Jami ({order.number})</span>
+          <span className="min-w-0 truncate text-xs text-muted">
+            {toTiyin(order.deposit_total) > 0n ? "To'lanadi" : 'Jami'} ({order.number})
+          </span>
           <output className="shrink-0 text-base font-bold leading-tight whitespace-nowrap text-ink sm:text-lg" aria-live="polite">
             {formatMoney(due)}
           </output>
@@ -539,6 +526,7 @@ export function PaymentForm({
             <button
               key={m.id}
               type="button"
+              data-autofocus={idx === 0 || undefined} // in a dialog the keyboard starts here
               aria-pressed={isSelected}
               disabled={disabledCredit}
               title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : m.name}
@@ -692,10 +680,11 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
   const pre = order.status === 'preorder_open' || order.status === 'preorder_ready'
   const printer = useReceiptPrinter()
   const { print } = printer
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (document.querySelector('dialog[open]')) return
+      if (outOfReach(box.current)) return // P on another tab must not print this receipt
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.key === 'p' || e.key === 'P') {
@@ -707,7 +696,7 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [order.id, print])
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-ok bg-ok-soft p-4 tabular-nums" role="status">
+    <div ref={box} className="flex flex-col gap-3 rounded-lg border border-ok bg-ok-soft p-4 tabular-nums" role="status">
       <div className="flex items-center gap-2 text-lg font-semibold text-ok">
         <IconCheck size={22} />
         {pre ? `Oldindan buyurtma qabul qilindi: ${order.number}` : `To'landi: ${order.number}`}
@@ -732,19 +721,16 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
           <span className="text-2xl">{formatMoney(order.change)}</span>
         </div>
       )}
-      <Button
-        variant="secondary"
+      <ReceiptButton
+        order={order}
+        printer={printer}
         size="lg"
-        loading={printer.pending}
-        icon={<IconPrinter size={18} />}
-        onClick={() => void print(order.id)}
         className="touch-manipulation text-sm font-semibold active:scale-[0.98]"
       >
-        {printer.pending ? 'Chop etilmoqda…' : 'Chekni chop etish'}
         <kbd className="ml-1 hidden rounded-sm border border-line bg-paper px-1.5 py-0.5 text-xs leading-none font-medium text-muted sm:inline">
           P
         </kbd>
-      </Button>
+      </ReceiptButton>
       {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
       <Button size="lg" onClick={onNext} autoFocus className="h-14 w-full touch-manipulation text-lg font-semibold active:scale-[0.98]">
         Yangi sotuv

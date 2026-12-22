@@ -1,16 +1,18 @@
 import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
-import { receiptUrl, useOrder } from '@/api/pos'
+import { useOrder } from '@/api/pos'
 import { useReturnsOf, useSaleMethods } from '@/api/sales'
-import { IconPrinter } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { ScrollArea } from '@/components/ScrollArea'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, DefinitionList, ErrorState, PageSpinner } from '@/components/ui'
-import { PAYMENT_KIND, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
+import { PAYMENT_KIND, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { toMilli, toTiyin } from '@/lib/money'
 import { formatPhone } from '@/lib/phone'
+import { useReceiptPrinter } from '@/lib/receiptPrinter'
 
 /**
  * One order, read-only: lines with discounts, payments, and its returns (or the sale it returns).
@@ -27,6 +29,7 @@ export function OrderView({
 }) {
   const q = useOrder(orderId)
   const o = q.data
+  const printer = useReceiptPrinter()
   const methods = useSaleMethods().data ?? []
   const branches = useBranches().data ?? []
   const returns = useReturnsOf(orderId, o?.order_type === 'sale')
@@ -42,22 +45,14 @@ export function OrderView({
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
             {toTiyin(o.due_amount) > 0n && <Badge tone="warn">Nasiyaga yozilgan: {formatMoney(o.due_amount)}</Badge>}
-            {o.status !== 'draft' && (
-              <a
-                href={receiptUrl(o.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-coat hover:underline"
-              >
-                <IconPrinter size={16} /> Chek
-              </a>
-            )}
+            {hasReceipt(o) && <ReceiptButton order={o} printer={printer} size="sm" className="ml-auto" />}
           </div>
+          {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
           <DefinitionList
             items={[
               { label: 'Sana', value: formatDateTime(o.completed_at ?? o.created_at) },
               { label: 'Filial', value: branches.find((b) => b.id === o.branch_id)?.name ?? '—' },
-              { label: 'Kassir', value: o.seller_name ?? '—' },
+              { label: 'Sotuvchi', value: o.seller_name ?? '—' },
               {
                 label: 'Mijoz',
                 value: o.customer_name ? `${o.customer_name}${o.customer_phone ? ` · ${formatPhone(o.customer_phone)}` : ''}` : '—',
