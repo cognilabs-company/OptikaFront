@@ -67,10 +67,7 @@ export function useRestoreFullscreen(enabled: boolean) {
       window.clearTimeout(timer)
       window.removeEventListener('click', onGesture, true)
       window.removeEventListener('keydown', onGesture, true)
-      document.removeEventListener('fullscreenchange', onChange)
-    }
-    const onChange = () => {
-      if (document.fullscreenElement) stop()
+      document.removeEventListener('fullscreenchange', stop)
     }
     // after the click's own handlers: if it was "ERP ga qaytish", `stop` has already cancelled this
     const onGesture = () => {
@@ -79,7 +76,9 @@ export function useRestoreFullscreen(enabled: boolean) {
     }
     window.addEventListener('click', onGesture, true)
     window.addEventListener('keydown', onGesture, true)
-    document.addEventListener('fullscreenchange', onChange)
+    // any change means it was entered. Do not look at fullscreenElement: on a busy PC the event comes late, when the
+    // user may have left already, and the next click would throw them back in
+    document.addEventListener('fullscreenchange', stop)
     if (document.fullscreenElement) stop()
     else {
       void enterFullscreen()

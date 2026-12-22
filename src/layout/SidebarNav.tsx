@@ -258,6 +258,7 @@ function RailFlyout({
   const anchor = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const hoverTimer = useRef<number>(0)
+  const pressedBy = useRef('')
   const menuId = useId()
 
   useEffect(() => {
@@ -285,8 +286,23 @@ function RailFlyout({
     hoverTimer.current = window.setTimeout(() => setOpen(v), v ? 120 : 220)
   }
 
+  const onEnter = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse') hover(true)
+  }
+  const onLeave = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse') hover(false)
+  }
+
+  // a mouse has already opened the panel by hovering: its click keeps it open (toggling would close it under the
+  // pointer, and the button looks dead). A finger or the keyboard has no hover, so there a press opens and closes.
+  const onPress = (e: React.MouseEvent) => {
+    window.clearTimeout(hoverTimer.current)
+    const mouse = e.detail > 0 && pressedBy.current === 'mouse' // detail 0: Enter or Space
+    setOpen((o) => mouse || !o)
+  }
+
   return (
-    <div onPointerEnter={(e) => e.pointerType === 'mouse' && hover(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && hover(false)}>
+    <div onPointerEnter={onEnter} onPointerLeave={onLeave}>
       <button
         ref={anchor}
         type="button"
@@ -295,19 +311,23 @@ function RailFlyout({
         aria-controls={open ? menuId : undefined}
         aria-current={active ? 'page' : undefined}
         title={n.label}
-        onClick={() => setOpen((o) => !o)}
+        onPointerDown={(e) => {
+          pressedBy.current = e.pointerType
+        }}
+        onClick={onPress}
         className={`${ROW} justify-center px-0 ${accent}`}
       >
         {bar}
         {icon}
         <span className="sr-only">{n.label}</span>
       </button>
-      <RailPanel anchor={anchor} panel={panel} open={open} menuId={menuId} title={n.label} onPointerEnter={() => hover(true)} onPointerLeave={() => hover(false)}>
+      <RailPanel anchor={anchor} panel={panel} open={open} menuId={menuId} title={n.label} rows={kids.length} onPointerEnter={onEnter} onPointerLeave={onLeave}>
         {kids.map((c) => (
           <ChildLink
             key={c.to}
             child={c}
             onNavigate={() => {
+              window.clearTimeout(hoverTimer.current) // a pending hover must not open it again
               setOpen(false)
               onNavigate()
             }}
@@ -324,6 +344,7 @@ function RailPanel({
   open,
   menuId,
   title,
+  rows,
   children,
   onPointerEnter,
   onPointerLeave,
@@ -333,9 +354,10 @@ function RailPanel({
   open: boolean
   menuId: string
   title: string
+  rows: number
   children: React.ReactNode
-  onPointerEnter: () => void
-  onPointerLeave: () => void
+  onPointerEnter: (e: React.PointerEvent) => void
+  onPointerLeave: (e: React.PointerEvent) => void
 }) {
   // to the right of the rail; portalled (the sidebar's transform and scroll box would clip a fixed child)
   const [rect, setRect] = useState<DOMRect | null>(null)
@@ -347,14 +369,17 @@ function RailPanel({
     return () => cancelAnimationFrame(id)
   }, [open, anchor])
   if (!open || !rect) return null
+  // beside its icon, but moved up as far as needed to keep the last page on a low screen
+  const height = 48 + rows * 32 // heading and padding + h-8 links
+  const top = Math.max(8, Math.min(rect.top - 8, window.innerHeight - height - 8))
   return createPortal(
     <div
       ref={panel}
       id={menuId}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      className="fixed z-50 w-60 animate-rise rounded-lg border border-line bg-surface p-2 shadow-pop"
-      style={{ left: rect.right + 10, top: Math.min(rect.top - 8, window.innerHeight - 320) }}
+      className="fixed z-50 max-h-[calc(100dvh-1rem)] w-60 animate-rise overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-pop"
+      style={{ left: rect.right + 10, top }}
     >
       <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">{title}</p>
       <div className="ml-3 border-l border-line pl-2">{children}</div>
