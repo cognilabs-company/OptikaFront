@@ -18,6 +18,7 @@ import { usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { NewCustomerModal } from './NewCustomerModal'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 export function CustomersPage() {
   const me = useMe().data
@@ -119,7 +120,7 @@ export function CustomersPage() {
                   <td className={`${TD} whitespace-nowrap`}>
                     {c.phone ? (
                       <a className="hover:underline" href={`tel:${c.phone}`}>
-                        {c.phone}
+                        {formatPhone(c.phone)}
                       </a>
                     ) : (
                       '—'

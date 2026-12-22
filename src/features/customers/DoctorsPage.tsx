@@ -22,6 +22,8 @@ import {
   TextAreaField,
   TextField,
 } from '@/components/ui'
+import { PhoneField } from '@/components/PhoneField'
+import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
@@ -140,7 +142,7 @@ export function DoctorsPage() {
                   </td>
                   <td className={TD}>{d.clinic ?? '—'}</td>
                   <td className={`${TD} whitespace-nowrap`}>
-                    {d.phone ? <a href={`tel:${d.phone}`}>{d.phone}</a> : '—'}
+                    {d.phone ? <a href={`tel:${d.phone}`}>{formatPhone(d.phone)}</a> : '—'}
                   </td>
                   <td className={TD}>
                     {d.branch_ids.length === 0 ? (
@@ -208,6 +210,8 @@ function DoctorModal({ doctor, onClose }: { doctor: DoctorRow | null; onClose: (
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft.full_name.trim()) return setLocal('F.I.Sh.ni kiriting')
+    const badPhone = phoneError(draft.phone)
+    if (badPhone) return setLocal(badPhone)
     setLocal(null)
     save.mutate(
       {
@@ -229,7 +233,7 @@ function DoctorModal({ doctor, onClose }: { doctor: DoctorRow | null; onClose: (
     <Modal open onClose={() => void close()} title={doctor ? 'Shifokorni tahrirlash' : 'Yangi shifokor'}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <TextField label="F.I.Sh." value={draft.full_name} onChange={(e) => set('full_name', e.target.value)} error={fail?.fields.full_name} required />
-        <TextField label="Telefon" type="tel" value={draft.phone} onChange={(e) => set('phone', e.target.value)} error={fail?.fields.phone} />
+        <PhoneField label="Telefon" value={draft.phone} onChange={(v) => set('phone', v)} error={fail?.fields.phone} />
         <TextField label="Klinika" value={draft.clinic} onChange={(e) => set('clinic', e.target.value)} />
         <fieldset className="flex flex-col gap-2">
           <legend className={LABEL}>Qaysi filiallarda ishlaydi</legend>

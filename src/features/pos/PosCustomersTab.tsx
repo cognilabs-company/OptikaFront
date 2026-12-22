@@ -11,6 +11,7 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Checkbox, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { formatDateTimeShort, formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
+import { formatPhone } from '@/lib/phone'
 
 /** In-POS Customers summary: order count, total spent, current debt; clicking opens that customer's orders. */
 export function PosCustomersTab({
@@ -92,7 +93,7 @@ export function PosCustomersTab({
                       {c.full_name}
                     </button>
                   </td>
-                  <td className={`${TD} whitespace-nowrap text-muted tabular-nums`}>{c.phone ?? '—'}</td>
+                  <td className={`${TD} whitespace-nowrap text-muted tabular-nums`}>{c.phone ? formatPhone(c.phone) : '—'}</td>
                   <td className={`${TD} ${NUM}`}>{c.orders}</td>
                   <td className={`${TD} ${NUM} font-semibold text-ink`}>{formatMoney(c.amount)}</td>
                   <td className={`${TD} ${NUM} ${Number(c.debt) > 0 ? 'font-semibold text-danger' : 'text-muted'}`}>

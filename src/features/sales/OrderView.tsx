@@ -10,6 +10,7 @@ import { Badge, DefinitionList, ErrorState, PageSpinner } from '@/components/ui'
 import { PAYMENT_KIND, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { toMilli, toTiyin } from '@/lib/money'
+import { formatPhone } from '@/lib/phone'
 
 /**
  * One order, read-only: lines with discounts, payments, and its returns (or the sale it returns).
@@ -59,7 +60,7 @@ export function OrderView({
               { label: 'Kassir', value: o.seller_name ?? '—' },
               {
                 label: 'Mijoz',
-                value: o.customer_name ? `${o.customer_name}${o.customer_phone ? ` · ${o.customer_phone}` : ''}` : '—',
+                value: o.customer_name ? `${o.customer_name}${o.customer_phone ? ` · ${formatPhone(o.customer_phone)}` : ''}` : '—',
               },
               ...(o.doctor_name ? [{ label: 'Shifokor', value: o.doctor_name }] : []),
               ...(o.note ? [{ label: 'Izoh', value: o.note }] : []),

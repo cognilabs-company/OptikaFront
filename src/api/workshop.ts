@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api } from '@/api/client'
 import type { Employee, Exam, Page, Schemas } from '@/api/types'
+import { searchText } from '@/lib/phone'
 
 export type Job = Schemas['JobOut']
 export type JobStatus = Schemas['JobStatus']
@@ -45,7 +46,7 @@ export const workshopKeys = {
 const params = (f: JobFilter) => ({
   branch_id: f.branchId || undefined,
   master_id: f.masterId || undefined,
-  q: f.q || undefined,
+  q: searchText(f.q) || undefined,
 })
 
 /** Jobs that are still being worked on (every status except delivered/cancelled): the board's first five columns. */

@@ -4,7 +4,9 @@ import { useMe } from '@/api/auth'
 import { type Branch, useAllBranches, useSaveBranch } from '@/api/settings'
 import { IconBuilding, IconEdit, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
 
 import { FormModal, SectionBar } from './form'
@@ -57,7 +59,7 @@ export function BranchesPage() {
                 <tr key={b.id} className={b.is_active ? '' : 'text-muted'}>
                   <td className={`${TD} font-medium`}>{b.code}</td>
                   <td className={TD}>{b.name}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{b.phone ?? '—'}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{b.phone ? formatPhone(b.phone) : '—'}</td>
                   <td className={TD}>{b.address ?? '—'}</td>
                   <td className={TD}>{b.working_hours ?? '—'}</td>
                   <td className={TD}>
@@ -115,6 +117,10 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
     const lon = v.lon.trim() === '' ? null : decimalOrNull(v.lon)
     if (v.lat.trim() !== '' && lat === null) errs.lat = "Son kiriting (masalan 41.311081)"
     if (v.lon.trim() !== '' && lon === null) errs.lon = "Son kiriting (masalan 69.240562)"
+    const badPhone = phoneError(v.phone)
+    if (badPhone) errs.phone = badPhone
+    const badPhone2 = phoneError(v.phone2)
+    if (badPhone2) errs.phone2 = badPhone2
     setLocal(errs)
     if (Object.keys(errs).length) return
     const common = {
@@ -146,8 +152,8 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Kod" value={v.code} onChange={(e) => set('code', e.target.value)} error={fe.code} disabled={Boolean(branch)} hint={branch ? "Kod keyin o'zgartirilmaydi" : undefined} />
         <TextField label="Nomi" value={v.name} onChange={(e) => set('name', e.target.value)} error={fe.name} />
-        <TextField label="Telefon" value={v.phone} onChange={(e) => set('phone', e.target.value)} error={fe.phone} inputMode="tel" />
-        <TextField label="Qo'shimcha telefon" value={v.phone2} onChange={(e) => set('phone2', e.target.value)} error={fe.phone2} inputMode="tel" />
+        <PhoneField label="Telefon" value={v.phone} onChange={(x) => set('phone', x)} error={fe.phone} />
+        <PhoneField label="Qo'shimcha telefon" value={v.phone2} onChange={(x) => set('phone2', x)} error={fe.phone2} />
       </div>
       <TextField label="Manzil" value={v.address} onChange={(e) => set('address', e.target.value)} error={fe.address} />
       <div className="grid gap-4 sm:grid-cols-2">

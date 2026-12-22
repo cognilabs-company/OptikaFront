@@ -7,7 +7,9 @@ import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { formatPhone, phoneError } from '@/lib/phone'
 import { formatMoney, formatPercent } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
@@ -99,7 +101,7 @@ export function EmployeesPage() {
                   <td className={`${TD} font-medium`}>{e.full_name}</td>
                   <td className={TD}>{POSITION_LABEL[e.position] ?? e.position}</td>
                   <td className={TD}>{branchName(e.branch_id)}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{e.phone ?? '—'}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{e.phone ? formatPhone(e.phone) : '—'}</td>
                   <td className={`${TD} ${NUM}`}>{formatPercent(e.seller_commission_pct)}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(e.kpi_monthly_target)}</td>
                   <td className={TD}>{e.has_pin ? 'Bor' : '—'}</td>
@@ -155,6 +157,8 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
     const target = decimalOrNull(v.kpi_monthly_target)
     if (pct === null || Number(pct) < 0 || Number(pct) > 100) errs.seller_commission_pct = '0 dan 100 gacha son kiriting'
     if (target === null || Number(target) < 0) errs.kpi_monthly_target = "0 yoki undan katta son kiriting"
+    const badPhone = phoneError(v.phone)
+    if (badPhone) errs.phone = badPhone
     setLocal(errs)
     if (Object.keys(errs).length || pct === null || target === null) return
     const body = {
@@ -184,7 +188,7 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="F.I.Sh." value={v.full_name} onChange={(e) => set('full_name', e.target.value)} error={fe.full_name} />
-        <TextField label="Telefon" value={v.phone} onChange={(e) => set('phone', e.target.value)} error={fe.phone} inputMode="tel" />
+        <PhoneField label="Telefon" value={v.phone} onChange={(x) => set('phone', x)} error={fe.phone} />
         <Select label="Lavozim" value={v.position} onChange={(x) => set('position', x as Position)} options={Object.entries(POSITION_LABEL).map(([k, l]) => ({ value: k, label: l }))} />
         <Select label="Filial" value={v.branch_id} onChange={(x) => set('branch_id', x)} error={fe.branch_id} options={(branches.data ?? []).filter((b) => b.is_active || b.id === v.branch_id).map((b) => ({ value: b.id, label: b.name }))} />
         <TextField

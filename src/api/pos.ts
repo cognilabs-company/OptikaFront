@@ -21,6 +21,7 @@ import type {
   Variant,
 } from '@/api/types'
 import { toMilli, toTiyin } from '@/lib/money'
+import { searchText } from '@/lib/phone'
 
 export const posKeys = {
   registers: (branchId: string) => ['pos', 'registers', branchId] as const,
@@ -378,7 +379,7 @@ export function useOrders(f: OrderFilter) {
           signal,
           params: {
             branch_id: f.branchId,
-            q: f.q || undefined,
+            q: searchText(f.q) || undefined,
             customer_id: f.customerId || undefined,
             preorder: f.view === 'preorders' || undefined,
             date_from: f.dateFrom || undefined,
@@ -586,7 +587,7 @@ export function useOrderGroups(groupBy: string, f: Omit<OrderFilter, 'offset'>, 
           params: {
             group_by: groupBy,
             branch_id: f.branchId,
-            q: f.q || undefined,
+            q: searchText(f.q) || undefined,
             customer_id: f.customerId || undefined,
             preorder: f.view === 'preorders' || undefined,
             date_from: f.dateFrom || undefined,
@@ -621,7 +622,7 @@ export function usePaymentGroups(
             date_from: f.dateFrom || undefined,
             date_to: f.dateTo || undefined,
             method_id: f.methodId || undefined,
-            q: f.q || undefined,
+            q: searchText(f.q) || undefined,
           },
         })
       ).data,
@@ -644,7 +645,7 @@ export function useCustomerTotals(
           signal,
           params: {
             branch_id: f.branchId,
-            q: f.q || undefined,
+            q: searchText(f.q) || undefined,
             in_debt: f.inDebt ? true : undefined,
             limit: CUSTOMERS_SUMMARY_PAGE,
             offset: f.offset,

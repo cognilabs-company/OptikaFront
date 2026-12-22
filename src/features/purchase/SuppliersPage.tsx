@@ -8,11 +8,13 @@ import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextAreaField, TextField } from '@/components/ui'
 import { ErrorAlert, FormFooter } from '@/features/accounting/common'
 import { useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { formatMoney } from '@/lib/format'
+import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSearchParam } from '@/lib/urlParams'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -82,7 +84,7 @@ export function SuppliersPage() {
                   <tr key={s.id}>
                     <td className={`${TD} font-medium`}>{s.name}</td>
                     <td className={TD}>{s.inn ?? '—'}</td>
-                    <td className={`${TD} whitespace-nowrap`}>{s.phone ?? '—'}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{s.phone ? formatPhone(s.phone) : '—'}</td>
                     <td className={TD}>{s.currency}</td>
                     <td className={`${TD} ${NUM}`}>{s.payment_term_days}</td>
                     <td className={`${TD} ${NUM}`}>
@@ -125,7 +127,8 @@ function SupplierModal({ editing, onClose }: { editing: Supplier | 'new' | null;
     active: s?.is_active ?? true,
   })
   const days = Number(f.days)
-  const valid = f.name.trim().length > 0 && Number.isInteger(days) && days >= 0
+  const daysOk = Number.isInteger(days) && days >= 0
+  const valid = f.name.trim().length > 0 && daysOk && !phoneError(f.phone)
   const submit = () => {
     const body: SupplierIn = {
       name: f.name.trim(),
@@ -152,12 +155,12 @@ function SupplierModal({ editing, onClose }: { editing: Supplier | 'new' | null;
         <TextField label="Nomi" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="INN" value={f.inn} onChange={(e) => setF({ ...f, inn: e.target.value })} />
-          <TextField label="Telefon" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+          <PhoneField label="Telefon" value={f.phone} onChange={(phone) => setF({ ...f, phone })} />
         </div>
         <TextField label="Manzil" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Select label="Asosiy valyuta" value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
-          <TextField label="To'lov muddati (kun)" inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} error={valid || f.days === '' ? undefined : "Butun son kiriting"} />
+          <TextField label="To'lov muddati (kun)" inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} error={daysOk || f.days === '' ? undefined : "Butun son kiriting"} />
         </div>
         <TextAreaField label="Izoh" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         <Checkbox label="Faol" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />

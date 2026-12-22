@@ -189,11 +189,11 @@ test("kassada yangi mijoz: qidiruvdan qo'shiladi va savatga biriktiriladi", asyn
   await expect(page.getByText('Mijoz topilmadi')).toBeVisible()
   await page.getByRole('button', { name: 'Yangi', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Yangi mijoz' })
-  await expect(dialog.getByLabel('Telefon', { exact: true })).toHaveValue(phone) // what was searched for
+  await expect(dialog.getByLabel('Telefon', { exact: true })).toHaveValue(phone.replace(/^\+998(..)(...)(..)(..)$/, '$1 $2 $3 $4')) // what was searched for
   await dialog.getByLabel('F.I.Sh.').fill("E2E Ko'chadan Kelgan")
   await dialog.getByRole('button', { name: 'Saqlash' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText("E2E Ko'chadan Kelgan")).toBeVisible()
+  await expect(page.getByText("E2E Ko'chadan Kelgan", { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Olib tashlash' }).click()
 })
 

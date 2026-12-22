@@ -22,6 +22,7 @@ import { monthStart, todayIso, weekStart } from '@/lib/dates'
 import { formatDateTimeShort, formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
 import { useUi } from '@/stores/ui'
+import { formatPhone } from '@/lib/phone'
 
 const VIEWS: { id: OrderFilter['view']; label: string }[] = [
   { id: 'all', label: 'Hammasi' },
@@ -238,7 +239,7 @@ function CustomerFilterPicker({
                     className={`mx-1.5 cursor-pointer rounded-sm px-2.5 py-2 text-sm text-ink ${i === active ? 'bg-coat-soft' : ''}`}
                   >
                     <span className="block truncate font-medium">{c.full_name}</span>
-                    {c.phone && <span className="block truncate text-xs text-muted tabular-nums">{c.phone}</span>}
+                    {c.phone && <span className="block truncate text-xs text-muted tabular-nums">{formatPhone(c.phone)}</span>}
                   </li>
                 ))}
               </ul>

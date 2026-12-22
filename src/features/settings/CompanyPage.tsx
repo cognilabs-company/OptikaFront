@@ -4,7 +4,9 @@ import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
 import { useCompanyCard, useSaveCompany } from '@/api/settings'
 import type { Company } from '@/api/settings'
+import { PhoneField } from '@/components/PhoneField'
 import { Alert, Button, Card, CardHeader, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { phoneError } from '@/lib/phone'
 import { toast } from '@/lib/toast'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { hasPerm } from '@/lib/permissions'
@@ -44,6 +46,7 @@ function CompanyForm({ company }: { company: Company }) {
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
+          if (phoneError(phone)) return
           save.mutate(
             { name: name.trim(), inn: orNull(inn), currency: currency.trim(), address: orNull(address), phone: orNull(phone) },
             { onSuccess: () => toast.success("Kompaniya ma'lumotlari saqlandi") },
@@ -54,13 +57,13 @@ function CompanyForm({ company }: { company: Company }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="STIR (INN)" value={inn} onChange={(e) => setInn(e.target.value)} error={fe.inn} disabled={!canEdit} />
           <TextField label="Valyuta kodi" value={currency} onChange={(e) => setCurrency(e.target.value)} error={fe.currency} disabled={!canEdit} />
-          <TextField label="Telefon" value={phone} onChange={(e) => setPhone(e.target.value)} error={fe.phone} disabled={!canEdit} />
+          <PhoneField label="Telefon" value={phone} onChange={setPhone} error={fe.phone} disabled={!canEdit} />
           <TextField label="Manzil" value={address} onChange={(e) => setAddress(e.target.value)} error={fe.address} disabled={!canEdit} />
         </div>
         {save.error && <Alert>{Object.keys(fe).length ? "Maydonlardagi xatolarni tuzating" : errorMessage(save.error)}</Alert>}
         {canEdit && (
           <div>
-            <Button type="submit" loading={save.isPending} disabled={!dirty || !name.trim()}>
+            <Button type="submit" loading={save.isPending} disabled={!dirty || !name.trim() || Boolean(phoneError(phone))}>
               Saqlash
             </Button>
           </div>

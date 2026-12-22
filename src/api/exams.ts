@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api } from '@/api/client'
 import type { Customer, CustomerIn, Exam, ExamIn, ExamStatus, ExamUpdate, Page } from '@/api/types'
+import { searchText } from '@/lib/phone'
 
 export const EXAMS_PAGE = 30
 
@@ -28,7 +29,7 @@ export function useExams(f: ExamFilter) {
           signal,
           params: {
             branch_id: f.branchId,
-            q: f.q || undefined,
+            q: searchText(f.q) || undefined,
             status: f.status || undefined,
             limit: EXAMS_PAGE,
             offset: f.offset,

@@ -15,6 +15,7 @@ import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { formatMoney } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
+import { formatPhone } from '@/lib/phone'
 
 /**
  * Admin correction of a finished order: referring doctor, seller, master, customer, expected date, diagnosis type,
@@ -230,7 +231,7 @@ export function OrderMetaForm({
                     className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-coat-soft"
                   >
                     <span className="font-medium text-ink">{c.full_name}</span>
-                    {c.phone && <span className="text-xs text-muted tabular-nums">{c.phone}</span>}
+                    {c.phone && <span className="text-xs text-muted tabular-nums">{formatPhone(c.phone)}</span>}
                   </button>
                 </li>
               ))}

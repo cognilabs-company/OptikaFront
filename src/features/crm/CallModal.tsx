@@ -11,6 +11,7 @@ import { CALL_STATUS_LABEL, CALL_STATUS_TONE } from '@/features/customers/labels
 import { todayIso } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
 import { confirmDiscard } from '@/lib/unsaved'
+import { formatPhone } from '@/lib/phone'
 
 const RESULTS = ['called', 'no_answer', 'refused', 'postponed', 'wrong_number'] as const
 
@@ -42,7 +43,7 @@ export function CallModal({ lens, onClose }: { lens: LensRow; onClose: () => voi
       open
       onClose={() => void leave()}
       title="Qo'ng'iroq natijasi"
-      description={`${lens.customer}${lens.phone ? `, ${lens.phone}` : ''} — ${lens.product}`}
+      description={`${lens.customer}${lens.phone ? `, ${formatPhone(lens.phone)}` : ''} — ${lens.product}`}
       size="lg"
     >
       <form onSubmit={submit} className="flex flex-col gap-4">

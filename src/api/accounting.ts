@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { api } from '@/api/client'
 import type { Doctor, Employee, Page, Schemas } from '@/api/types'
 import { clean } from '@/features/accounting/helpers'
+import { formatPhone } from '@/lib/phone'
 
 export type GlAccount = Schemas['AccountOut']
 export type GlAccountIn = Schemas['AccountIn']
@@ -216,7 +217,7 @@ export function usePartnerOptions(type: string, q: string) {
     queryFn: async ({ signal }): Promise<PartnerOption[]> => {
       if (type === 'customer') {
         const r = await api.get<Page<Schemas['CustomerOut']>>('/customers', { signal, params: { q, limit: 20 } })
-        return r.data.items.map((c) => ({ value: c.id, label: c.phone ? `${c.full_name} · ${c.phone}` : c.full_name }))
+        return r.data.items.map((c) => ({ value: c.id, label: c.phone ? `${c.full_name} · ${formatPhone(c.phone)}` : c.full_name }))
       }
       if (type === 'supplier') {
         const r = await api.get<Page<Schemas['SupplierOut']>>('/suppliers', { signal, params: { limit: 200 } })

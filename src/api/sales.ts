@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
 import type { Employee, Order, Page, PayMethod, PaymentRow, PaymentTotals, PosOverview, ShiftRow } from '@/api/types'
+import { searchText } from '@/lib/phone'
 
 /** Savdo nuqtasi: read-only lists over every till the user may see (the backend scopes branches). */
 export const SALES_PAGE = 25
@@ -54,7 +55,7 @@ export function useSalesOrders(f: SalesOrderFilter) {
             date_to: opt(f.dateTo),
             seller_id: opt(f.sellerId),
             method_id: opt(f.methodId),
-            q: opt(f.q),
+            q: opt(searchText(f.q)),
             ...KIND_PARAMS[f.kind],
             limit: SALES_PAGE,
             offset: f.offset,

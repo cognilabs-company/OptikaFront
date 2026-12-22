@@ -19,6 +19,7 @@ import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
 import { CallModal } from './CallModal'
 import { BUCKET_LABEL, LENS_STATUS_LABEL, daysTone } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 const STATUSES = Object.keys(LENS_STATUS_LABEL) as LensStatus[]
 
@@ -120,7 +121,7 @@ export function LensesPage() {
                   <td className={`${TD} whitespace-nowrap`}>
                     {l.phone ? (
                       <a className="font-medium text-coat hover:underline" href={`tel:${l.phone}`}>
-                        {l.phone}
+                        {formatPhone(l.phone)}
                       </a>
                     ) : (
                       '—'

@@ -3,10 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { type CustomerFull, type CustomerPatch, useDistricts, useRegions } from '@/api/customers'
 import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
+import { PhoneField } from '@/components/PhoneField'
 import { Select } from '@/components/Select'
 import { Alert, Button, TextAreaField, TextField } from '@/components/ui'
 import { todayIso } from '@/lib/dates'
 import { normalizeAmount, isDecimal } from '@/lib/money'
+import { phoneError } from '@/lib/phone'
 
 import { type FormFail, orNull } from './formErrors'
 import { GENDER_LABEL, LANG_LABEL } from './labels'
@@ -103,6 +105,8 @@ export function CustomerForm({
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft.full_name.trim()) return setLocalError('F.I.Sh.ni kiriting')
+    const badPhone = phoneError(draft.phone) ?? phoneError(draft.phone2)
+    if (badPhone) return setLocalError(badPhone)
     if (!creditValid) return setLocalError("Nasiya limiti noto'g'ri")
     setLocalError(null)
     onSubmit({
@@ -135,22 +139,17 @@ export function CustomerForm({
             required
           />
         </div>
-        <TextField
+        <PhoneField
           label="Telefon"
-          type="tel"
-          inputMode="tel"
-          placeholder="+998 90 123 45 67"
           value={draft.phone}
-          onChange={(e) => set('phone', e.target.value)}
+          onChange={(v) => set('phone', v)}
           error={err('phone')}
-          hint="Raqam +998… ko'rinishiga keltiriladi; u yagona bo'lishi kerak"
+          hint="Har bir mijozning raqami yagona bo'lishi kerak"
         />
-        <TextField
+        <PhoneField
           label="Qo'shimcha telefon"
-          type="tel"
-          inputMode="tel"
           value={draft.phone2}
-          onChange={(e) => set('phone2', e.target.value)}
+          onChange={(v) => set('phone2', v)}
           error={err('phone2')}
         />
         <DateField

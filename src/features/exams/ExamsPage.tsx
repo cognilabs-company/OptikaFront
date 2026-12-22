@@ -16,6 +16,7 @@ import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
 
 import { EXAM_STATUS, EXAM_STATUS_TONE } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 const STATUSES = Object.keys(EXAM_STATUS) as ExamStatus[]
 
@@ -114,7 +115,7 @@ export function ExamsPage() {
                   <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(e.exam_at)}</td>
                   <td className={TD}>
                     <span className="font-medium text-ink">{e.customer_name}</span>
-                    {e.customer_phone && <span className="block text-xs text-muted">{e.customer_phone}</span>}
+                    {e.customer_phone && <span className="block text-xs text-muted">{formatPhone(e.customer_phone)}</span>}
                   </td>
                   <td className={TD}>{e.doctor_name ?? '—'}</td>
                   <td className={TD}>{e.optometrist_name ?? '—'}</td>

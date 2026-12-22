@@ -48,6 +48,7 @@ import { CustomerForm } from './CustomerForm'
 import { formFail } from './formErrors'
 import { CALL_STATUS_LABEL, CALL_STATUS_TONE } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 type TabId = 'info' | 'credit' | 'orders' | 'exams' | 'lenses'
 
@@ -75,7 +76,7 @@ export function CustomerPage() {
         subtitle={
           customer.data && (
             <span className="inline-flex flex-wrap items-center gap-2">
-              {customer.data.phone && <a href={`tel:${customer.data.phone}`}>{customer.data.phone}</a>}
+              {customer.data.phone && <a href={`tel:${customer.data.phone}`}>{formatPhone(customer.data.phone)}</a>}
               {customer.data.telegram_chat_id != null && <Badge tone="ok">Telegram ulangan</Badge>}
               {!customer.data.is_active && <Badge tone="muted">nofaol</Badge>}
             </span>
@@ -116,8 +117,8 @@ function InfoTab({ customer, canEdit }: { customer: CustomerFull; canEdit: boole
         <div className="p-4">
           <DefinitionList
             items={[
-              { label: 'Telefon', value: customer.phone },
-              { label: "Qo'shimcha telefon", value: customer.phone2 },
+              { label: 'Telefon', value: customer.phone && formatPhone(customer.phone) },
+              { label: "Qo'shimcha telefon", value: customer.phone2 && formatPhone(customer.phone2) },
               { label: "Tug'ilgan kun", value: customer.birth_date ? formatDate(customer.birth_date) : null },
               { label: 'Manzil', value: [customer.city, customer.address].filter(Boolean).join(', ') || null },
               { label: 'Izoh', value: customer.note },

@@ -47,6 +47,7 @@ import { monthStart, todayIso } from '@/lib/dates'
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { canReadKpi, hasAnyPerm, hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 /**
  * Bosh sahifa: what needs attention today in the chosen branch, by role. Every figure is a live API value;
@@ -384,7 +385,7 @@ function ReadyOrdersCard({ branchId }: { branchId: string }) {
                   <p className="truncate text-sm font-medium text-ink tabular-nums">{o.number}</p>
                   <p className="truncate text-xs text-muted">
                     {o.customer_name ?? 'Mijozsiz'}
-                    {o.customer_phone && ` · ${o.customer_phone}`}
+                    {o.customer_phone && ` · ${formatPhone(o.customer_phone)}`}
                   </p>
                 </div>
                 <div className="text-right">

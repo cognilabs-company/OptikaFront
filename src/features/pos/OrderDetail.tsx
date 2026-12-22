@@ -25,6 +25,7 @@ import { toast } from '@/lib/toast'
 import { toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 type Panel = null | 'pay' | 'deposit' | 'refund' | 'resell' | 'cancel'
 
@@ -183,7 +184,7 @@ export function OrderDetail({
           <IconUser size={14} className="text-muted" />
           <span>
             {o.customer_name ?? 'Mijozsiz'}
-            {o.customer_phone && <span className="text-muted tabular-nums"> · {o.customer_phone}</span>}
+            {o.customer_phone && <span className="text-muted tabular-nums"> · {formatPhone(o.customer_phone)}</span>}
           </span>
         </dd>
         {o.expected_date && (

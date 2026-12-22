@@ -18,6 +18,7 @@ import { useChoiceParam, usePaging, useSearchParam, useSetParams } from '@/lib/u
 
 import { SearchBox } from './common'
 import { OrderView } from './OrderView'
+import { formatPhone } from '@/lib/phone'
 
 const KINDS: readonly { value: OrderKind; label: string }[] = [
   { value: '', label: 'Hammasi' },
@@ -126,7 +127,7 @@ export function OrdersPage() {
                     <td className={`${TD} whitespace-nowrap`}>{o.seller_name ?? '—'}</td>
                     <td className={`${TD} whitespace-nowrap`}>
                       {o.customer_name ?? <span className="text-muted">—</span>}
-                      {o.customer_phone && <span className="block text-xs text-muted">{o.customer_phone}</span>}
+                      {o.customer_phone && <span className="block text-xs text-muted">{formatPhone(o.customer_phone)}</span>}
                     </td>
                     <td className={TD}>
                       <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>

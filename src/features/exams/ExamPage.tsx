@@ -45,6 +45,7 @@ import {
   normalizeRx,
 } from './rx'
 import { ScrollArea } from '@/components/ScrollArea'
+import { formatPhone } from '@/lib/phone'
 
 /** /exams/new and /exams/:id: a draft is edited here; a confirmed or cancelled exam is shown with its actions. */
 export function ExamPage() {
@@ -237,7 +238,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
             <div className="text-xs text-muted">Mijoz</div>
             <div className="truncate font-medium text-ink">
               {exam.customer_name}
-              {exam.customer_phone && <span className="font-normal text-muted"> · {exam.customer_phone}</span>}
+              {exam.customer_phone && <span className="font-normal text-muted"> · {formatPhone(exam.customer_phone)}</span>}
             </div>
           </div>
         </Card>
@@ -493,7 +494,7 @@ function ExamView({ exam }: { exam: Exam }) {
           <dt className="text-muted">Mijoz</dt>
           <dd className="font-medium text-ink">
             {exam.customer_name}
-            {exam.customer_phone && <span className="font-normal text-muted"> · {exam.customer_phone}</span>}
+            {exam.customer_phone && <span className="font-normal text-muted"> · {formatPhone(exam.customer_phone)}</span>}
           </dd>
           <dt className="text-muted">Shifokor</dt>
           <dd>

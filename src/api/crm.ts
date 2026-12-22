@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import { api } from '@/api/client'
 import type { Page, Schemas } from '@/api/types'
+import { searchText } from '@/lib/phone'
 
 export type CallStatus = Schemas['CallStatus']
 export type LensStatus = Schemas['LensStatus']
@@ -81,7 +82,7 @@ export function useLenses(f: LensFilter) {
       getLenses(
         {
           bucket: f.bucket,
-          q: f.q || undefined,
+          q: searchText(f.q) || undefined,
           branch_id: f.branchId || undefined,
           status: f.status,
           limit: LENSES_PAGE,

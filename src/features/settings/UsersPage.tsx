@@ -6,7 +6,9 @@ import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
+import { PhoneField } from '@/components/PhoneField'
 import { Alert, Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { phoneError } from '@/lib/phone'
 import { formatDateTime } from '@/lib/format'
 import { usePaging, useSearchParam } from '@/lib/urlParams'
 
@@ -119,6 +121,8 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
     if (v.default_branch_id && v.branch_ids.length > 0 && !v.branch_ids.includes(v.default_branch_id))
       errs.default_branch_id = "Standart filial foydalanuvchi filiallari ichida bo'lsin"
     if (!user && !v.password) errs.password = 'Parol kiritilishi shart'
+    const badPhone = phoneError(v.phone)
+    if (badPhone) errs.phone = badPhone
     setLocal(errs)
     if (Object.keys(errs).length) return
     const common = {
@@ -159,7 +163,7 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
           hint={user ? "Bo'sh qoldirsangiz, parol o'zgarmaydi" : undefined}
         />
         <TextField label="F.I.Sh." value={v.full_name} onChange={(e) => set('full_name', e.target.value)} error={fe.full_name} />
-        <TextField label="Telefon" value={v.phone} onChange={(e) => set('phone', e.target.value)} error={fe.phone} inputMode="tel" />
+        <PhoneField label="Telefon" value={v.phone} onChange={(x) => set('phone', x)} error={fe.phone} />
       </div>
       {roles.isError ? (
         <Alert>{errorMessage(roles.error)}</Alert>

@@ -5,6 +5,7 @@ import { useMe } from '@/api/auth'
 import { useCustomerOpenPreorders, useCustomerSearch } from '@/api/pos'
 import { IconClose, IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { Alert, Button, Card, FIELD } from '@/components/ui'
+import { formatPhone, typePhone } from '@/lib/phone'
 import type { Register, Session } from '@/api/types'
 import { useCart } from '@/features/pos/cartStore'
 import { NewCustomerModal } from '@/features/customers/NewCustomerModal'
@@ -50,7 +51,7 @@ export function CustomerPicker({
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold text-ink">{customer.full_name}</div>
-            {customer.phone && <div className="text-xs text-muted tabular-nums">{customer.phone}</div>}
+            {customer.phone && <div className="text-xs text-muted tabular-nums">{formatPhone(customer.phone)}</div>}
           </div>
           <Button
             variant="ghost"
@@ -140,7 +141,7 @@ export function CustomerPicker({
                   className="min-h-11 w-full touch-manipulation rounded-md px-2.5 py-2 text-left text-sm hover:bg-coat-soft active:bg-coat-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat"
                 >
                   <span className="font-medium">{c.full_name}</span>
-                  {c.phone && <span className="text-muted tabular-nums"> · {c.phone}</span>}
+                  {c.phone && <span className="text-muted tabular-nums"> · {formatPhone(c.phone)}</span>}
                 </button>
               </li>
             ))}
@@ -174,5 +175,5 @@ export function CustomerPicker({
 function prefill(text: string): { full_name?: string; phone?: string } {
   const t = text.trim()
   if (!t) return {}
-  return /^[+\d\s()-]+$/.test(t) && t.replace(/\D/g, '').length >= 5 ? { phone: t } : { full_name: t }
+  return /^[+\d\s()-]+$/.test(t) && t.replace(/\D/g, '').length >= 5 ? { phone: typePhone(t) } : { full_name: t }
 }

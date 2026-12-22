@@ -14,6 +14,7 @@ import { toast } from '@/lib/toast'
 
 import { confirmMove } from './confirmMove'
 import { JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
+import { formatPhone } from '@/lib/phone'
 
 /** Detail of one job: who, when, the prescription, the master, due date, note, and the allowed moves. */
 export function JobModal({
@@ -141,7 +142,7 @@ export function JobModal({
               label: 'Telefon',
               value: job.customer_phone ? (
                 <a href={`tel:${job.customer_phone}`} className="text-coat tabular-nums hover:underline">
-                  {job.customer_phone}
+                  {formatPhone(job.customer_phone)}
                 </a>
               ) : null,
             },

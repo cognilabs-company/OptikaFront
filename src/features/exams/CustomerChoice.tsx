@@ -5,7 +5,9 @@ import { useCreateCustomer } from '@/api/exams'
 import { useCustomerSearch } from '@/api/pos'
 import type { Customer } from '@/api/types'
 import { IconPlus, IconSearch, IconUser } from '@/components/icons'
+import { PhoneField } from '@/components/PhoneField'
 import { Alert, Button, Card, FIELD, LABEL, TextField } from '@/components/ui'
+import { formatPhone, phoneError, typePhone } from '@/lib/phone'
 import { useDebounce } from '@/lib/useDebounce'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -33,7 +35,7 @@ export function CustomerChoice({
         <div className="min-w-0 flex-1">
           <div className="text-xs text-muted">Mijoz</div>
           <div className="truncate font-medium text-ink">{value.full_name}</div>
-          {value.phone && <div className="text-sm text-muted">{value.phone}</div>}
+          {value.phone && <div className="text-sm text-muted">{formatPhone(value.phone)}</div>}
         </div>
         <Button variant="secondary" size="sm" onClick={() => onChange(null)}>
           O'zgartirish
@@ -74,7 +76,7 @@ export function CustomerChoice({
                 className="w-full px-3 py-2.5 text-left text-sm hover:bg-coat-soft focus-visible:bg-coat-soft"
               >
                 <span className="font-medium">{c.full_name}</span>
-                {c.phone && <span className="text-muted"> · {c.phone}</span>}
+                {c.phone && <span className="text-muted"> · {formatPhone(c.phone)}</span>}
               </button>
             </li>
           ))}
@@ -102,12 +104,12 @@ function NewCustomer({
   const create = useCreateCustomer()
   const digits = /^[\d+]/.test(initialName)
   const [name, setName] = useState(digits ? '' : initialName)
-  const [phone, setPhone] = useState(digits ? initialName : '')
+  const [phone, setPhone] = useState(digits ? typePhone(initialName) : '')
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || phoneError(phone)) return
     create.mutate(
-      { full_name: name.trim(), phone: phone.trim() || null, lang: 'uz', credit_limit: '0' },
+      { full_name: name.trim(), phone: phone || null, lang: 'uz', credit_limit: '0' },
       { onSuccess: onDone },
     )
   }
@@ -125,18 +127,10 @@ function NewCustomer({
         onChange={(e) => setName(e.target.value)}
         required
       />
-      <TextField
-        label="Telefon"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="off"
-        value={phone}
-        onChange={(e) => setPhone(e.target.value)}
-      />
+      <PhoneField label="Telefon" name="phone" value={phone} onChange={setPhone} />
       {create.error && <Alert>{errorMessage(create.error)}</Alert>}
       <div className="flex gap-2">
-        <Button type="submit" loading={create.isPending} disabled={!name.trim()}>
+        <Button type="submit" loading={create.isPending} disabled={!name.trim() || Boolean(phoneError(phone))}>
           Mijozni qo'shish
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={create.isPending}>
