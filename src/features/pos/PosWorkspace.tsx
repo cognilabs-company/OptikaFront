@@ -46,6 +46,7 @@ export function PosWorkspace({
     key: number
     customer: { id: string; name: string } | null
     view: OrderFilter['view']
+    payOrderId?: string // open at the payment of this order
   }>({ key: 0, customer: null, view: 'all' })
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
@@ -57,12 +58,16 @@ export function PosWorkspace({
   useEffect(() => bind(session.id), [bind, session.id])
   if (!bound) return null
 
+  const goTo = (next: Tab) => {
+    if (ordersSeed.payOrderId) setOrdersSeed((s) => ({ key: s.key, customer: s.customer, view: s.view }))
+    setTab(next)
+  }
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (busy || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
     const i = TABS.findIndex((t) => t.id === tab)
     const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]
     if (!next) return
-    setTab(next.id)
+    goTo(next.id)
     document.getElementById(`pos-tab-${next.id}`)?.focus()
   }
 
@@ -89,6 +94,11 @@ export function PosWorkspace({
         setOrdersSeed((s) => ({ key: s.key + 1, customer: { id: customer.id, name: customer.name }, view: 'all' }))
         setTab('orders')
       })
+  }
+
+  const payOrder = (orderId: string) => {
+    setOrdersSeed((s) => ({ key: s.key + 1, customer: null, view: 'all', payOrderId: orderId }))
+    setTab('orders')
   }
 
   const resellOrder = (o: Order, refundedLines: { line_id: string; qty: string }[]) => {
@@ -184,7 +194,7 @@ export function PosWorkspace({
                   aria-selected={selected}
                   aria-controls={`pos-panel-${t.id}`}
                   tabIndex={selected ? 0 : -1}
-                  onClick={() => setTab(t.id)}
+                  onClick={() => goTo(t.id)}
                   disabled={busy && !selected}
                   className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md px-2 text-sm font-semibold whitespace-nowrap xl:px-3 transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
                     selected
@@ -218,7 +228,7 @@ export function PosWorkspace({
                 selected={tab === t.id}
                 aria-controls={`pos-panel-${t.id}`}
                 tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => setTab(t.id)}
+                onClick={() => goTo(t.id)}
                 disabled={busy && tab !== t.id}
               >
                 {t.label}
@@ -256,6 +266,7 @@ export function PosWorkspace({
             session={session}
             initialCustomer={ordersSeed.customer}
             initialView={ordersSeed.view}
+            payOrderId={ordersSeed.payOrderId}
             onResell={resellOrder}
             onGoToSale={() => setTab('sale')}
           />
@@ -277,7 +288,7 @@ export function PosWorkspace({
         hidden={tab !== 'session'}
         className={posMode ? 'md:min-h-0 md:flex-1 md:overflow-y-auto' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'}
       >
-        {tab === 'session' && <SessionView register={register} session={session} />}
+        {tab === 'session' && <SessionView register={register} session={session} onPay={payOrder} onGoToSale={() => setTab('sale')} />}
       </div>
       <div
         id="pos-panel-customers"

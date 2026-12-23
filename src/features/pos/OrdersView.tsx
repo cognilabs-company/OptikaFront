@@ -286,6 +286,7 @@ export function OrdersView({
   initialQuery = '',
   initialCustomer = null,
   initialView = 'all',
+  payOrderId = null,
   onResell,
   onGoToSale,
 }: {
@@ -294,6 +295,8 @@ export function OrdersView({
   initialQuery?: string
   initialCustomer?: { id: string; name: string } | null
   initialView?: OrderFilter['view']
+  /** This order is open from the start, at its payment */
+  payOrderId?: string | null
   onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
   onGoToSale?: () => void
 }) {
@@ -368,10 +371,12 @@ export function OrdersView({
     setFavorites(next)
     saveFavorites(next)
   }
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(payOrderId)
+  const [startAtPay, setStartAtPay] = useState(payOrderId !== null)
   const detailRef = useRef<HTMLElement>(null)
   const selectOrder = (id: string) => {
     setSelected(id)
+    setStartAtPay(false)
     requestAnimationFrame(() => {
       detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
@@ -784,6 +789,7 @@ export function OrdersView({
             onOpen={selectOrder}
             onResell={onResell}
             onGoToSale={onGoToSale}
+            startAtPay={startAtPay}
           />
         ) : (
           <EmptyState

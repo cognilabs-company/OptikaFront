@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import type { Order, PayMethod } from '@/api/types'
 import { Alert, Button, LABEL } from '@/components/ui'
 import { MethodPicker } from '@/features/pos/MethodPicker'
+import { type Drawer, drawerShort, shortNote } from '@/features/pos/drawerCash'
 import { useMoneyHotkeys } from '@/features/pos/moneyHotkeys'
 import { cashFirst } from '@/features/pos/orderLabels'
 import { formatMoney } from '@/lib/format'
@@ -12,6 +13,7 @@ import { toTiyin } from '@/lib/money'
 export function CancelOrderForm({
   order,
   methods,
+  drawer,
   pending,
   error,
   onSubmit,
@@ -19,9 +21,11 @@ export function CancelOrderForm({
 }: {
   order: Order
   methods: PayMethod[]
+  drawer: Drawer
   pending: boolean
   error: string | null
-  onSubmit: (methodId: string | undefined) => void
+  /** `fromSafe`: the cash (tiyin) the cashier was told will come from the safe */
+  onSubmit: (methodId: string | undefined, fromSafe: bigint) => void
   onCancel: () => void
 }) {
   const form = useRef<HTMLFormElement>(null)
@@ -29,11 +33,12 @@ export function CancelOrderForm({
   const refund = toTiyin(order.deposit_total) > 0n
   const [methodId, setMethodId] = useState(payout[0]?.id ?? '')
   const blocked = refund && !methodId
+  const short = refund ? drawerShort(drawer, payout.find((m) => m.id === methodId), toTiyin(order.deposit_total)) : 0n
   useMoneyHotkeys(form, (i) => refund && payout[i] && setMethodId(payout[i].id))
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!blocked && !pending) onSubmit(refund ? methodId : undefined)
+    if (!blocked && !pending) onSubmit(refund ? methodId : undefined, short)
   }
   return (
     <form ref={form} onSubmit={submit} className="flex flex-col gap-4 text-sm" aria-label="Buyurtmani bekor qilish">
@@ -51,6 +56,7 @@ export function CancelOrderForm({
       ) : (
         <p>Depozit olinmagan, qaytariladigan pul yo'q.</p>
       )}
+      {short > 0n && <Alert tone="warn">{shortNote(drawer, short)}</Alert>}
       <Alert tone="info">Bekor qilingan buyurtmani qayta tiklab bo'lmaydi.</Alert>
       {error && <Alert>{error}</Alert>}
       <div className="flex gap-2">

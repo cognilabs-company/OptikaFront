@@ -5,6 +5,7 @@ import { AmountInput } from '@/components/AmountInput'
 import { IconMinus, IconPlus } from '@/components/icons'
 import { Alert, Button, FIELD, LABEL } from '@/components/ui'
 import { MethodPicker } from '@/features/pos/MethodPicker'
+import { type Drawer, drawerShort, shortNote } from '@/features/pos/drawerCash'
 import { useMoneyHotkeys } from '@/features/pos/moneyHotkeys'
 import { cashFirst } from '@/features/pos/orderLabels'
 import { confirmAction } from '@/lib/confirm'
@@ -23,6 +24,7 @@ const STEP =
 export function RefundForm({
   order,
   methods,
+  drawer,
   pending,
   error,
   submitLabel = 'Qaytarish',
@@ -31,10 +33,15 @@ export function RefundForm({
 }: {
   order: Order
   methods: PayMethod[]
+  drawer: Drawer
   pending: boolean
   error: string | null
   submitLabel?: string
-  onSubmit: (v: { method_id: string; reason: string; lines: { line_id: string; qty: string }[] }) => void
+  /** `fromSafe`: the cash (tiyin) the cashier was told will come from the safe */
+  onSubmit: (
+    v: { method_id: string; reason: string; lines: { line_id: string; qty: string }[] },
+    fromSafe: bigint,
+  ) => void
   onCancel: () => void
 }) {
   const id = useId()
@@ -62,6 +69,9 @@ export function RefundForm({
   })
   const chosen = rows.filter((r) => r.milli > 0n)
   const total = chosen.reduce((s, r) => s + r.part, 0n)
+  const method = payout.find((m) => m.id === methodId)
+  const toDebt = toTiyin(order.due_amount) // what is still owed for it is written off first, no cash for that
+  const short = drawerShort(drawer, method, total > toDebt ? total - toDebt : 0n)
   const everything = rows.every((r) => r.milli === r.max)
   let problem: string | null = null
   if (rows.some((r) => !r.ok)) problem = "Soni noto'g'ri yoki sotilganidan ko'p"
@@ -82,17 +92,20 @@ export function RefundForm({
     asking.current = true
     const ok = await confirmAction({
       title: 'Qaytarish tasdiqlansinmi?',
-      message: `${order.number} bo'yicha ~${formatMoney(total)} qaytarilsinmi? Usul: ${payout.find((m) => m.id === methodId)?.name ?? ''}.`,
+      message: `${order.number} bo'yicha ~${formatMoney(total)} qaytarilsinmi? Usul: ${method?.name ?? ''}.${short > 0n ? ` ${shortNote(drawer, short)}` : ''}`,
       confirmLabel: 'Qaytarish',
       tone: 'danger',
     })
     asking.current = false
     if (!ok) return
-    onSubmit({
-      method_id: methodId,
-      reason: reason.trim(),
-      lines: chosen.map((r) => ({ line_id: r.l.id, qty: r.raw })),
-    })
+    onSubmit(
+      {
+        method_id: methodId,
+        reason: reason.trim(),
+        lines: chosen.map((r) => ({ line_id: r.l.id, qty: r.raw })),
+      },
+      short,
+    )
   }
 
   return (
@@ -166,6 +179,7 @@ export function RefundForm({
           {toTiyin(order.due_amount) > 0n && (
             <p className="text-xs text-muted">Nasiyaga sotilgan: avval mijozning qarzi kamayadi, ortgani qaytariladi.</p>
           )}
+          {short > 0n && <Alert tone="warn">{shortNote(drawer, short)}</Alert>}
         </section>
         <section className="flex flex-col gap-2">
           <label htmlFor={`${id}-r`} className={LABEL}>

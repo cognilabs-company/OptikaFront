@@ -54,7 +54,7 @@ export function ShiftsPage() {
       {page && page.items.length > 0 && (
         <>
           <ScrollArea className={WRAP} aria-busy={shifts.isPlaceholderData || undefined}>
-            <table className={`${TABLE} min-w-[72rem]`}>
+            <table className={`${TABLE} min-w-[80rem]`}>
               <thead>
                 <tr>
                   <th className={TH}>Smena</th>
@@ -66,6 +66,7 @@ export function ShiftsPage() {
                   <th className={`${TH} ${NUM}`}>Boshlang'ich</th>
                   <th className={`${TH} ${NUM}`}>Sanalgan</th>
                   <th className={`${TH} ${NUM}`}>Farq</th>
+                  <th className={`${TH} ${NUM}`}>Seyfga</th>
                   <th className={TH}>Holat</th>
                 </tr>
               </thead>
@@ -93,10 +94,24 @@ export function ShiftsPage() {
                       {formatMoney(s.sales_total)}
                       <span className="block text-xs text-muted">{s.orders} ta chek</span>
                     </td>
-                    <td className={`${TD} ${NUM}`}>{formatMoney(s.opening_cash)}</td>
+                    <td className={`${TD} ${NUM}`} title={s.opening_note ?? undefined}>
+                      {formatMoney(s.opening_cash)}
+                      {s.opening_diff !== null && toTiyin(s.opening_diff) !== 0n && (
+                        <span className="block text-xs whitespace-nowrap">
+                          <span className="text-muted">farq </span>
+                          <Difference value={s.opening_diff} />
+                        </span>
+                      )}
+                    </td>
                     <td className={`${TD} ${NUM}`}>{s.counted_cash ? formatMoney(s.counted_cash) : '—'}</td>
                     <td className={`${TD} ${NUM}`}>
                       <Difference value={s.difference} />
+                    </td>
+                    <td className={`${TD} ${NUM}`}>
+                      {s.handed_over !== null ? formatMoney(s.handed_over) : '—'}
+                      {s.left_cash !== null && toTiyin(s.left_cash) !== 0n && (
+                        <span className="block text-xs whitespace-nowrap text-muted">qoldi {formatMoney(s.left_cash)}</span>
+                      )}
                     </td>
                     <td className={TD}>
                       {s.status === 'open' ? <Badge tone="coat">Ochiq</Badge> : <Badge tone="ok">Yopilgan</Badge>}
@@ -164,11 +179,15 @@ function ShiftReport({ shift, onClose }: { shift: ShiftRow; onClose: () => void 
           <DefinitionList
             items={[
               { label: "Boshlang'ich naqd", value: formatMoney(shift.opening_cash) },
+              { label: 'Ochilishdagi farq', value: <Difference value={shift.opening_diff} /> },
+              ...(shift.opening_note ? [{ label: 'Farq sababi', value: shift.opening_note }] : []),
               { label: 'Kassaga kiritilgan', value: formatMoney(z.cash_in) },
               { label: 'Kassadan olingan', value: formatMoney(z.cash_out) },
               { label: 'Kutilgan naqd', value: formatMoney(z.expected_cash) },
               { label: 'Sanalgan naqd', value: shift.counted_cash ? formatMoney(shift.counted_cash) : '—' },
               { label: 'Farq', value: <Difference value={shift.difference} /> },
+              { label: 'Seyfga topshirildi', value: shift.handed_over ? formatMoney(shift.handed_over) : '—' },
+              { label: 'Kassada qoldi', value: shift.left_cash ? formatMoney(shift.left_cash) : '—' },
             ]}
           />
         </div>

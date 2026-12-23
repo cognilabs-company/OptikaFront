@@ -3,7 +3,15 @@ import { Fragment, useId, useRef, useState } from 'react'
 
 import { useMe } from '@/api/auth'
 import { UncertainResult, errorMessage } from '@/api/errors'
-import { checkoutKey, useCancelDraft, useOrder, useOrderAction, usePayOrder } from '@/api/pos'
+import {
+  type FromSafe,
+  checkoutKey,
+  useCancelDraft,
+  useOrder,
+  useOrderAction,
+  usePayOrder,
+  useSessionSummary,
+} from '@/api/pos'
 import type { Order, Register, Session } from '@/api/types'
 import {
   IconCheck,
@@ -32,7 +40,7 @@ import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format
 import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { useReceiptPrinter } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
-import { toMilli, toTiyin } from '@/lib/money'
+import { fromTiyin, toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
 import { formatPhone } from '@/lib/phone'
@@ -46,6 +54,7 @@ export function OrderDetail({
   onOpen,
   onResell,
   onGoToSale,
+  startAtPay = false,
 }: {
   orderId: string
   register: Register
@@ -53,6 +62,8 @@ export function OrderDetail({
   onOpen: (id: string) => void
   onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
   onGoToSale?: () => void
+  /** Opened from "To'lash" elsewhere: the payment window is up at once */
+  startAtPay?: boolean
 }) {
   const id = useId()
   const me = useMe().data
@@ -60,8 +71,11 @@ export function OrderDetail({
   const action = useOrderAction(session.id)
   const pay = usePayOrder(session.id)
   const cancelDraft = useCancelDraft(session.id)
-  const [panel, setPanel] = useState<Panel>(null)
+  const [panel, setPanel] = useState<Panel>(startAtPay ? 'pay' : null)
   const [editingMeta, setEditingMeta] = useState(false)
+  /** Cash this attempt already brought from the safe: it stays in the drawer even if the payout then fails. */
+  const [broughtIn, setBroughtIn] = useState<bigint | null>(null)
+  const summary = useSessionSummary(session.id, panel === 'refund' || panel === 'resell' || panel === 'cancel', true)
   const [notice, setNotice] = useState<{ text: string; receipt?: Order } | null>(null)
   const printer = useReceiptPrinter()
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -73,6 +87,7 @@ export function OrderDetail({
   if (q.isError) return <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} />
   const o = q.data
   const methods = register.methods.filter((m) => m.is_active)
+  const drawer = { cash: summary.data?.expected_cash ?? null, canBringIn: hasPerm(me, 'pos.session.manage') }
   const pre = o.status === 'preorder_open' || o.status === 'preorder_ready'
   const isDraft = o.status === 'draft'
   const left = toTiyin(o.amount_total) - toTiyin(o.deposit_total)
@@ -133,6 +148,7 @@ export function OrderDetail({
 
   const open = (p: Panel) => {
     action.reset()
+    setBroughtIn(null)
     pay.reset()
     cancelDraft.reset()
     setNotice(null)
@@ -153,9 +169,33 @@ export function OrderDetail({
   const onError = (err: unknown) => {
     if (err instanceof UncertainResult) setPanel(null)
   }
-  const run = (a: Parameters<typeof action.mutate>[0]['action'], text: (r: Order) => string) =>
+  /** `told`: what the form said will come from the safe. The server knows the real shortage: more than that is asked. */
+  const fromSafe = (told: bigint): FromSafe | undefined => {
+    setBroughtIn(null)
+    return drawer.canBringIn
+      ? {
+          agree: async (short) =>
+            short <= told + 100n || // the form's sum is an estimate, rounded a little differently
+            confirmAction({
+              title: 'Kassada naqd yetarli emas',
+              message: `Seyfdan ${formatMoney(fromTiyin(short))} kassaga kiritilib, mijozga qaytarilsinmi?`,
+              confirmLabel: 'Ha, seyfdan kiritish',
+              tone: 'danger',
+            }),
+          brought: (short) => {
+            setBroughtIn(short)
+            toast.info(`Seyfdan kassaga ${formatMoney(fromTiyin(short))} kiritildi`)
+          },
+        }
+      : undefined
+  }
+  let actionError = action.error ? errorMessage(action.error) : null
+  // an unknown outcome (UncertainResult) is not "failed": it keeps its own words
+  if (actionError !== null && broughtIn !== null && !(action.error instanceof UncertainResult))
+    actionError = `Seyfdan ${formatMoney(fromTiyin(broughtIn))} kassaga kiritildi, lekin qaytarish bajarilmadi: ${actionError}. Pul kassada turibdi: qayta urinib ko'ring yoki uni «Smenalar» bo'limida «Olish (seyfga)» orqali qaytaring.`
+  const run = (a: Parameters<typeof action.mutate>[0]['action'], text: (r: Order) => string, safe?: FromSafe) =>
     action.mutate(
-      { order: o, action: a },
+      { order: o, action: a, safe },
       {
         onSuccess: (r) =>
           done(text(r), a.kind === 'refund' ? r : undefined),
@@ -231,7 +271,7 @@ export function OrderDetail({
         )}
       </div>
       {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
-      {action.error && panel === null && <Alert>{errorMessage(action.error)}</Alert>}
+      {actionError && panel === null && <Alert>{actionError}</Alert>}
       {cancelDraft.error && panel === null && <Alert>{errorMessage(cancelDraft.error)}</Alert>}
       {pay.error instanceof UncertainResult && panel === null && <Alert>{errorMessage(pay.error)}</Alert>}
 
@@ -394,7 +434,7 @@ export function OrderDetail({
       )}
 
       <Modal
-        open={panel === 'pay'}
+        open={panel === 'pay' && (isDraft || pre)}
         onClose={closeModal}
         size="sm"
         title={isDraft ? "Qoralamani to'lash" : "Qolgan summani to'lash"}
@@ -432,7 +472,7 @@ export function OrderDetail({
           order={o}
           methods={methods}
           pending={action.isPending}
-          error={action.error ? errorMessage(action.error) : null}
+          error={actionError}
           submitLabel="Depozitni olish"
           onSubmit={(v) => run({ kind: 'deposit', ...v }, () => 'Depozit qabul qilindi')}
         />
@@ -451,18 +491,19 @@ export function OrderDetail({
         <RefundForm
           order={o}
           methods={methods}
+          drawer={drawer}
           pending={action.isPending || cancelDraft.isPending}
-          error={action.error ? errorMessage(action.error) : null}
+          error={actionError}
           submitLabel={panel === 'resell' ? 'Qaytarish va savatga yuklash' : 'Qaytarish'}
           onCancel={closeModal}
-          onSubmit={(v) => {
+          onSubmit={(v, told) => {
             if (panel !== 'resell') {
-              run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`)
+              run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`, fromSafe(told))
               return
             }
             const oldDraft = useCart.getState().draft
             action.mutate(
-              { order: o, action: { kind: 'refund', ...v } },
+              { order: o, action: { kind: 'refund', ...v }, safe: fromSafe(told) },
               {
                 onSuccess: () => {
                   const proceed = () => {
@@ -491,12 +532,15 @@ export function OrderDetail({
         <CancelOrderForm
           order={o}
           methods={methods}
+          drawer={drawer}
           pending={action.isPending}
-          error={action.error ? errorMessage(action.error) : null}
+          error={actionError}
           onCancel={closeModal}
-          onSubmit={(methodId) =>
-            run({ kind: 'cancel', method_id: methodId }, () =>
-              deposit > 0n ? 'Bekor qilindi, depozit qaytarildi' : 'Bekor qilindi',
+          onSubmit={(methodId, told) =>
+            run(
+              { kind: 'cancel', method_id: methodId },
+              () => (deposit > 0n ? 'Bekor qilindi, depozit qaytarildi' : 'Bekor qilindi'),
+              fromSafe(told),
             )
           }
         />

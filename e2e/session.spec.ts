@@ -12,7 +12,9 @@ const openBtn = (page: Page) => page.getByRole('button', { name: 'Smenani ochish
 const closeBtn = (page: Page) => page.getByRole('button', { name: 'Smenani yopish' })
 const saleTab = (page: Page) => page.getByRole('tab', { name: 'Sotuv' })
 const opening = (page: Page) => page.getByLabel("Boshlang'ich naqd (so'm)")
-const counted = (page: Page) => page.getByLabel("Kassada sanalgan naqd (so'm)")
+const counted = (page: Page) => page.getByLabel("Sanalgan naqd (so'm)")
+const left = (page: Page) => page.getByLabel("Kassada qoladi (so'm)")
+const toSafe = (page: Page) => page.getByText('Seyfga topshiriladi', { exact: true }).locator('..').getByRole('status')
 const x = (page: Page) => page.getByRole('region', { name: /X-hisobot/ })
 const z = (page: Page) => page.getByRole('region', { name: /Smena yopildi/ })
 const cell = (page: Page, name: RegExp, box = x) => box(page).getByRole('row', { name }).getByRole('cell')
@@ -37,15 +39,26 @@ async function open(page: Page, cash: string) {
   await expect(saleTab(page)).toBeVisible()
 }
 
+/** The window for moving cash by hand; closed again once the move is saved. */
+const cashBox = (page: Page) => page.getByRole('dialog', { name: /^Kassa(ga pul kiritish|dan olish)/ })
+
 async function cashMove(page: Page, direction: 'Olish (seyfga)' | 'Kiritish', amount: string, reason: string) {
-  await page.getByText(direction, { exact: true }).click() // the radio itself is visually hidden
-  await page.getByLabel("Summa (so'm)").fill(amount)
-  await page.getByLabel('Sabab').fill(reason)
-  await page.getByRole('button', { name: 'Saqlash' }).click()
+  const box = cashBox(page)
+  const title = direction === 'Kiritish' ? 'Kassaga pul kiritish' : 'Kassadan olish (seyfga)'
+  if (!(await page.getByRole('dialog', { name: title }).isVisible())) {
+    if (await box.isVisible()) await page.keyboard.press('Escape')
+    await expect(box).toHaveCount(0)
+    await page.getByRole('button', { name: direction, exact: true }).click()
+  }
+  await box.getByLabel("Summa (so'm)").fill(amount)
+  await box.getByLabel('Sabab').fill(reason)
+  await box.locator('button[type=submit]').click()
 }
 
-async function close(page: Page, cash: number) {
-  await counted(page).fill(String(cash))
+/** `cash` null: the ready sums are confirmed as they stand. */
+async function close(page: Page, cash: number | null, stays = 0) {
+  if (cash !== null) await counted(page).fill(String(cash))
+  if (stays > 0) await left(page).fill(String(stays))
   await closeBtn(page).click()
   await answerConfirm(page)
   await expect(z(page)).toBeVisible()
@@ -109,14 +122,14 @@ test('kirim va chiqim: tekshiruvlar va kutilgan naqd', async ({ page }) => {
   await expect(cell(page, /Kutilgan naqd/)).toHaveText("109 999,50 so'm")
   await expect(cell(page, /Kassaga kiritildi/)).toHaveText("30 000 so'm")
   await expect(cell(page, /Kassadan olindi/)).toHaveText("20 000,50 so'm")
-  const sum = page.getByLabel("Summa (so'm)")
-  await expect(sum).toHaveValue('') // ready for the next one
+  await expect(cashBox(page)).toHaveCount(0) // done: the report is in sight again
 
   await cashMove(page, 'Olish (seyfga)', '5 000 000', 'Ortiqcha')
-  await expect(page.getByRole('alert')).toContainText("5 000 000 so'm olib bo'lmaydi")
-  await expect(cell(page, /Kutilgan naqd/)).toHaveText("109 999,50 so'm")
+  await expect(cashBox(page).getByRole('alert')).toContainText("5 000 000 so'm olib bo'lmaydi")
+  await expect(cashBox(page)).toContainText(/Kassada 109\s999,50\sso'm bo'lishi kerak/)
   await cashMove(page, 'Kiritish', '99999999999999999999', 'Juda katta')
-  await expect(page.getByRole('alert')).toContainText('Summa juda katta')
+  await expect(cashBox(page).getByRole('alert')).toContainText('Summa juda katta')
+  const sum = cashBox(page).getByLabel("Summa (so'm)")
   await sum.fill('')
   await sum.pressSequentially('1250,567') // the third decimal is not taken
   await expect(sum).toHaveValue('1 250,56')
@@ -147,8 +160,20 @@ test('qoralama yopishni to\'xtatadi; bekor qilingach kamomad bilan yopiladi', as
   await toShift(page)
   const expected = await value(page, /Kutilgan naqd/)
 
+  // both sums stand ready: what the shift should hold, and nothing stays in the drawer
+  await expect.poll(async () => sum(await counted(page).inputValue())).toBe(expected)
+  await expect(left(page)).toHaveValue('0')
+  expect(sum(await toSafe(page).textContent())).toBe(expected)
+  await counted(page).fill('')
   await closeBtn(page).click()
-  await expect(page.getByText("Summa noto'g'ri")).toBeVisible() // nothing counted yet
+  await expect(page.getByText("Summa noto'g'ri")).toBeVisible()
+  await counted(page).fill('0')
+  await expect(page.getByText(/^Kutilgan naqddan .+ kam\. Bu farq hisobga yoziladi/)).toBeVisible()
+  await left(page).fill('10')
+  await closeBtn(page).click()
+  await expect(page.getByText("Sanalgan naqddan ko'p qoldirib bo'lmaydi")).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await left(page).fill('0')
 
   await counted(page).fill(String(expected - 5000))
   await closeBtn(page).click()
@@ -156,7 +181,7 @@ test('qoralama yopishni to\'xtatadi; bekor qilingach kamomad bilan yopiladi', as
   await expect(page.getByRole('alert')).toContainText('yakunlanmagan')
   await expect(z(page)).toHaveCount(0)
 
-  await page.getByRole('list', { name: 'Qoralama buyurtmalar' }).getByRole('button').first().click()
+  await page.getByRole('list', { name: 'Qoralama buyurtmalar' }).getByRole('button', { name: /bekor qilish/ }).first().click()
   await answerConfirm(page)
   await expect(page.getByRole('list', { name: 'Qoralama buyurtmalar' })).toHaveCount(0)
 
@@ -165,38 +190,48 @@ test('qoralama yopishni to\'xtatadi; bekor qilingach kamomad bilan yopiladi', as
   await expect(closeBtn(page)).toBeVisible()
   await expect(z(page)).toHaveCount(0)
 
-  await close(page, expected - 5000)
+  await close(page, expected - 5000, 20_000)
   await expect(cell(page, /^Farq/, z)).toHaveText("-5 000 so'm")
+  expect(sum(await cell(page, /Seyfga topshirildi/, z).textContent())).toBe(expected - 25_000)
+  await expect(cell(page, /Kassada qoldi/, z)).toHaveText("20 000 so'm")
   await page.getByRole('button', { name: 'Tushunarli' }).click()
   await expect(openBtn(page)).toBeVisible()
 })
 
-test('qayta ochish: oxirgi summa taklif qilinadi, boshqasi so\'raladi; yangi smena noldan; ortiqcha pul bilan yopiladi', async ({ page }) => {
+test('qayta ochish: kassada qoldirilgan summa taklif qilinadi, farq izohi bilan yoziladi; ortiqcha pul bilan yopiladi', async ({ page }) => {
   await toTill(page)
-  // what the test before counted at closing is offered; another sum is asked about
-  const offered = sum(await opening(page).inputValue())
-  expect(offered).toBeGreaterThan(5000)
+  // what the test before left in the drawer is offered (not what it counted); another sum is asked about
+  await expect(opening(page)).toHaveValue('20 000')
   await expect(page.getByText(/^Oxirgi yopilishda kassada/)).toBeVisible()
   await expect(page.getByText(/^Oxirgi yopilishdagidan/)).toHaveCount(0)
   await opening(page).fill('')
   await openBtn(page).click()
   await expect(page.getByText(/^Summani kiriting \(/)).toBeVisible()
-  await opening(page).fill(String(offered - 5000).replace('.', ','))
+  await expect(page.getByLabel('Farq sababi (ixtiyoriy)')).toHaveCount(0)
+  await opening(page).fill('15 000')
   await expect(page.getByText(/^Oxirgi yopilishdagidan 5\s000\sso'm kam/)).toBeVisible()
   await openBtn(page).click()
   await expect(page.getByRole('alertdialog')).toContainText(/Kassadagi naqd 5\s000\sso'm kam/)
+  await expect(page.getByRole('alertdialog')).toContainText("kamomad bo'lib yoziladi")
   await answerConfirm(page, false) // counts again
   await expect(openBtn(page)).toBeEnabled()
-  await open(page, '0') // the money went to the safe
+  await opening(page).fill('0')
+  await page.getByLabel('Farq sababi (ixtiyoriy)').fill('Mayda pul olingan')
+  await open(page, '0')
+  await expect(page.getByText(/^Ochilishdagi farq: -20\s000\sso'm \(Mayda pul olingan\)/)).toBeVisible()
   await toShift(page)
+  await expect(cell(page, /Ochilishdagi farq/)).toHaveText("-20 000 so'm")
+  await expect(cell(page, /Farq sababi/)).toHaveText('Mayda pul olingan')
   await expect(cell(page, /Kutilgan naqd/)).toHaveText("0 so'm")
   await expect(cell(page, /Cheklar soni/)).toHaveText('0')
-  await close(page, 7000)
-  await expect(cell(page, /^Farq/, z)).toHaveText("7 000 so'm")
+  await close(page, 7000, 7000)
+  await expect(cell(page, /^Farq/, z).first()).toHaveText('Mayda pul olingan')
+  await expect(z(page).getByRole('row', { name: /^Farq 7/ })).toBeVisible()
+  await expect(cell(page, /Seyfga topshirildi/, z)).toHaveText("0 so'm")
 })
 
 test("ochish: oxirgi summa yuklanmasa ham kiritilgan summa yo'qolmaydi", async ({ page }) => {
-  // the last test closed with 7 000; the server does not answer that question while the form loads
+  // the last test left 7 000 in the drawer; the server does not answer that question while the form loads
   const closed = (u: URL) => u.pathname.endsWith('/pos/sessions') && u.searchParams.get('status') === 'closed'
   await page.route(closed, (r) => r.fulfill({ status: 500, json: { detail: 'x' } }))
   await toTill(page)
@@ -231,6 +266,115 @@ test('ikki oyna: boshqa oynada ochilgan va yopilgan smena shu yerda ham yangilan
   await answerConfirm(other)
   await expect(openBtn(other)).toBeVisible()
   await expect(other.getByText('boshqa oynada yoki qurilmada yopilgan')).toBeVisible()
+})
+
+test('kunlik tartib: tayyor summalar tasdiqlanadi, ertasi kuni kassa farqsiz 0 dan boshlanadi', async ({ page }) => {
+  await toTill(page)
+  await expect(opening(page)).toHaveValue('0') // the last close left nothing
+  await openBtn(page).click()
+  await expect(saleTab(page)).toBeVisible() // no question
+  await sell(page)
+  await page.getByRole('button', { name: /^Naqd/ }).first().click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+  await toShift(page)
+  await expect(cell(page, /Ochilishdagi farq/)).toHaveCount(0)
+  await expect.poll(() => value(page, /Kutilgan naqd/)).toBeGreaterThan(0)
+  const day = await value(page, /Kutilgan naqd/)
+  await close(page, null)
+  await expect(cell(page, /^Farq/, z)).toHaveText("0 so'm")
+  expect(sum(await cell(page, /Seyfga topshirildi/, z).textContent())).toBe(day)
+  await page.getByRole('button', { name: 'Tushunarli' }).click()
+  await expect(opening(page)).toHaveValue('0')
+})
+
+test("yakunlanmagan sotuv shu yerdan to'lanadi, kutishdagisi savatga qaytadi; 1024×768 da scroll'siz", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await toTill(page)
+  await open(page, '0')
+  await sell(page) // a draft nobody finished: the page is reloaded and the cart is gone
+  await expect(page.getByText(/^Jami \(S-/)).toBeVisible()
+  await page.reload()
+  await expect(saleTab(page)).toBeVisible()
+  await sell(page)
+  await expect(page.getByText(/^Jami \(S-/)).toBeVisible()
+  await page.getByRole('button', { name: "Kutishga qo'yish" }).click()
+  await page.getByLabel('Belgi (ixtiyoriy)').fill('Qizil kurtka')
+  await page.getByRole('dialog').getByRole('button', { name: "Kutishga qo'yish" }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await toShift(page)
+  const drafts = page.getByRole('list', { name: 'Qoralama buyurtmalar' }).getByRole('listitem')
+  await expect(drafts).toHaveCount(2)
+  await expect(closeBtn(page)).toBeInViewport({ ratio: 1 }) // two drafts and still nothing to scroll for
+  const plain = drafts.filter({ hasNotText: 'Qizil kurtka' })
+  await expect(plain).toContainText('Biotrue') // the cashier sees which sale it is
+  const number = /S-[A-Z]+-\d+/.exec((await plain.textContent()) ?? '')?.[0] ?? ''
+
+  await plain.getByRole('button', { name: "To'lash" }).click() // no searching for the number
+  const pay = page.getByRole('dialog').filter({ hasText: number })
+  await pay.getByRole('button', { name: /^Naqd/ }).click()
+  await pay.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('article').getByRole('status').filter({ hasText: "To'landi" })).toBeVisible()
+  await toShift(page)
+  await expect(drafts).toHaveCount(1)
+  await page.getByRole('tab', { name: 'Buyurtmalar' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0) // coming back later does not ask for money again
+
+  await toShift(page)
+  await drafts.getByRole('button', { name: 'Davom ettirish' }).click()
+  await expect(saleTab(page)).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel(/Biotrue.*: soni/)).toBeVisible()
+  await toShift(page)
+  await drafts.getByRole('button', { name: "Savatga o'tish" }).click() // the cart's own draft
+  await expect(saleTab(page)).toHaveAttribute('aria-selected', 'true')
+  await toShift(page)
+  await drafts.getByRole('button', { name: /bekor qilish/ }).click()
+  await answerConfirm(page)
+  await expect(drafts).toHaveCount(0)
+  await close(page, null)
+  await expect(cell(page, /^Farq/, z)).toHaveText("0 so'm")
+})
+
+test('yopish: boshqa oynada sotuv bo\'lsa, tegilmagan summa yangilanib yopiladi', async ({ page, context }) => {
+  await toTill(page)
+  await open(page, '0')
+  await toShift(page)
+  await expect(counted(page)).toHaveValue('0')
+  const other = await context.newPage()
+  await other.goto('/pos')
+  await expect(saleTab(other)).toBeVisible()
+  await toShift(other)
+  await cashMove(other, 'Kiritish', '40 000', 'Mayda pul')
+  await expect(other.getByText('Kassaga pul kiritildi')).toBeVisible()
+  await close(page, null) // the form was drawn before that money came in
+  await expect(cell(page, /^Farq/, z)).toHaveText("0 so'm")
+  await expect(cell(page, /Seyfga topshirildi/, z)).toHaveText("40 000 so'm")
+})
+
+test("yopish: tasdiq oynasi ochiq turganda pul tushsa, to'xtaydi va yangi summa bilan qayta so'raladi", async ({ page, context }) => {
+  await toTill(page)
+  await open(page, '0')
+  await toShift(page)
+  const other = await context.newPage()
+  await other.goto('/pos')
+  await expect(saleTab(other)).toBeVisible()
+  await toShift(other)
+
+  await expect(counted(page)).toHaveValue('0')
+  await closeBtn(page).click()
+  await expect(page.getByRole('alertdialog')).toContainText(/Seyfga 0\sso'm topshiriladi/)
+  await cashMove(other, 'Kiritish', '30 000', 'Mayda pul')
+  await expect(other.getByText('Kassaga pul kiritildi')).toBeVisible()
+  await answerConfirm(page)
+  await expect(page.getByRole('alert').filter({ hasText: /yangi to'lov bor: kutilgan naqd endi 30\s000/ })).toBeVisible()
+  await expect(z(page)).toHaveCount(0) // still open, nothing booked
+  await expect(counted(page)).toHaveValue('30 000') // the untouched sum follows
+
+  await close(page, null)
+  await expect(cell(page, /^Farq/, z)).toHaveText("0 so'm")
+  await expect(cell(page, /Seyfga topshirildi/, z)).toHaveText("30 000 so'm")
 })
 
 test("ikki oyna: yopilgan smenada sotuv boshlansa, ochish formasiga o'tadi", async ({ page, context }) => {

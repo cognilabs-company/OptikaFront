@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
-import { UncertainResult, httpStatus } from '@/api/errors'
+import { UncertainResult, errorDetails, httpStatus } from '@/api/errors'
 import type {
   CashMoveIn,
   Customer,
@@ -20,7 +20,7 @@ import type {
   Schemas,
   Variant,
 } from '@/api/types'
-import { toMilli, toTiyin } from '@/lib/money'
+import { fromTiyin, isDecimal, toMilli, toTiyin } from '@/lib/money'
 import { searchText } from '@/lib/phone'
 
 export const posKeys = {
@@ -66,7 +66,7 @@ export function useOpenSession(registerId: string | undefined) {
   })
 }
 
-/** The register's last closed shift, or null: its counted cash is what the drawer should hold now. */
+/** The register's last closed shift, or null: its left_cash is what the drawer should hold now. */
 export async function fetchLastClosedSession(registerId: string): Promise<Session | null> {
   const page = (
     await api.get<Page<Session>>('/pos/sessions', { params: { register_id: registerId, status: 'closed', limit: 1 } })
@@ -87,20 +87,27 @@ export function useLastClosedSession(registerId: string) {
   })
 }
 
-export function useSessionSummary(sessionId: string | undefined, enabled = true) {
+/** `fresh`: read again whenever it is first needed (cash is about to leave the drawer; another till may have moved it). */
+export function useSessionSummary(sessionId: string | undefined, enabled = true, fresh = false) {
   return useQuery({
     queryKey: posKeys.summary(sessionId ?? ''),
     queryFn: async () => (await api.get<SessionSummary>(`/pos/sessions/${sessionId}`)).data,
     enabled: Boolean(sessionId) && enabled,
+    ...(fresh && { staleTime: 0 }),
   })
 }
 
-export function useOpenSessionMutation(registerId: string) {
+/** `onOpened` runs BEFORE the shift reaches the cache (which unmounts the form together with its own callbacks). */
+export function useOpenSessionMutation(registerId: string, onOpened: (s: Session) => void) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (openingCash: string) =>
-      (await api.post<Session>('/pos/sessions', { register_id: registerId, opening_cash: openingCash })).data,
-    onSuccess: (s) => qc.setQueryData(posKeys.openSession(registerId), s),
+    /** Without opening_cash the server takes what the drawer should hold (left_cash + treasury moves since). */
+    mutationFn: async (body: { opening_cash?: string; opening_note?: string }) =>
+      (await api.post<Session>('/pos/sessions', { register_id: registerId, ...body })).data,
+    onSuccess: (s) => {
+      onOpened(s)
+      qc.setQueryData(posKeys.openSession(registerId), s)
+    },
   })
 }
 
@@ -119,13 +126,17 @@ export function useCashMove(sessionId: string) {
 export function useCloseSession(registerId: string, sessionId: string, onClosed: (z: SessionSummary) => void) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: { counted_cash: string; note?: string }) =>
+    // left_cash always goes: without it nothing is handed over to the safe and the next opening is not compared
+    // expected_cash_seen: the sum the cashier confirmed against; a payment that landed since stops the closing (409)
+    mutationFn: async (body: { counted_cash: string; left_cash: string; expected_cash_seen: string; note?: string }) =>
       (await api.post<SessionSummary>(`/pos/sessions/${sessionId}/close`, body)).data,
     onSuccess: async (z) => {
       onClosed(z)
       qc.setQueryData(posKeys.openSession(registerId), null)
       await qc.invalidateQueries({ queryKey: posKeys.openSession(registerId) })
     },
+    // the refusal may be about new money in the shift: the form must show the current sum next to it
+    onError: () => qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
   })
 }
 
@@ -482,6 +493,45 @@ async function settle(before: Order, action: OrderAction, err: unknown): Promise
   throw err
 }
 
+/** A cash payout bigger than what is in the drawer: how much the safe must bring first; null for any other error. */
+function cashShort(err: unknown): bigint | null {
+  const d = errorDetails(err)
+  if (httpStatus(err) !== 422 || d.field !== 'cash' || typeof d.short !== 'string' || !isDecimal(d.short)) return null
+  const drawer = typeof d.in_drawer === 'string' && isDecimal(d.in_drawer) ? toTiyin(d.in_drawer) : 0n
+  return toTiyin(d.short) + (drawer < 0n ? -drawer : 0n) // `short` counts a negative drawer as an empty one
+}
+
+export interface FromSafe {
+  /** May `short` tiyin be brought into the drawer from the safe? */
+  agree: (short: bigint) => Promise<boolean>
+  brought: (short: bigint) => void
+}
+
+/** Sends a payout; when the drawer is short of cash and the cashier agrees, brings it from the safe and sends again. */
+async function payOut(sessionId: string, order: Order, action: OrderAction, send: () => Promise<Order>, safe?: FromSafe) {
+  try {
+    return await send()
+  } catch (err) {
+    const short = cashShort(err)
+    if (short === null || !safe || !(await safe.agree(short))) return settle(order, action, err)
+    let lost: Error | null = null
+    try {
+      const body = { direction: 'in', amount: fromTiyin(short), reason: `Qaytarish uchun seyfdan: ${order.number}` }
+      await api.post(`/pos/sessions/${sessionId}/cash`, body)
+      safe.brought(short)
+    } catch (e) {
+      if (!ambiguous(httpStatus(e))) throw e
+      lost = e as Error // may have landed: the payout itself tells, never a second cash-in
+    }
+    try {
+      return await send()
+    } catch (again) {
+      if (lost !== null && cashShort(again) !== null) throw lost // it did not land: safe to start over
+      return settle(order, action, again)
+    }
+  }
+}
+
 /**
  * Actions on an existing order. Returns the affected order (for a refund: the new return order). Lost answers of
  * money actions are settled by re-reading, so the cashier is never led to pay out or take money twice.
@@ -490,13 +540,10 @@ export function useOrderAction(sessionId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationKey: checkoutKey,
-    mutationFn: async ({ order, action }: { order: Order; action: OrderAction }) => {
+    mutationFn: ({ order, action, safe }: { order: Order; action: OrderAction; safe?: FromSafe }) => {
       const [path, body] = actionRequest(sessionId, action)
-      try {
-        return (await api.post<Order>(`/pos/orders/${order.id}/${path}`, body)).data
-      } catch (err) {
-        return settle(order, action, err)
-      }
+      const send = async () => (await api.post<Order>(`/pos/orders/${order.id}/${path}`, body)).data
+      return payOut(sessionId, order, action, send, safe)
     },
     // also after an error: what the screen shows must be the server's state before anything is tried again
     onSettled: async (_res, _err, { order }) => {

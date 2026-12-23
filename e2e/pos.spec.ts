@@ -473,6 +473,146 @@ test("qaytarish: menejer sotuvni qisman qaytaradi, tovar omborga qaytadi", async
   expect(await stockQty(baseURL ?? '', 'CHL', 'Kids')).toBe(before)
 })
 
+/** Takes all the cash of the open shift to the safe through the API: the drawer is empty. */
+async function emptyDrawer(page: Page) {
+  const me = await page.request.get('/api/v1/pos/sessions', { params: { status: 'open', limit: 50 } })
+  const s = ((await me.json()) as { items: { id: string; number: string }[] }).items.find((x) => x.number.includes('CHL'))
+  const cash = ((await (await page.request.get(`/api/v1/pos/sessions/${s?.id}`)).json()) as { expected_cash: string }).expected_cash
+  if (Number(cash) > 0) {
+    const headers = { 'X-Requested-With': 'XMLHttpRequest' }
+    const data = { direction: 'out', amount: cash, reason: 'e2e: seyfga' }
+    expect((await page.request.post(`/api/v1/pos/sessions/${s?.id}/cash`, { data, headers })).ok()).toBeTruthy()
+  }
+}
+
+const drawerCash = async (page: Page) => {
+  const list = await page.request.get('/api/v1/pos/sessions', { params: { status: 'open', limit: 50 } })
+  const s = ((await list.json()) as { items: { id: string; number: string }[] }).items.find((x) => x.number.includes('CHL'))
+  return Number(((await (await page.request.get(`/api/v1/pos/sessions/${s?.id}`)).json()) as { expected_cash: string }).expected_cash)
+}
+
+async function sellByCard(page: Page): Promise<string> {
+  await page.getByRole('tab', { name: 'Sotuv' }).click()
+  await addByName(page, 'Kids', /Kids-01/)
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByRole('button', { name: /^(Karta|Uzcard|Humo|Terminal)/ }).first().click()
+  await page.getByRole('button', { name: "To'lash" }).click()
+  const paid = page.getByRole('status').filter({ hasText: "To'landi:" })
+  const number = /To'landi: (S-[A-Z]+-\d+)/.exec((await paid.textContent()) ?? '')?.[1] ?? ''
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+  return number
+}
+
+test("bo'sh kassadan naqd qaytarish: yetmagan pul seyfdan bitta tasdiq bilan kiritiladi", async ({ page }) => {
+  await logout(page)
+  await login(page, 'manager')
+  await openPos(page)
+  const numbers = [await sellByCard(page), await sellByCard(page)]
+  await emptyDrawer(page)
+
+  await openOrder(page, numbers[0] ?? '')
+  const detail = page.getByRole('article')
+  await detail.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  const form = detail.getByRole('form', { name: 'Qaytarish' })
+  const note = form.getByText(/^Kassada 0\sso'm naqd bor\. Yetmagan .+\sso'm seyfdan kiritiladi/)
+  await expect(note).toBeVisible()
+  await form.getByRole('button', { name: /^(Karta|Uzcard|Humo|Terminal)/ }).first().click()
+  await expect(note).toHaveCount(0) // a card needs no cash
+  await form.getByRole('button', { name: /^Naqd/ }).click()
+  await form.getByRole('button', { name: "O'lcham mos kelmadi" }).click()
+  await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('seyfdan kiritiladi')
+  await answerConfirm(page)
+  await expect(detail.getByRole('status').filter({ hasText: /Qaytarish rasmiylashtirildi: R/ })).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toBeHidden() // asked once
+  await expect(page.getByText(/^Seyfdan kassaga .+ kiritildi/)).toBeVisible()
+  expect(await drawerCash(page)).toBe(0) // safe → drawer → customer
+
+  // the screen believed there was enough cash: the server's answer is asked about; "no" changes nothing
+  await page.route(/\/pos\/sessions\/[0-9a-f-]+$/, async (r) => {
+    const res = await r.fetch()
+    await r.fulfill({ response: res, json: { ...((await res.json()) as object), expected_cash: '99000000.00' } })
+  })
+  await page.reload()
+  await openOrder(page, numbers[1] ?? '')
+  await detail.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await form.getByRole('button', { name: "O'lcham mos kelmadi" }).click()
+  await expect(note).toHaveCount(0)
+  for (const yes of [false, true]) {
+    await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+    await answerConfirm(page)
+    await expect(page.getByRole('alertdialog')).toContainText('Kassada naqd yetarli emas')
+    await answerConfirm(page, yes)
+    if (!yes) {
+      await expect(form.getByRole('alert')).toContainText('avval seyfdan')
+      expect(await drawerCash(page)).toBe(0)
+    }
+  }
+  await expect(detail.getByRole('status').filter({ hasText: /Qaytarish rasmiylashtirildi: R/ })).toBeVisible()
+  expect(await drawerCash(page)).toBe(0)
+})
+
+test("seyfdan kiritilgach qaytarish yiqilsa: pul kassada qolgani aytiladi, qayta urinish yana kiritmaydi", async ({ page }) => {
+  await logout(page)
+  await login(page, 'manager')
+  await openPos(page)
+  const number = await sellByCard(page)
+  await emptyDrawer(page)
+  await openOrder(page, number)
+  const detail = page.getByRole('article')
+  await detail.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  const form = detail.getByRole('form', { name: 'Qaytarish' })
+  await expect(form.getByText(/seyfdan kiritiladi/)).toBeVisible()
+  let tries = 0
+  await page.route(/\/pos\/orders\/[0-9a-f-]+\/refund$/, (r) =>
+    ++tries === 2 // the cash is in by now, but the payout is refused for another reason
+      ? r.fulfill({ status: 422, json: { error: { code: 'validation_failed', message: 'Sinov sababi' } } })
+      : r.continue(),
+  )
+  await form.getByRole('button', { name: "O'lcham mos kelmadi" }).click()
+  await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await answerConfirm(page)
+  await expect(form.getByRole('alert').filter({ hasText: /kassaga kiritildi, lekin qaytarish bajarilmadi: Sinov sababi\. Pul kassada turibdi/ })).toBeVisible()
+  const inDrawer = await drawerCash(page)
+  expect(inDrawer).toBeGreaterThan(0)
+  await expect(form.getByText(/seyfdan kiritiladi/)).toHaveCount(0) // enough cash now
+  await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await answerConfirm(page)
+  await expect(detail.getByRole('status').filter({ hasText: /Qaytarish rasmiylashtirildi: R/ })).toBeVisible()
+  expect(tries).toBe(3)
+  expect(await drawerCash(page)).toBe(0) // brought in once, paid out once
+})
+
+test("bo'sh kassadan depozitni qaytarish: pul seyfdan kiritiladi, javob yo'qolsa ham ikki marta emas", async ({ page }) => {
+  await addByName(page, 'Polaroid', /Polaroid/)
+  await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await page.getByLabel('Oldindan buyurtma (depozit)').check()
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await page.getByLabel("Depozit (so'm)").fill('50 000')
+  await page.getByRole('button', { name: 'Depozitni olish' }).click()
+  const done = page.getByRole('status').filter({ hasText: 'Oldindan buyurtma qabul qilindi' })
+  const number = /qabul qilindi: (S-[A-Z]+-\d+)/.exec((await done.textContent()) ?? '')?.[1] ?? ''
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+  await emptyDrawer(page)
+
+  await openOrder(page, number)
+  const detail = page.getByRole('article')
+  await detail.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
+  const form = page.getByRole('form', { name: 'Buyurtmani bekor qilish' })
+  await expect(form.getByText(/^Kassada 0\sso'm naqd bor\. Yetmagan 50\s000\sso'm seyfdan kiritiladi/)).toBeVisible()
+  let moves = 0
+  await page.route(/\/pos\/sessions\/[0-9a-f-]+\/cash$/, async (r) => {
+    if (r.request().method() !== 'POST') return r.continue()
+    moves++
+    await r.fetch() // recorded, but the answer never arrives
+    await r.abort()
+  })
+  await form.getByRole('button', { name: 'Bekor qilish va depozitni qaytarish' }).click()
+  await expect(detail.getByRole('status').filter({ hasText: 'Bekor qilindi, depozit qaytarildi' })).toBeVisible()
+  expect(moves).toBe(1)
+  expect(await drawerCash(page)).toBe(0)
+})
+
 /** A fresh confirmed exam for a customer (each run links its own: a linked exam is taken) and a doctor at CHL. */
 async function examAndDoctor(url: string, customerQ: string): Promise<{ exam: string; doctor: string }> {
   const api = await adminApi(url)
@@ -556,9 +696,9 @@ test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ pag
   // drafts left by abandoned sales block closing: the list lets the cashier cancel them
   const drafts = page.getByRole('list', { name: 'Qoralama buyurtmalar' })
   await page.waitForLoadState('networkidle') // the drafts query has answered
-  while ((await drafts.getByRole('button', { name: 'Bekor qilish' }).count()) > 0) {
+  while ((await drafts.getByRole('button', { name: /bekor qilish/ }).count()) > 0) {
     const before = await drafts.getByRole('listitem').count()
-    await drafts.getByRole('button', { name: 'Bekor qilish' }).first().click()
+    await drafts.getByRole('button', { name: /bekor qilish/ }).first().click()
     await answerConfirm(page)
     await expect(drafts.getByRole('listitem')).toHaveCount(before - 1)
   }
@@ -568,21 +708,24 @@ test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ pag
   const outRow = x.getByRole('row', { name: /Kassadan olindi/ }).getByRole('cell')
   await expect(outRow).toBeVisible()
   const outBefore = sum(await outRow.textContent())
-  await page.getByLabel('Olish (seyfga)').check()
-  await page.getByLabel("Summa (so'm)").fill('50000')
-  await page.getByLabel('Sabab').fill('Seyfga topshirildi')
-  await page.getByRole('button', { name: 'Saqlash' }).click()
+  await page.getByRole('button', { name: 'Olish (seyfga)' }).click()
+  const box = page.getByRole('dialog', { name: 'Kassadan olish (seyfga)' })
+  await box.getByLabel("Summa (so'm)").fill('50000')
+  await box.getByLabel('Sabab').fill('Seyfga topshirildi')
+  await box.getByRole('button', { name: 'Olish', exact: true }).click()
   await expect(page.getByText('Kassadan pul olindi')).toBeVisible()
   await expect.poll(async () => sum(await outRow.textContent())).toBe(outBefore + 50000)
 
   const expected = sum(await x.getByRole('row', { name: /Kutilgan naqd/ }).getByRole('cell').textContent())
-  await page.getByLabel("Kassada sanalgan naqd (so'm)").fill(String(expected))
+  await page.getByLabel("Sanalgan naqd (so'm)").fill(String(expected))
   await page.getByRole('button', { name: 'Smenani yopish' }).click()
   await answerConfirm(page)
 
   const z = page.getByRole('region', { name: /Smena yopildi/ })
   await expect(z).toBeVisible()
   await expect(z.getByRole('row', { name: /^Farq/ })).toContainText("0 so'm")
+  await expect(z.getByRole('row', { name: /Kassada qoldi/ })).toContainText("0 so'm")
+  expect(sum(await z.getByRole('row', { name: /Seyfga topshirildi/ }).getByRole('cell').textContent())).toBe(expected)
   await page.getByRole('button', { name: 'Tushunarli' }).click()
   await expect(page.getByRole('button', { name: 'Smenani ochish' })).toBeVisible()
 })

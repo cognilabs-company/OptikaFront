@@ -7440,6 +7440,16 @@ export interface components {
         SessionClose: {
             /** Counted Cash */
             counted_cash: number | string;
+            /**
+             * Left Cash
+             * @description Kassada qoldiriladigan naqd (qaytim uchun). Qolgani seyfga topshiriladi. Yo'q = hammasi kassada
+             */
+            left_cash?: number | string | null;
+            /**
+             * Expected Cash Seen
+             * @description Oynada ko'rsatilgan kutilgan naqd. Serverdagidan farq qilsa 409 (smenada yangi to'lov bor)
+             */
+            expected_cash_seen?: number | string | null;
             /** Note */
             note?: string | null;
         };
@@ -7455,6 +7465,11 @@ export interface components {
              * @default 0
              */
             opening_cash: number | string;
+            /**
+             * Opening Note
+             * @description Ochilishdagi farq sababi (oxirgi yopilgan smenadagi sanalgan puldan)
+             */
+            opening_note?: string | null;
         };
         /** SessionOut */
         SessionOut: {
@@ -7485,12 +7500,34 @@ export interface components {
             closed_at: string | null;
             /** Opening Cash */
             opening_cash: string;
+            /**
+             * Opening Expected
+             * @description Oxirgi yopilgan smenada sanalgan pul (birinchi smena: null)
+             */
+            opening_expected: string | null;
+            /**
+             * Opening Diff
+             * @description opening_cash - opening_expected; + ortiqcha, - kamomad
+             */
+            opening_diff: string | null;
+            /** Opening Note */
+            opening_note: string | null;
             /** Expected Cash */
             expected_cash: string | null;
             /** Counted Cash */
             counted_cash: string | null;
             /** Difference */
             difference: string | null;
+            /**
+             * Left Cash
+             * @description Yopilishda kassada qoldirilgan naqd
+             */
+            left_cash: string | null;
+            /**
+             * Handed Over
+             * @description Yopilishda seyfga topshirilgan naqd
+             */
+            handed_over: string | null;
             /** Note */
             note: string | null;
         };
@@ -7531,12 +7568,22 @@ export interface components {
             closed_at: string | null;
             /** Opening Cash */
             opening_cash: string;
+            /** Opening Expected */
+            opening_expected: string | null;
+            /** Opening Diff */
+            opening_diff: string | null;
+            /** Opening Note */
+            opening_note: string | null;
             /** Expected Cash */
             expected_cash: string | null;
             /** Counted Cash */
             counted_cash: string | null;
             /** Difference */
             difference: string | null;
+            /** Left Cash */
+            left_cash: string | null;
+            /** Handed Over */
+            handed_over: string | null;
             /** Orders */
             orders: number;
             /** Sales Total */
