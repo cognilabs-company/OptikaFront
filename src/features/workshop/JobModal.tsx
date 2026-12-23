@@ -9,11 +9,12 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { Alert, Badge, Button, DefinitionList, Spinner, TextAreaField } from '@/components/ui'
 import { PrescriptionTable } from '@/features/pos/ExamCard'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { EYE_LABEL } from '@/lib/labels'
 import { toast } from '@/lib/toast'
 
-import { confirmMove } from './confirmMove'
-import { JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
+import { useConfirmMove } from './confirmMove'
+import { amountDue, JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
 import { formatPhone } from '@/lib/phone'
 
 /** Detail of one job: who, when, the prescription, the master, due date, note, and the allowed moves. */
@@ -34,6 +35,9 @@ export function JobModal({
   const masters = useMasters(job.branch_id)
   const branches = useBranches().data
   const set = useSetJobStatus()
+  const confirmMove = useConfirmMove()
+  const due = amountDue(job)
+  const lines = job.lines ?? []
   const [master, setMaster] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [dueDate, setDueDate] = useState<string | null>(null)
@@ -84,7 +88,7 @@ export function JobModal({
       return
     }
     setLocalError(null)
-    if (await confirmMove(to, job.number)) send(to)
+    if (await confirmMove(to, job)) send(to)
   }
 
   return (
@@ -125,6 +129,7 @@ export function JobModal({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={JOB_TONE[job.status]}>{JOB_LABEL[job.status]}</Badge>
+          {due && <Badge tone="warn">Qoldiq: {formatMoney(due)}</Badge>}
           {lockedByOther && (
             <Badge tone="neutral">{job.master_name ? `${job.master_name} olgan` : 'Boshqa usta olgan'}</Badge>
           )}
@@ -156,6 +161,20 @@ export function JobModal({
             { label: 'Topshirilgan', value: job.delivered_at ? formatDateTime(job.delivered_at) : null },
           ]}
         />
+        {lines.length > 0 && (
+          <section className="flex flex-col gap-2" aria-label="Tovarlar">
+            <h3 className="text-sm font-semibold text-ink">Tovarlar</h3>
+            <ul className="divide-y divide-line-soft rounded-md border border-line text-sm">
+              {lines.map((l, i) => (
+                <li key={i} className="flex items-start gap-3 px-3 py-2">
+                  <span className="min-w-0 flex-1 break-words text-ink">{l.name}</span>
+                  {l.eye && <span className="shrink-0 text-muted">{EYE_LABEL[l.eye] ?? l.eye}</span>}
+                  <span className="shrink-0 font-medium text-ink tabular-nums">{formatQty(l.qty)} ta</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {job.exam_id && (
           <section className="flex flex-col gap-2" aria-label="Retsept">
             <h3 className="text-sm font-semibold text-ink">Retsept</h3>

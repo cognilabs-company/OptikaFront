@@ -8536,6 +8536,23 @@ export interface components {
              * @default false
              */
             can_work: boolean;
+            /**
+             * Lines
+             * @description Buyurtma qatorlari (seq bo'yicha)
+             */
+            lines?: components["schemas"]["JobLineOut"][];
+            /**
+             * Order Paid
+             * @description Buyurtma to'liq to'langan (topshirish mumkin)
+             * @default false
+             */
+            order_paid: boolean;
+            /**
+             * Amount Due
+             * @description Qoldiq: jami - depozit - to'langan; to'langan/bekor = 0
+             * @default 0
+             */
+            amount_due: string;
         };
         /** LineIn */
         app__modules__pos__schemas__LineIn: {

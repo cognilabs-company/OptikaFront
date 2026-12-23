@@ -23,7 +23,7 @@ import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { JobCard } from './JobCard'
 import { JobModal } from './JobModal'
-import { confirmMove } from './confirmMove'
+import { useConfirmMove } from './confirmMove'
 import { JOB_LABEL, JOB_TONE } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -53,6 +53,7 @@ export function WorkshopPage() {
   const delivered = useClosedJobs(filter, 'delivered', closedLimit, status === '' || status === 'delivered')
   const cancelled = useClosedJobs(filter, 'cancelled', closedLimit, status === '' || status === 'cancelled')
   const set = useSetJobStatus()
+  const confirmMove = useConfirmMove()
   const [openId, setOpenId] = useState<string | null>(null)
 
   const canUpdate = hasPerm(me, 'workshop.update')
@@ -74,7 +75,7 @@ export function WorkshopPage() {
       setOpenId(job.id)
       return
     }
-    if (!(await confirmMove(to, job.number))) return
+    if (!(await confirmMove(to, job))) return
     set.mutate(
       { id: job.id, body: { status: to } },
       {

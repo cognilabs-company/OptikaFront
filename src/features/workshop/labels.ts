@@ -1,4 +1,4 @@
-import type { JobStatus } from '@/api/workshop'
+import type { Job, JobStatus } from '@/api/workshop'
 import type { BadgeTone } from '@/components/ui'
 
 export const JOB_LABEL: Record<JobStatus, string> = {
@@ -33,6 +33,12 @@ export const JOB_ACTION: Record<JobStatus, string> = {
 }
 
 const OPEN: readonly JobStatus[] = ['new', 'in_progress', 'out_of_stock', 'special_order']
+
+/** What is still to be paid for a job that is not closed; null: nothing to show. */
+export function amountDue(job: Job): string | null {
+  const open = OPEN.includes(job.status) || job.status === 'ready'
+  return open && !job.order_paid && Number(job.amount_due) > 0 ? job.amount_due : null
+}
 
 /** Past its due date and not finished (ready jobs wait for the customer, they are not late). */
 export function isOverdue(status: JobStatus, dueDate: string | null, today: string): boolean {

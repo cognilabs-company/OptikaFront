@@ -8,13 +8,12 @@ import { Badge, Button, Card, CardHeader, ErrorState, SkeletonRows } from '@/com
 import { JOB_TONE } from '@/features/workshop/labels'
 import { todayIso } from '@/lib/dates'
 import { formatDiopter, formatQty } from '@/lib/format'
+import { EYE_LABEL } from '@/lib/labels'
 import { toast } from '@/lib/toast'
 
 import { askConfirm, haptic, hasBackButton, showBackButton } from './telegram'
 import { TgScreen } from './TgScreen'
 import { useTgPerson } from './useTgPerson'
-
-const EYE_LABEL: Record<string, string> = { OD: "OD (o'ng)", OS: 'OS (chap)' }
 
 export function TgJobPage() {
   const { id = '' } = useParams()

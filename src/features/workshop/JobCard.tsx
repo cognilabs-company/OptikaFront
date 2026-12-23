@@ -2,9 +2,11 @@ import { useBranches } from '@/api/branches'
 import { type Job, JOB_FLOW, type JobStatus } from '@/api/workshop'
 import { Badge, Button } from '@/components/ui'
 import { todayIso } from '@/lib/dates'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatMoney, formatQty } from '@/lib/format'
 
-import { JOB_ACTION, isOverdue } from './labels'
+import { amountDue, JOB_ACTION, isOverdue } from './labels'
+
+const SHOWN_LINES = 3 // the rest is in the detail
 
 /**
  * One job on the board. Big tap targets (the master works on a tablet or a phone): the whole header opens the
@@ -31,6 +33,8 @@ export function JobCard({
 }) {
   const branches = useBranches().data
   const overdue = isOverdue(job.status, job.due_date, todayIso())
+  const due = amountDue(job)
+  const lines = job.lines ?? []
   const moves = JOB_FLOW[job.status]
   const canWorkHere = canUpdate && job.can_work
   const deliverOnly = !canWorkHere && job.status === 'ready' && (canUpdate || canDeliver)
@@ -55,11 +59,30 @@ export function JobCard({
             {job.order_number && <span className="text-xs text-muted tabular-nums"> · {job.order_number}</span>}
           </span>
         )}
+        {lines.length > 0 && (
+          <span className="flex flex-col gap-0.5 text-xs text-ink">
+            {lines.slice(0, SHOWN_LINES).map((l, i) => (
+              <span key={i} className="line-clamp-2 break-words">
+                {l.eye && <span className="font-semibold">{l.eye} </span>}
+                {l.name}
+                {Number(l.qty) !== 1 && <span className="tabular-nums"> × {formatQty(l.qty)}</span>}
+              </span>
+            ))}
+            {lines.length > SHOWN_LINES && (
+              <span className="text-muted">yana {lines.length - SHOWN_LINES} ta tovar</span>
+            )}
+          </span>
+        )}
         <span className="text-xs text-muted">
           {job.due_date ? `Muddat: ${formatDate(job.due_date)}` : "Muddat belgilanmagan"}
         </span>
         <span className="text-xs text-muted">Usta: {masterName ?? 'tayinlanmagan'}</span>
         {showBranch && <span className="text-xs text-muted">{branches?.find((b) => b.id === job.branch_id)?.name}</span>}
+        {due && (
+          <span className="mt-0.5">
+            <Badge tone="warn">Qoldiq: {formatMoney(due)}</Badge>
+          </span>
+        )}
         {job.note && <span className="line-clamp-2 text-xs text-ink">{job.note}</span>}
       </button>
       {lockedByOther && (
