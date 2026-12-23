@@ -6,7 +6,7 @@ import { api } from '@/api/client'
 import { checkoutKey, type OrderFilter } from '@/api/pos'
 import type { Customer, Order, Page, Register, Session } from '@/api/types'
 import { IconClock, IconMonitor, IconPrinter, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
-import { TAB_BAR, TabButton } from '@/components/Tabs'
+import { TAB_CARD, TAB_STRIP, TabButton } from '@/components/Tabs'
 import { useCart, type CartLine } from '@/features/pos/cartStore'
 import { openCustomerDisplayWindow } from '@/features/pos/customerDisplayChannel'
 import { useCustomerDisplaySync } from '@/features/pos/useCustomerDisplaySync'
@@ -174,75 +174,37 @@ export function PosWorkspace({
 
   return (
     <div className="flex flex-col gap-2 md:min-h-0 md:flex-1">
-      {posMode ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-1 shadow-card">
-          <div
-            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            role="tablist"
-            aria-label="Kassa bo'limlari"
-            onKeyDown={onKeyDown}
-          >
-            {TABS.map((t) => {
-              const Icon = t.icon
-              const selected = tab === t.id
-              return (
-                <button
-                  key={t.id}
-                  id={`pos-tab-${t.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls={`pos-panel-${t.id}`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => goTo(t.id)}
-                  disabled={busy && !selected}
-                  className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md px-2 text-sm font-semibold whitespace-nowrap xl:px-3 transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
-                    selected
-                      ? 'bg-coat text-on-coat shadow-card'
-                      : 'text-muted hover:bg-line-soft hover:text-ink'
-                  }`}
-                >
-                  {/* a small monoblock (1024): the five names must all fit, so the icons give way */}
-                  <Icon size={16} className="hidden xl:block" />
-                  {t.label}
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex shrink-0 items-center gap-2 pr-1">
-            <PrintAgentStatusButton />
-            <CustomerDisplayLaunchButton live={displayLive} />
-            <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
-            <PosShortcutsButton />
-            {headerBadge && <div className="hidden shrink-0 items-center sm:flex">{headerBadge}</div>}
-          </div>
+      <div className={`${TAB_CARD} flex shrink-0 items-center justify-between gap-2 max-sm:flex-wrap`}>
+        {/* a small monoblock (1024): the five names must all fit, so the icons give way */}
+        <div
+          className={`${TAB_STRIP} -m-1 min-w-0 flex-1 p-1 max-sm:basis-full max-xl:[&_button]:px-2 max-xl:[&_svg]:hidden`}
+          role="tablist"
+          aria-label="Kassa bo'limlari"
+          onKeyDown={onKeyDown}
+        >
+          {TABS.map((t) => (
+            <TabButton
+              key={t.id}
+              id={`pos-tab-${t.id}`}
+              icon={t.icon}
+              selected={tab === t.id}
+              aria-controls={`pos-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => goTo(t.id)}
+              disabled={busy && tab !== t.id}
+            >
+              {t.label}
+            </TabButton>
+          ))}
         </div>
-      ) : (
         <div className="flex shrink-0 items-center gap-2">
-          <div className={`${TAB_BAR} min-w-0 flex-1 overflow-x-auto max-xl:[&_svg]:hidden`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
-            {TABS.map((t) => (
-              <TabButton
-                key={t.id}
-                id={`pos-tab-${t.id}`}
-                icon={t.icon}
-                selected={tab === t.id}
-                aria-controls={`pos-panel-${t.id}`}
-                tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => goTo(t.id)}
-                disabled={busy && tab !== t.id}
-              >
-                {t.label}
-                {/* the number is in the page header too: on narrower screens the tabs need the room */}
-                {t.id === 'session' && <span className="hidden 2xl:inline"> · {session.number}</span>}
-              </TabButton>
-            ))}
-          </div>
           <PrintAgentStatusButton />
           <CustomerDisplayLaunchButton live={displayLive} />
           <HeldCartsButton register={register} session={session} onResumed={() => setTab('sale')} compact />
           <PosShortcutsButton />
+          {headerBadge && <div className="hidden shrink-0 items-center sm:flex">{headerBadge}</div>}
         </div>
-      )}
+      </div>
       <div
         id="pos-panel-sale"
         role="tabpanel"

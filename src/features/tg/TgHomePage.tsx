@@ -53,7 +53,7 @@ function TgJobs() {
               to={t.scope === 'my' ? '/tg-staff' : `/tg-staff?tab=${t.scope}`}
               replace
               aria-current={on ? 'page' : undefined}
-              className={`flex h-11 flex-auto items-center justify-center gap-1 rounded-md px-1 text-sm font-medium whitespace-nowrap transition-colors ${on ? 'bg-coat-soft text-coat-strong' : 'text-muted'}`}
+              className={`flex h-11 flex-auto items-center justify-center gap-1 rounded-md px-1 text-sm font-semibold whitespace-nowrap transition-colors ${on ? 'bg-coat text-on-coat shadow-card' : 'text-muted'}`}
             >
               {t.label}
               {t.scope === 'ready' && me.ready_count > 0 && <span className="tabular-nums">({me.ready_count})</span>}
