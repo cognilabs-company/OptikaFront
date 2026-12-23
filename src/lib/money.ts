@@ -35,6 +35,12 @@ export function lineTotal(price: string, qty: string, discountPct: string): bigi
   return (num * 2n + den) / (2n * den)
 }
 
+/** amount * percent / 100 in tiyin, rounded half-up like the backend's money(): "30000.00", "80.000" -> 2400000n. */
+export function percentOf(amount: string, percent: string): bigint {
+  const den = 100n * 1000n
+  return (toTiyin(amount) * scaled(percent, 3) * 2n + den) / (2n * den)
+}
+
 /** "1.5" + 1 -> "2.5" (exact, 3 places); null if the qty isn't a valid decimal. */
 export function addQty(qty: string, delta: number): string | null {
   if (!QTY.test(qty.trim())) return null

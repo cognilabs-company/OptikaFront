@@ -7,7 +7,7 @@ import type { Page, Variant } from '@/api/types'
 /**
  * Optical lab services (fitting a lens into a frame, etc.): products whose category kind is `lab`
  * (Odoo: "5- Optik Laboratoriya / 1- Ko'zoynak yasash"). The backend opens a workshop job for them and pays
- * the master 80% of their sum; the POS offers them as one-click buttons, the ERP edits their names and prices.
+ * the master a share of their sum (a commission rule); the POS offers them as one-click buttons, the ERP edits their names and prices.
  */
 
 /** Lab categories that are not under another lab category (a variant/product query by id takes the subtree). */

@@ -9,6 +9,7 @@ import { statementSchema } from '@/api/accounting'
 import { api } from '@/api/client'
 import type { Page, Schemas } from '@/api/types'
 import { clean } from '@/features/accounting/helpers'
+import { todayIso } from '@/lib/dates'
 
 export type CommissionRole = Schemas['CommissionRole']
 export type CommissionBase = Schemas['CommissionBase']
@@ -41,6 +42,22 @@ export const useRules = (role: string, personal?: boolean, doctorId?: string) =>
         })
       ).data,
   })
+
+/** The master rules in force today (needs `commission.read`). */
+export function useActiveMasterRules(enabled: boolean) {
+  const day = todayIso()
+  return useQuery({
+    queryKey: ['commission', 'rules', 'master', 'active', day],
+    enabled,
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<Page<Rule>>('/commission/rules', {
+          signal,
+          params: { role: 'master', active_on: day, limit: 500 },
+        })
+      ).data.items,
+  })
+}
 
 export function useCreateRule() {
   const qc = useQueryClient()
