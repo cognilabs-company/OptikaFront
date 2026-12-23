@@ -216,7 +216,7 @@ test('qoldiq yetmasa: ogohlantirish, server sotuvni rad etadi', async ({ page })
   // the cashier fixes the qty: the stale draft is rewritten, then the sale goes through
   await page.getByLabel(/Silhouette 5500: soni/).fill('2')
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await page.getByRole('button', { name: /^Naqd/ }).click()
+  await expect(page.getByLabel('Naqd', { exact: true })).toHaveValue(/^4\s800\s000$/) // still chosen, for the new sum
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("4 800 000 so'm")
   await page.getByRole('button', { name: 'Yangi sotuv' }).click()
@@ -233,6 +233,57 @@ test('qoralamadan keyin savat o\'zgarsa, yangi summa bilan qayta saqlanadi', asy
   await page.getByRole('button', { name: "To'lash" }).click()
   await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("190 000 so'm")
   await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+})
+
+test("to'lov usuli tanlangach savat o'zgarsa, usul saqlanadi va yangi summani oladi", async ({ page }) => {
+  const pay = page.getByRole('button', { name: "To'lovga o'tish" })
+  const methods = page.getByRole('group', { name: "To'lov usullari" })
+  const cash = methods.getByRole('button', { name: /^Naqd/ })
+  const card = methods.getByRole('button', { name: /^Karta/ })
+  const qty = page.getByLabel(/Biotrue eritma 300 ml: soni/)
+  await addByName(page, 'Biotrue', /Biotrue/)
+  await pay.click()
+  await cash.click()
+  await qty.fill('2')
+  await pay.click()
+  await expect(cash).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Naqd', { exact: true })).toHaveValue(/^190\s000$/)
+
+  // two methods: the first keeps its sum, the last one takes the rest
+  await page.getByLabel('Naqd', { exact: true }).fill('50 000')
+  await card.click()
+  await qty.fill('3')
+  await pay.click()
+  await expect(page.getByLabel('Naqd', { exact: true })).toHaveValue(/^50\s000$/)
+  await expect(page.getByRole('textbox', { name: /^Karta/ })).toHaveValue(/^235\s000$/)
+
+  // a total below the first sum: never an overpayment nobody typed
+  await qty.fill('1')
+  await page.getByRole('button', { name: "To'lovga o'tish" }).click()
+  await expect(page.getByLabel('Naqd', { exact: true })).toHaveValue(/^50\s000$/)
+  await expect(page.getByRole('textbox', { name: /^Karta/ })).toHaveValue(/^45\s000$/)
+  await page.getByRole('button', { name: "To'lash" }).click()
+  await expect(page.getByRole('status').filter({ hasText: "To'landi" })).toContainText("95 000 so'm")
+  await page.getByRole('button', { name: 'Yangi sotuv' }).click()
+
+  // the next sale starts with nothing chosen
+  await addByName(page, 'Biotrue', /Biotrue/)
+  await pay.click()
+  await expect(cash).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
+  await answerConfirm(page)
+})
+
+test("kichik monoblok: hamma tablar ko'rinib turadi, oddiy va POS rejimda", async ({ page }) => {
+  const strip = page.getByRole('tablist', { name: "Kassa bo'limlari" })
+  const fits = async (width: number) => {
+    await page.setViewportSize({ width, height: 768 })
+    await expect(strip.getByRole('tab')).toHaveCount(5)
+    await expect.poll(() => strip.evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0)
+  }
+  for (const width of [1024, 1280, 1366]) await fits(width)
+  await page.getByRole('button', { name: "POS rejimiga o'tish" }).click()
+  for (const width of [1024, 1280, 1366]) await fits(width)
 })
 
 test('xizmat (qoldiqsiz) sotiladi; sotuvdan keyin qoldiq kamayadi', async ({ page }) => {
@@ -469,6 +520,8 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   await openPanel.click()
   const examBox = panel.getByRole('checkbox', { name: new RegExp(exam) })
   await expect(panel.getByRole('table', { name: new RegExp(exam) })).toContainText('-2,00')
+  // a readable date, not the raw "2026-12-22T12:09:16Z"
+  await expect(panel.getByRole('listitem').filter({ hasText: exam })).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2}/)
   await examBox.check()
   await pick(page, "Yo'llagan shifokor", doctor)
   await expect(panel.getByRole('combobox', { name: "Yo'llanma turi" })).toContainText("Retsept (ko'zoynak)")

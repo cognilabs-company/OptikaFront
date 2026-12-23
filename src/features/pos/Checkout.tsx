@@ -64,6 +64,8 @@ export function Checkout({ register, session }: { register: Register; session: S
   const [noteOpen, setNoteOpen] = useState(false)
   const [holdOpen, setHoldOpen] = useState(false)
   const [holdError, setHoldError] = useState<string | null>(null)
+  // how this draft was being paid: a cart edited after "To'lovga o'tish" must not lose the chosen method
+  const [kept, setKept] = useState<{ draftId: string; chosen: Chosen } | null>(null)
   const posMode = useUi((s) => s.posMode)
   const canPreorder = register.preorder_enabled && customer !== null
   const preorder = mode === 'preorder' && canPreorder
@@ -77,6 +79,7 @@ export function Checkout({ register, session }: { register: Register; session: S
     setHoldError(null)
     setHoldOpen(false)
     setMode('pay')
+    setKept(null)
     reset()
   }
 
@@ -335,6 +338,8 @@ export function Checkout({ register, session }: { register: Register; session: S
           order={draft}
           methods={register.methods.filter((m) => m.is_active)}
           hasCustomer={customer !== null}
+          initial={kept?.draftId === draft.id ? kept.chosen : undefined}
+          onChosen={(chosen) => setKept({ draftId: draft.id, chosen })}
           pending={pay.isPending}
           error={pay.error ? errorMessage(pay.error) : null}
           onPay={(payments) =>
@@ -399,10 +404,36 @@ export function Checkout({ register, session }: { register: Register; session: S
 
 const METHOD_ORDER: Record<PayMethod['type'], number> = { cash: 0, card: 1, other: 2, credit: 3 }
 
+/** The picked methods, in the order they were picked, and the sums typed for them. */
+interface Chosen {
+  ids: string[]
+  amounts: Record<string, string>
+}
+const NOTHING: Chosen = { ids: [], amounts: {} }
+
+/** The same methods for a new total: the earlier ones keep their sums, the last one picked takes the rest. */
+function carryOver(chosen: Chosen, usable: PayMethod[], due: bigint): Chosen {
+  const ids = chosen.ids.filter((id) => usable.some((m) => m.id === id))
+  const next: Chosen = { ids: [], amounts: {} }
+  let rest = due
+  ids.forEach((id, i) => {
+    const raw = normalizeAmount(chosen.amounts[id] ?? '')
+    const typed = isDecimal(raw) ? toTiyin(raw) : 0n
+    const part = i === ids.length - 1 || typed > rest ? rest : typed
+    if (part <= 0n) return
+    next.ids.push(id)
+    next.amounts[id] = toInputDecimal(fromTiyin(part))
+    rest -= part
+  })
+  return next
+}
+
 export function PaymentForm({
   order,
   methods,
   hasCustomer,
+  initial,
+  onChosen,
   pending,
   error,
   onPay,
@@ -410,6 +441,9 @@ export function PaymentForm({
   order: Order
   methods: PayMethod[]
   hasCustomer: boolean
+  /** What was picked before the order's total changed. */
+  initial?: Chosen
+  onChosen?: (chosen: Chosen) => void
   pending: boolean
   error: string | null
   onPay: (payments: { method_id: string; amount: string }[]) => void
@@ -418,10 +452,24 @@ export function PaymentForm({
   const form = useRef<HTMLFormElement>(null)
   const posMode = useUi((s) => s.posMode)
   const sorted = [...methods].sort((a, b) => METHOD_ORDER[a.type] - METHOD_ORDER[b.type])
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [amounts, setAmounts] = useState<Record<string, string>>({})
   // to collect now: total minus deposits already taken (due_amount is the credit balance AFTER paying, not this)
   const due = toTiyin(order.amount_total) - toTiyin(order.deposit_total)
+  const [chosen, setChosen] = useState<Chosen>(() =>
+    initial
+      ? carryOver(
+          initial,
+          methods.filter((m) => m.type !== 'credit' || hasCustomer),
+          due,
+        )
+      : NOTHING,
+  )
+  const { ids: selectedIds, amounts } = chosen
+  const choose = (next: Chosen) => {
+    setChosen(next)
+    onChosen?.(next)
+  }
+  const setAmount = (methodId: string, amount: string) =>
+    choose({ ids: selectedIds, amounts: { ...amounts, [methodId]: amount } })
 
   const parsed = sorted.map((m) => {
     const active = selectedIds.includes(m.id)
@@ -451,30 +499,27 @@ export function PaymentForm({
     }
     const others = parsed.filter((p) => p.m.id !== m.id).reduce((s, p) => s + p.value, 0n)
     const rest = due - others
-    setSelectedIds((prev) => (prev.includes(m.id) ? prev : [...prev, m.id]))
-    if (rest > 0n) {
-      setAmounts((a) => ({ ...a, [m.id]: toInputDecimal(fromTiyin(rest)) }))
-    }
+    choose({
+      ids: alreadyActive ? selectedIds : [...selectedIds, m.id],
+      amounts: rest > 0n ? { ...amounts, [m.id]: toInputDecimal(fromTiyin(rest)) } : amounts,
+    })
   }
 
   const removeMethod = (methodId: string) => {
-    setSelectedIds((prev) => prev.filter((id) => id !== methodId))
-    setAmounts((a) => {
-      const next = { ...a }
-      delete next[methodId]
-      return next
-    })
+    const left = { ...amounts }
+    delete left[methodId]
+    choose({ ids: selectedIds.filter((id) => id !== methodId), amounts: left })
   }
 
   const fillRest = (methodId: string) => {
     const others = parsed.filter((p) => p.m.id !== methodId).reduce((s, p) => s + p.value, 0n)
     const rest = due - others
-    setAmounts((a) => ({ ...a, [methodId]: rest > 0n ? toInputDecimal(fromTiyin(rest)) : '' }))
+    setAmount(methodId, rest > 0n ? toInputDecimal(fromTiyin(rest)) : '')
   }
 
   const addCashPreset = (methodId: string, addTiyin: bigint) => {
     const cur = parsed.find((p) => p.m.id === methodId)?.value ?? 0n
-    setAmounts((a) => ({ ...a, [methodId]: toInputDecimal(fromTiyin(cur + addTiyin)) }))
+    setAmount(methodId, toInputDecimal(fromTiyin(cur + addTiyin)))
   }
 
   // F1–F4 shortcuts (Billz style) for instant single-tap / hotkey payment selection; F10 submits payment
@@ -576,7 +621,7 @@ export function PaymentForm({
                     decimals={2}
                     id={inputId}
                     value={amounts[m.id] ?? ''}
-                    onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
+                    onChange={(e) => setAmount(m.id, e.target.value)}
                     aria-invalid={!ok || undefined}
                     onFocus={(e) => e.target.select()}
                     className={`${FIELD} h-10 min-w-0 flex-1 text-right text-base font-semibold tabular-nums`}

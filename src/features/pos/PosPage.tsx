@@ -116,12 +116,24 @@ export function PosPage() {
       </div>
     );
 
+  // the POS strip shares its row with the tabs: there the shift number gives way (it is in the "Smenalar" tab)
+  const inStrip = posMode && Boolean(session.data) && closed?.registerId !== register.id;
+  const sessionBadge = session.data && (
+    <span className={inStrip ? "hidden 2xl:inline-flex" : "inline-flex"}>
+      <Badge tone="coat">{session.data.number}</Badge>
+    </span>
+  );
   const registerStrip =
     list.length === 1 ? (
       <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-sm">
         <IconRegister size={16} className="text-coat" />
-        <span className="font-medium text-ink">{register.name}</span>
-        {session.data && <Badge tone="coat">{session.data.number}</Badge>}
+        <span
+          className={`font-medium text-ink ${inStrip ? "max-w-32 truncate xl:max-w-44 2xl:max-w-56" : ""}`}
+          title={register.name}
+        >
+          {register.name}
+        </span>
+        {sessionBadge}
       </div>
     ) : (
       <div className="flex items-end gap-2">
@@ -131,13 +143,9 @@ export function PosPage() {
           value={register.id}
           onChange={(v) => void switchRegister(v)}
           options={list.map((r) => ({ value: r.id, label: r.name }))}
-          className="w-56"
+          className={inStrip ? "w-44 2xl:w-56" : "w-56"}
         />
-        {session.data && (
-          <span className="pb-2">
-            <Badge tone="coat">{session.data.number}</Badge>
-          </span>
-        )}
+        {sessionBadge && <span className="pb-2">{sessionBadge}</span>}
       </div>
     );
 

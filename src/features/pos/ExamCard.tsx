@@ -1,7 +1,7 @@
 import { examPrintUrl } from '@/api/pos'
 import type { Exam } from '@/api/types'
 import { IconPrinter } from '@/components/icons'
-import { formatDate, formatDiopter, formatQty } from '@/lib/format'
+import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
 
 /** One prescription, written the way opticians read it: a row per eye (OD right, OS left). */
 export function PrescriptionTable({ exam }: { exam: Exam }) {
@@ -10,7 +10,7 @@ export function PrescriptionTable({ exam }: { exam: Exam }) {
   return (
     <table className="w-full text-xs tabular-nums">
       <caption className="sr-only">
-        {exam.number}: retsept ({formatDate(exam.exam_at)})
+        {exam.number}: retsept ({formatDateTime(exam.exam_at)})
       </caption>
       <thead>
         <tr className="text-muted">

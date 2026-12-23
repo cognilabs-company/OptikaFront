@@ -186,13 +186,14 @@ export function PosWorkspace({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setTab(t.id)}
                   disabled={busy && !selected}
-                  className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
+                  className={`inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md px-2 text-sm font-semibold whitespace-nowrap xl:px-3 transition-[transform,background-color,color] select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-coat disabled:opacity-50 ${
                     selected
                       ? 'bg-coat text-on-coat shadow-card'
                       : 'text-muted hover:bg-line-soft hover:text-ink'
                   }`}
                 >
-                  <Icon size={16} />
+                  {/* a small monoblock (1024): the five names must all fit, so the icons give way */}
+                  <Icon size={16} className="hidden xl:block" />
                   {t.label}
                 </button>
               )
@@ -208,7 +209,7 @@ export function PosWorkspace({
         </div>
       ) : (
         <div className="flex shrink-0 items-center gap-2">
-          <div className={`${TAB_BAR} min-w-0 flex-1 overflow-x-auto`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
+          <div className={`${TAB_BAR} min-w-0 flex-1 overflow-x-auto max-xl:[&_svg]:hidden`} role="tablist" aria-label="Kassa bo'limlari" onKeyDown={onKeyDown}>
             {TABS.map((t) => (
               <TabButton
                 key={t.id}
@@ -221,7 +222,8 @@ export function PosWorkspace({
                 disabled={busy && tab !== t.id}
               >
                 {t.label}
-                {t.id === 'session' && ` · ${session.number}`}
+                {/* the number is in the page header too: on narrower screens the tabs need the room */}
+                {t.id === 'session' && <span className="hidden 2xl:inline"> · {session.number}</span>}
               </TabButton>
             ))}
           </div>

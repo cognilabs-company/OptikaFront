@@ -15,7 +15,7 @@ import { useCart } from '@/features/pos/cartStore'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
 import { LabServicesPanel } from '@/features/pos/LabServicesPanel'
-import { formatDate } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 
 const SELLER_POSITIONS: ReadonlySet<Employee['position']> = new Set([
   'seller',
@@ -151,7 +151,7 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
                         />
                         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                           <span className="font-medium text-ink">{e.number}</span>
-                          <span className="text-muted">{formatDate(e.exam_at)}</span>
+                          <span className="text-muted">{formatDateTime(e.exam_at)}</span>
                           {e.status === 'draft' && <Badge tone="warn">tasdiqlanmagan</Badge>}
                           {elsewhere && <Badge tone="muted">boshqa buyurtmaga bog'langan</Badge>}
                         </span>
