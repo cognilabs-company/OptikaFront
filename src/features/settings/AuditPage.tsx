@@ -1,4 +1,4 @@
-import { type AuditRow, useAudit, useUsers } from '@/api/settings'
+import { type AuditRow, useAudit, useAuditUsers } from '@/api/settings'
 import { IconClipboard } from '@/components/icons'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
@@ -44,6 +44,18 @@ function Diff({ row }: { row: AuditRow }) {
   )
 }
 
+/** The login's name; the employee under it when a till PIN or the staff bot names somebody else. No one = the system. */
+function Who({ row: r }: { row: AuditRow }) {
+  const main = r.user_name ?? r.employee_name
+  if (!main) return r.user_id || r.employee_id ? 'Noma’lum foydalanuvchi' : 'Tizim'
+  return (
+    <>
+      {main}
+      {r.employee_name && r.employee_name !== main && <span className="block text-xs text-muted">{r.employee_name}</span>}
+    </>
+  )
+}
+
 export function AuditPage() {
   const [params] = useSearchParams()
   const setParams = useSetParams()
@@ -52,9 +64,8 @@ export function AuditPage() {
   const [idText, entityId, setEntityId] = useSearchParam('entity_id')
   const [offset, setOffset] = usePaging()
   const list = useAudit({ entity, entityId, userId, offset })
-  const users = useUsers({ q: '', offset: 0, limit: 200 })
+  const users = useAuditUsers()
   const page = list.data
-  const userName = (id: string | null) => (id ? (users.data?.items.find((u) => u.id === id)?.full_name ?? 'Noma’lum foydalanuvchi') : 'Tizim')
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,7 +77,8 @@ export function AuditPage() {
           label="Foydalanuvchi"
           value={userId}
           onChange={(v) => setParams({ user: v })}
-          options={[{ value: '', label: 'Hammasi' }, ...(users.data?.items ?? []).map((u) => ({ value: u.id, label: `${u.full_name} (${u.login})` }))]}
+          options={[{ value: '', label: 'Hammasi' }, ...(users.data ?? []).map((u) => ({ value: u.id, label: u.name }))]}
+          hint={users.isError ? "Ro'yxat yuklanmadi" : undefined}
         />
       </div>
       <ListShell
@@ -89,7 +101,9 @@ export function AuditPage() {
               {page?.items.map((r) => (
                 <tr key={r.id} className="align-top">
                   <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(r.created_at)}</td>
-                  <td className={TD}>{userName(r.user_id)}</td>
+                  <td className={TD}>
+                    <Who row={r} />
+                  </td>
                   <td className={TD}>
                     <span className="font-medium">{r.entity}</span>
                     {r.entity_id && <span className="block max-w-40 truncate font-mono text-xs text-muted" title={r.entity_id}>{r.entity_id}</span>}

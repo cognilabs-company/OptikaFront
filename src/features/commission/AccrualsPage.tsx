@@ -10,8 +10,9 @@ import { Pager } from '@/components/Pager'
 import { ScrollArea } from '@/components/ScrollArea'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
+import { Button, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 import { useBranchNames, useUrlParam } from '@/features/accounting/helpers'
+import { usePartnerSearch } from '@/features/accounting/usePartnerSearch'
 import { Segmented } from '@/components/Segmented'
 import { FilterCard } from '@/features/reports/Filters'
 import { formatDate, formatMoney, formatPercent, MONTH_NAMES } from '@/lib/format'
@@ -19,7 +20,6 @@ import { fromTiyin, toTiyin } from '@/lib/money'
 import { usePaging } from '@/lib/urlParams'
 
 import { ROLE_LABEL } from './labels'
-import { useBeneficiaryName } from './names'
 
 type View = 'group' | 'list'
 type Period = 'month' | 'day'
@@ -39,10 +39,10 @@ export function AccrualsPage() {
   const view: View = viewParam === 'list' ? 'list' : 'group'
   const period: Period = periodParam === 'day' ? 'day' : 'month'
   const branches = useBranches().data ?? []
-  const doctors = usePartnerOptions('doctor', '')
+  const { search, ...doctors } = usePartnerSearch(role === '' || role === 'doctor' ? 'doctor' : '', beneficiaryId)
   const employees = usePartnerOptions('employee', '')
   const people = [
-    ...(role === '' || role === 'doctor' ? (doctors.data ?? []) : []),
+    ...doctors.options,
     ...(role !== 'doctor' ? (employees.data ?? []) : []),
   ]
   const filters = { role, beneficiaryId, branchId, dateFrom, dateTo }
@@ -57,6 +57,7 @@ export function AccrualsPage() {
             onChange={(v) => {
               setRole(v)
               setBeneficiary('')
+              doctors.reset()
             }}
             options={[
               { value: '', label: 'Hammasi' },
@@ -64,11 +65,19 @@ export function AccrualsPage() {
             ]}
           />
         </div>
+        {search && (
+          <div className="w-full sm:w-52">
+            <TextField label={search.label} value={search.text} maxLength={64} onChange={(e) => search.setText(e.target.value)} placeholder={search.placeholder} />
+          </div>
+        )}
         <div className="w-full sm:w-60">
           <Select
             label="Kimga"
             value={beneficiaryId}
-            onChange={setBeneficiary}
+            onChange={(v) => {
+              doctors.remember(v)
+              setBeneficiary(v)
+            }}
             options={[{ value: '', label: 'Hammasi' }, ...people]}
           />
         </div>
@@ -293,7 +302,6 @@ function Grouped({ filters, period }: { filters: Filters; period: Period }) {
 function List({ filters }: { filters: Filters }) {
   const [offset, setOffset] = usePaging()
   const accruals = useAccruals({ ...filters, offset })
-  const name = useBeneficiaryName()
   const branchName = useBranchNames()
   const page = accruals.data
   return (
@@ -327,7 +335,7 @@ function List({ filters }: { filters: Filters }) {
               {page.items.map((a) => (
                 <tr key={a.id}>
                   <td className={`${TD} whitespace-nowrap`}>{formatDate(a.order_date)}</td>
-                  <td className={`${TD} font-medium`}>{name(a.beneficiary_id)}</td>
+                  <td className={`${TD} font-medium`}>{a.beneficiary_name ?? '—'}</td>
                   <td className={TD}>{ROLE_LABEL[a.role]}</td>
                   <td className={TD}>{branchName(a.branch_id)}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(a.base_amount)}</td>

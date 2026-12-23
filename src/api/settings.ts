@@ -169,6 +169,8 @@ export interface AuditFilter {
   userId: string
   offset: number
 }
+/** Everyone who can be in the log, for its filter: names only (the full /users list needs its own right). */
+export const useAuditUsers = () => useList<Schemas['NameRef'][]>(['audit', 'users'], '/audit/users')
 export const useAudit = (f: AuditFilter, enabled = true) =>
   useList<Page<AuditRow>>(
     ['audit'],

@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
+import { useBranchEmployees } from '@/api/branches'
 import { useExam, useExamAction, useSaveExam } from '@/api/exams'
 import type { ExamAction } from '@/api/exams'
 import { examPrintUrl, useDoctors } from '@/api/pos'
@@ -16,6 +17,7 @@ import { CustomerChoice } from '@/features/exams/CustomerChoice'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
+import { POSITION_LABEL } from '@/lib/labels'
 import { confirmAction } from '@/lib/confirm'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
@@ -98,6 +100,8 @@ export function ExamPage() {
 interface FormState {
   customer: Customer | null
   doctorId: string
+  /** null = not touched: a new exam goes to whoever is signed in, a draft keeps its own */
+  optometristId: string | null
   diagnosis: DiagnosisType
   eyes: Record<EyeName, EyeText>
   kera: Record<EyeName, KeraText>
@@ -112,6 +116,7 @@ function initial(e: Exam | undefined): FormState {
   return {
     customer: null, // shown from the exam itself; chosen only for a new one
     doctorId: e?.doctor_id ?? '',
+    optometristId: null,
     diagnosis: e?.diagnosis_type ?? 'retsept',
     eyes: eyesText(e),
     kera: keraText(e),
@@ -136,9 +141,16 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
   const save = useSaveExam()
   const confirm = useExamAction()
   const doctors = useDoctors(branchId)
+  const staff = useBranchEmployees(branchId)
+  const people = staff.data?.items ?? []
   const [form, setForm] = useState<FormState>(() => initial(exam))
   const [left, setLeft] = useState(false) // saved and leaving: the guard must not ask
   const [tried, setTried] = useState(false)
+
+  // the server takes only the branch's own staff here, but writes the signed-in employee itself when nobody is sent
+  const self = me?.employee_id ?? ''
+  const defaultOptometrist = exam ? (exam.optometrist_id ?? '') : people.some((p) => p.id === self) ? self : ''
+  const optometrist = form.optometristId ?? defaultOptometrist
 
   // compared as the server will store it: "+1,5" and "1.50" are the same value, trailing spaces don't count
   const dirty = !left && (form.customer !== null || canon(bodyOf(form, exam)) !== canon(bodyOf(initial(exam), exam)))
@@ -204,7 +216,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
       save.mutate(
         {
           id: null,
-          body: { ...body(), customer_id: form.customer?.id ?? '', branch_id: branchId },
+          body: { ...body(), optometrist_id: optometrist || null, customer_id: form.customer?.id ?? '', branch_id: branchId },
         },
         { onSuccess: done },
       )
@@ -254,7 +266,31 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
       >
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
           <legend className="sr-only">Ko'rik natijalari</legend>
-          <Card as="div" className="grid gap-4 p-4 sm:grid-cols-2">
+          <Card as="div" className="grid items-start gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Select
+              id={`${id}-opt`}
+              label="Optometrist"
+              value={optometrist}
+              onChange={(v) => setForm((s) => ({ ...s, optometristId: v === defaultOptometrist ? null : v }))}
+              options={[
+                // a new exam of a linked login is never left without one: the server writes them in
+                ...(exam || !self ? [{ value: '', label: 'Tanlanmagan' }] : defaultOptometrist === '' ? [{ value: '', label: "O'zim" }] : []),
+                ...[...people]
+                  .sort((a, b) => Number(b.position === 'optometrist') - Number(a.position === 'optometrist'))
+                  .map((p) => ({ value: p.id, label: p.full_name, hint: POSITION_LABEL[p.position] })),
+                // someone who has left the branch since stays visible
+                ...(exam?.optometrist_id && !people.some((p) => p.id === exam.optometrist_id)
+                  ? [{ value: exam.optometrist_id, label: exam.optometrist_name ?? 'Xodim' }]
+                  : []),
+              ]}
+              hint={
+                staff.isError
+                  ? "Xodimlar ro'yxati yuklanmadi"
+                  : optometrist === '' && (exam || !self)
+                    ? "Ko'rikni kim o'tkazganini tanlang"
+                    : undefined
+              }
+            />
             <Select
               id={`${id}-doc`}
               label="Yo'llagan shifokor"
@@ -420,6 +456,8 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
 function bodyOf(form: FormState, exam: Exam | undefined) {
   return {
     doctor_id: form.doctorId || null,
+    // only when changed: the server refuses to take back somebody from another branch, even unchanged
+    ...(form.optometristId !== null && { optometrist_id: form.optometristId || null }),
     diagnosis_type: form.diagnosis,
     segment_height: normalizeRx(form.segment) || null,
     vertex_distance: normalizeRx(form.vertex) || null,

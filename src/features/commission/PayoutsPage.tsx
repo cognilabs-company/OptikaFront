@@ -13,7 +13,6 @@ import { hasPerm } from '@/lib/permissions'
 import { usePaging } from '@/lib/urlParams'
 
 import { BENEFICIARY_LABEL } from './labels'
-import { useBeneficiaryName } from './names'
 import { PayModal } from './PayModal'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -21,7 +20,6 @@ export function PayoutsPage() {
   const me = useMe().data
   const [offset, setOffset] = usePaging()
   const payouts = usePayouts(offset)
-  const name = useBeneficiaryName()
   const branchName = useBranchNames()
   const [paying, setPaying] = useState(false)
   const page = payouts.data
@@ -56,7 +54,7 @@ export function PayoutsPage() {
                 <tr key={p.id}>
                   <td className={`${TD} font-medium whitespace-nowrap`}>{p.number}</td>
                   <td className={`${TD} whitespace-nowrap`}>{p.date ? formatDate(p.date) : '—'}</td>
-                  <td className={TD}>{name(p.beneficiary_id)}</td>
+                  <td className={TD}>{p.beneficiary_name ?? '—'}</td>
                   <td className={TD}>{BENEFICIARY_LABEL[p.beneficiary_type] ?? p.beneficiary_type}</td>
                   <td className={TD}>{branchName(p.branch_id)}</td>
                   <td className={TD}>{p.note ?? '—'}</td>

@@ -3,13 +3,14 @@
  * (docs/FRONTEND_QOLGAN_EKRANLAR.md §0), so their shapes below follow the spec §6 and the backend service, and
  * every response is validated at runtime (a drift fails loudly, never silently). Decimals arrive as strings.
  */
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { useMe } from '@/api/auth'
 import { api } from '@/api/client'
-import { httpStatus } from '@/api/errors'
-import type { Doctor, Employee, Page, Schemas } from '@/api/types'
+import type { Employee, Page, Schemas } from '@/api/types'
 import { clean } from '@/features/accounting/helpers'
+import { hasPerm } from '@/lib/permissions'
 import { formatPhone } from '@/lib/phone'
 
 export type GlAccount = Schemas['AccountOut']
@@ -209,24 +210,28 @@ export interface PartnerOption {
   label: string
 }
 
-/** Options for a partner Select. Customers are searched by text (there can be thousands); the rest are short lists. */
+/** The backend's short id + name lists (/suppliers/lookup, /doctors/lookup) stop here: past it a name must be typed. */
+export const LOOKUP_LIMIT = 50
+
+/**
+ * Options for a partner Select. Suppliers and doctors come as names only, so money and books roles need no right to
+ * the full cards. Customers are searched by text (there can be thousands): with the phone for those who may see it
+ * (two customers can share a name), by name alone for the rest.
+ */
 export function usePartnerOptions(type: string, q: string) {
+  const phones = hasPerm(useMe().data, 'customer.read')
   return useQuery({
-    queryKey: ['accounting', 'partner-options', type, q],
+    queryKey: ['accounting', 'partner-options', type, q, type === 'customer' && phones],
     enabled: type !== '' && (type !== 'customer' || q.length >= 2),
     staleTime: 60_000,
     queryFn: async ({ signal }): Promise<PartnerOption[]> => {
-      if (type === 'customer') {
+      if (type === 'customer' && phones) {
         const r = await api.get<Page<Schemas['CustomerOut']>>('/customers', { signal, params: { q, limit: 20 } })
         return r.data.items.map((c) => ({ value: c.id, label: c.phone ? `${c.full_name} · ${formatPhone(c.phone)}` : c.full_name }))
       }
-      if (type === 'supplier') {
-        const r = await api.get<Page<Schemas['SupplierOut']>>('/suppliers', { signal, params: { limit: 200 } })
-        return r.data.items.map((s) => ({ value: s.id, label: s.name }))
-      }
-      if (type === 'doctor') {
-        const r = await api.get<Doctor[]>('/doctors', { signal })
-        return r.data.map((d) => ({ value: d.id, label: d.full_name }))
+      if (type === 'customer' || type === 'supplier' || type === 'doctor') {
+        const r = await api.get<Schemas['NameRef'][]>(`/${type}s/lookup`, { signal, params: clean({ q }) })
+        return r.data.map((p) => ({ value: p.id, label: p.name }))
       }
       if (type === 'employee') {
         const r = await api.get<Page<Employee>>('/employees', { signal, params: { limit: 200 } })
@@ -236,27 +241,4 @@ export function usePartnerOptions(type: string, q: string) {
       return r.data.map((b) => ({ value: b.id, label: b.name }))
     },
   })
-}
-
-/** Name of each partner id (for tables). Customers are fetched one by one; the rest come from their short lists. */
-export function usePartnerNames(type: string, ids: string[]): (id: string | null) => string {
-  const customers = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: ['accounting', 'partner-name', 'customer', id],
-      queryFn: async ({ signal }: { signal: AbortSignal }) =>
-        (await api.get<Schemas['CustomerOut']>(`/customers/${id}`, { signal })).data.full_name,
-      enabled: type === 'customer',
-      staleTime: 10 * 60_000,
-    })),
-  })
-  const list = usePartnerOptions(type === 'customer' ? '' : type, '')
-  return (id) => {
-    if (!id) return '—'
-    if (type === 'customer') {
-      const q = customers[ids.indexOf(id)]
-      if (q?.isError) return httpStatus(q.error) === 403 ? "Ismni ko'rishga ruxsat yo'q" : 'Ismi yuklanmadi'
-      return q?.data ?? '…'
-    }
-    return list.data?.find((o) => o.value === id)?.label ?? (list.isPending ? '…' : '—')
-  }
 }

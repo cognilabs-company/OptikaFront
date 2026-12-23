@@ -73,7 +73,7 @@ export function BalancesPage() {
                   {canPay && (
                     <td className={`${TD} text-right`}>
                       {toTiyin(b.balance) > 0n && (
-                        <Button size="sm" variant="secondary" disabled={!b.branch_id} onClick={() => setPaying({ type: b.beneficiary_type, id: b.beneficiary_id, branchId: b.branch_id ?? '', balance: b.balance })}>
+                        <Button size="sm" variant="secondary" disabled={!b.branch_id} onClick={() => setPaying({ type: b.beneficiary_type, id: b.beneficiary_id, name: b.name, branchId: b.branch_id ?? '', balance: b.balance })}>
                           To'lash
                         </Button>
                       )}

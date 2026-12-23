@@ -1,13 +1,11 @@
-import { useState } from 'react'
-
-import { PARTNER_TYPES, usePartnerOptions } from '@/api/accounting'
+import { PARTNER_TYPES } from '@/api/accounting'
 import { Select } from '@/components/Select'
 import { TextField } from '@/components/ui'
-import { useDebounce } from '@/lib/useDebounce'
 
 import { PARTNER_TYPE_LABEL } from './labels'
+import { usePartnerSearch } from './usePartnerSearch'
 
-/** Partner kind + the partner itself. Customers are looked up by name or phone (at least 2 letters). */
+/** Partner kind + the partner itself. Customers are looked up by at least 2 letters. */
 export function PartnerPicker({
   type,
   id,
@@ -23,23 +21,23 @@ export function PartnerPicker({
   label?: string
   required?: boolean
 }) {
-  const [text, setText] = useState('')
-  const q = useDebounce(text.trim(), 300)
-  const options = usePartnerOptions(type, q)
-  const list = options.data ?? []
+  const { search, ...list } = usePartnerSearch(type, id)
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
       <div className="sm:w-52">
         <Select
           label={`${label}: turi`}
           value={type}
-          onChange={(v) => onChange(v, '')}
+          onChange={(v) => {
+            list.reset()
+            onChange(v, '')
+          }}
           options={[...(required ? [] : [{ value: '', label: "Yo'q" }]), ...types.map((t) => ({ value: t, label: PARTNER_TYPE_LABEL[t] ?? t }))]}
         />
       </div>
-      {type === 'customer' && (
+      {search && (
         <div className="sm:w-56">
-          <TextField label="Mijozni qidirish" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ism yoki telefon" />
+          <TextField label={search.label} value={search.text} maxLength={64} onChange={(e) => search.setText(e.target.value)} placeholder={search.placeholder} />
         </div>
       )}
       {type !== '' && (
@@ -47,10 +45,13 @@ export function PartnerPicker({
           <Select
             label={label}
             value={id}
-            onChange={(v) => onChange(type, v)}
-            placeholder={options.isPending && options.fetchStatus !== 'idle' ? 'Yuklanmoqda…' : type === 'customer' && q.length < 2 ? 'Avval qidiring' : 'Tanlang'}
-            options={list}
-            hint={options.isError ? "Ro'yxat yuklanmadi" : undefined}
+            onChange={(v) => {
+              list.remember(v)
+              onChange(type, v)
+            }}
+            placeholder={list.isLoading ? 'Yuklanmoqda…' : list.needsText ? 'Avval qidiring' : 'Tanlang'}
+            options={list.options}
+            hint={list.isError ? "Ro'yxat yuklanmadi" : undefined}
           />
         </div>
       )}

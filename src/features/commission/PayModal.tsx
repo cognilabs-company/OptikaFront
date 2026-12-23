@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { usePartnerOptions } from '@/api/accounting'
 import { useBranches } from '@/api/branches'
 import { usePay } from '@/api/commission'
 import { useFinAccounts } from '@/api/treasury'
@@ -10,6 +9,7 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { TextField } from '@/components/ui'
 import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { usePartnerSearch } from '@/features/accounting/usePartnerSearch'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
@@ -20,6 +20,7 @@ import { BENEFICIARY_LABEL } from './labels'
 export interface PayPreset {
   type: string
   id: string
+  name: string
   branchId: string
   /** owed to the person right now (a hint; the backend refuses more than the balance) */
   balance?: string
@@ -37,11 +38,11 @@ export function PayModal({ preset, onClose }: { preset?: PayPreset; onClose: () 
   const [finId, setFinId] = useState('')
   const [date, setDate] = useState(todayIso())
   const [note, setNote] = useState('')
-  const people = usePartnerOptions(type, '')
+  const { search, ...people } = usePartnerSearch(type, id, preset && { value: preset.id, label: preset.name })
   const valid = id !== '' && branchId !== '' && isDecimal(normalizeAmount(amount)) && toTiyin(normalizeAmount(amount)) > 0n
 
   const submit = async () => {
-    const who = people.data?.find((p) => p.value === id)?.label ?? ''
+    const who = people.options.find((p) => p.value === id)?.label ?? ''
     const ok = await confirmAction({ title: "Komissiya to'lovi", message: `${who}ga ${formatMoney(normalizeAmount(amount))} to'lanadi. Pul kassadan/bankdan chiqadi.`, confirmLabel: "To'lash" })
     if (!ok) return
     pay.mutate(
@@ -54,8 +55,9 @@ export function PayModal({ preset, onClose }: { preset?: PayPreset; onClose: () 
     <Modal open onClose={onClose} title="Komissiya to'lovi" description={preset?.balance ? `Qoldiq: ${formatMoney(preset.balance)}` : undefined} footer={<FormFooter formId="pay-form" onCancel={onClose} loading={pay.isPending} disabled={!valid} label="To'lash" />}>
       <form id="pay-form" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) void submit() }}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Select label="Kimga: turi" value={type} onChange={(v) => { setType(v); setId('') }} options={Object.entries(BENEFICIARY_LABEL).map(([value, label]) => ({ value, label }))} />
-          <Select label="Kimga" value={id} onChange={setId} options={people.data ?? []} />
+          <Select label="Kimga: turi" value={type} onChange={(v) => { setType(v); setId(''); people.reset() }} options={Object.entries(BENEFICIARY_LABEL).map(([value, label]) => ({ value, label }))} />
+          {search && <TextField label={search.label} value={search.text} maxLength={64} onChange={(e) => search.setText(e.target.value)} placeholder={search.placeholder} />}
+          <Select label="Kimga" value={id} onChange={(v) => { people.remember(v); setId(v) }} options={people.options} placeholder={people.isLoading ? 'Yuklanmoqda…' : 'Tanlang'} hint={people.isError ? "Ro'yxat yuklanmadi" : undefined} />
           <Select label="Filial" value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
           <AmountField label="Summa" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           {finAccounts.data && finAccounts.data.length > 0 && (

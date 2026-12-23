@@ -1,5 +1,5 @@
 
-import { usePartnerBalances, usePartnerNames } from '@/api/accounting'
+import { usePartnerBalances } from '@/api/accounting'
 import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { Select } from '@/components/Select'
@@ -23,7 +23,6 @@ export function PartnerBalancesPage() {
   const partnerType = spec.types.includes(type) ? type : spec.firstType
   const balances = usePartnerBalances({ account: spec.code, partnerType, branchId })
   const rows = [...(balances.data ?? [])].sort((a, b) => (toTiyin(b.balance) > toTiyin(a.balance) ? 1 : -1))
-  const name = usePartnerNames(partnerType, rows.map((r) => r.partner_id ?? ''))
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,7 +59,7 @@ export function PartnerBalancesPage() {
                 const v = toTiyin(r.balance)
                 return (
                   <tr key={r.partner_id ?? 'none'}>
-                    <td className={`${TD} font-medium`}>{r.partner_id ? name(r.partner_id) : 'Hamkorsiz'}</td>
+                    <td className={`${TD} font-medium`}>{r.partner_id ? (r.partner_name ?? 'Nomi topilmadi') : 'Hamkorsiz'}</td>
                     <td className={`${TD} ${NUM}`}>{formatMoney(r.balance)}</td>
                     <td className={TD}>{v === 0n ? '—' : v > 0n ? 'Hamkor bizga qarz (debet)' : 'Biz hamkorga qarz (kredit)'}</td>
                   </tr>

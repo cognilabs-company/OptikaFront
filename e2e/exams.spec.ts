@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { login, logout, menu } from './helpers'
+import { login, logout, menu, pick, selectOptions } from './helpers'
 
 test("optometrist: yangi mijoz, ko'rik qiymatlari tekshiriladi, saqlab tasdiqlanadi", async ({ page }) => {
   const run = Date.now().toString().slice(-7)
@@ -74,4 +74,50 @@ test("qoralama ko'rik: saqlanadi, keyin tahrirlanadi; kassir faqat ko'radi", asy
   await expect(page.getByLabel('OD SPH')).toHaveCount(0) // read-only for a cashier
   await expect(page.getByRole('row', { name: /^OS/ })).toContainText('+1,00')
   await expect(page.getByRole('link', { name: "Yangi ko'rik" })).toHaveCount(0)
+})
+
+test("optometrist tanlanadi: bog'lanmagan loginda ro'yxatdan, bog'langanida o'zi turadi", async ({ page }) => {
+  const field = page.getByRole('combobox', { name: 'Optometrist' })
+  const customer = async () => {
+    await page.getByLabel('Mijoz: ism yoki telefon').fill('Timur')
+    await page.getByRole('list', { name: 'Topilgan mijozlar' }).getByRole('button', { name: /Timur Rasulov/ }).click()
+  }
+  // this login has no employee card (as some of the shop's logins): somebody must be named
+  await login(page, 'optometrist')
+  await page.goto('/exams/new')
+  await expect(field).toHaveText('Tanlanmagan')
+  await expect(page.getByText("Ko'rikni kim o'tkazganini tanlang")).toBeVisible()
+  await customer()
+  await pick(page, 'Optometrist', /Ulug'bek Saidov/)
+  await expect(page.getByText("Ko'rikni kim o'tkazganini tanlang")).toHaveCount(0)
+  await page.getByLabel('OD SPH').fill('1')
+  await page.getByRole('button', { name: "Ko'rikni saqlash" }).click()
+  await expect(page).toHaveURL(/\/exams\/[\w-]{36}$/)
+  await expect(field).toHaveText("Ulug'bek Saidov")
+
+  // a draft: another person, and back to the saved one is no change
+  await pick(page, 'Optometrist', /Bekzod Aliyev/)
+  await expect(page.getByText("Saqlanmagan o'zgarishlar bor")).toBeVisible()
+  await pick(page, 'Optometrist', /Ulug'bek Saidov/)
+  await expect(page.getByText("Saqlanmagan o'zgarishlar bor")).toHaveCount(0)
+  await pick(page, 'Optometrist', /Bekzod Aliyev/)
+  await page.getByRole('button', { name: 'Saqlash', exact: true }).click()
+  await expect(page.getByText("Saqlanmagan o'zgarishlar bor")).toHaveCount(0)
+  await page.reload()
+  await expect(field).toHaveText('Bekzod Aliyev')
+  await page.goto('/exams')
+  await expect(page.getByRole('row').nth(1)).toContainText('Bekzod Aliyev')
+
+  // the manager's login is linked: offered at once, nothing unsaved, and it can't be left empty
+  await logout(page)
+  await login(page, 'manager')
+  await page.goto('/exams/new')
+  await expect(field).toHaveText('Dilnoza Karimova')
+  expect((await selectOptions(page, 'Optometrist')).some((o) => o.startsWith('Tanlanmagan'))).toBe(false)
+  await expect(page.getByText("Saqlanmagan o'zgarishlar bor")).toHaveCount(0)
+  await customer()
+  await page.getByLabel('OD SPH').fill('1')
+  await page.getByRole('button', { name: "Ko'rikni saqlash" }).click()
+  await expect(page).toHaveURL(/\/exams\/[\w-]{36}$/)
+  await expect(field).toHaveText('Dilnoza Karimova')
 })

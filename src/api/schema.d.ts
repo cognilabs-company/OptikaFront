@@ -301,6 +301,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit filtri uchun foydalanuvchilar: faqat id va ism */
+        get: operations["audit_users_api_v1_audit_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/regions": {
         parameters: {
             query?: never;
@@ -372,6 +389,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mijozni tanlash: faqat id va ism (telefon va boshqa ma'lumotsiz), ism yoki telefon bo'yicha */
+        get: operations["customer_lookup_api_v1_customers_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{cid}": {
         parameters: {
             query?: never;
@@ -399,6 +433,23 @@ export interface paths {
         };
         /** Customer Exams */
         get: operations["customer_exams_api_v1_customers__cid__exams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shifokorni tanlash (komissiya to'lovi): faqat id va ism */
+        get: operations["doctor_lookup_api_v1_doctors_lookup_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1427,6 +1478,23 @@ export interface paths {
         put?: never;
         /** Cancel */
         post: operations["cancel_api_v1_transfers__tid__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yetkazib beruvchini tanlash (g'aznachilik to'lovi): faqat id va nom, nom bo'yicha */
+        get: operations["supplier_lookup_api_v1_suppliers_lookup_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3284,6 +3352,8 @@ export interface components {
             pct: string;
             /** Amount */
             amount: string;
+            /** Beneficiary Name */
+            beneficiary_name?: string | null;
         };
         /** AccrualSummaryRow */
         AccrualSummaryRow: {
@@ -3453,8 +3523,12 @@ export interface components {
             id: number;
             /** User Id */
             user_id: string | null;
+            /** User Name */
+            user_name?: string | null;
             /** Employee Id */
             employee_id: string | null;
+            /** Employee Name */
+            employee_name?: string | null;
             /** Entity */
             entity: string;
             /** Entity Id */
@@ -5445,6 +5519,19 @@ export interface components {
             /** Balance */
             balance: string;
         };
+        /**
+         * NameRef
+         * @description Who, and nothing more: for filters and names on screens whose reader has no right to the full record.
+         */
+        NameRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** NotificationOut */
         NotificationOut: {
             /**
@@ -6210,6 +6297,8 @@ export interface components {
         PartnerBalance: {
             /** Partner Id */
             partner_id: string | null;
+            /** Partner Name */
+            partner_name?: string | null;
             /** Balance */
             balance: string;
         };
@@ -6507,6 +6596,8 @@ export interface components {
             id: string;
             /** Number */
             number: string;
+            /** Beneficiary Name */
+            beneficiary_name?: string | null;
         };
         /** PinIn */
         PinIn: {
@@ -9417,6 +9508,26 @@ export interface operations {
             };
         };
     };
+    audit_users_api_v1_audit_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameRef"][];
+                };
+            };
+        };
+    };
     regions_api_v1_regions_get: {
         parameters: {
             query?: never;
@@ -9638,6 +9749,37 @@ export interface operations {
             };
         };
     };
+    customer_lookup_api_v1_customers_lookup_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameRef"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_customer_api_v1_customers__cid__get: {
         parameters: {
             query?: never;
@@ -9722,6 +9864,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExamOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    doctor_lookup_api_v1_doctors_lookup_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameRef"][];
                 };
             };
             /** @description Validation Error */
@@ -12261,6 +12434,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__modules__inventory__schemas__TransferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supplier_lookup_api_v1_suppliers_lookup_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameRef"][];
                 };
             };
             /** @description Validation Error */
