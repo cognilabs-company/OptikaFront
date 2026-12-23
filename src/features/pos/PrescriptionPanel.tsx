@@ -77,11 +77,11 @@ export function PrescriptionPanel({ register, bare = false }: { register: Regist
               label: m.full_name,
             })),
           ]}
-          hint="Laboratoriya xizmati summasining 80% ustaga yoziladi"
+          hint="Laboratoriya xizmati uchun ustaga komissiya qoidasi bo'yicha ulush yoziladi"
         />
         {needsMaster && (
           <Alert tone="warn">
-            Chekda laboratoriya xizmati bor, lekin usta tanlanmagan: usta komissiyasi (80%) yozilmaydi. Ustani tanlang.
+            Chekda laboratoriya xizmati bor, lekin usta tanlanmagan: usta komissiyasi yozilmaydi. Ustani tanlang.
           </Alert>
         )}
         {employees.isError && <Alert>{errorMessage(employees.error)}</Alert>}

@@ -13,7 +13,7 @@ import { addQty } from '@/lib/money'
 
 /**
  * One-click optical lab services (lens fitting etc.) in the master modal: a tap adds the service line to the
- * cart (another tap adds one more), "−" takes one off. The master gets 80% of these lines' sum.
+ * cart (another tap adds one more), "−" takes one off. The master gets a share of these lines (a commission rule).
  */
 export function LabServicesPanel({ register, onAdded }: { register: Register; onAdded?: () => void }) {
   const services = useLabServices(register.branch_id)
