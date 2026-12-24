@@ -58,6 +58,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   create: 'Yaratildi',
   update: "O'zgartirildi",
   delete: "O'chirildi",
+  password: 'Parol almashtirildi',
 }
 
 export const JOB_INFO: Record<string, { title: string; hint: string }> = {

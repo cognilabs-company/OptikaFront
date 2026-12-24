@@ -4,10 +4,12 @@ import { errorMessage } from '@/api/errors'
 import { type User, useAllBranches, useRoles, useSaveUser, useUsers } from '@/api/settings'
 import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
 import { Pager } from '@/components/Pager'
+import { SecretField } from '@/components/SecretField'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { PhoneField } from '@/components/PhoneField'
 import { Alert, Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { PASSWORD_MIN, passwordProblem } from '@/lib/password'
 import { phoneError } from '@/lib/phone'
 import { formatDateTime } from '@/lib/format'
 import { usePaging, useSearchParam } from '@/lib/urlParams'
@@ -121,6 +123,8 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
     if (v.default_branch_id && v.branch_ids.length > 0 && !v.branch_ids.includes(v.default_branch_id))
       errs.default_branch_id = "Standart filial foydalanuvchi filiallari ichida bo'lsin"
     if (!user && !v.password) errs.password = 'Parol kiritilishi shart'
+    const badPassword = v.password ? passwordProblem(v.password) : null
+    if (badPassword) errs.password = badPassword
     const badPhone = phoneError(v.phone)
     if (badPhone) errs.phone = badPhone
     setLocal(errs)
@@ -153,14 +157,12 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Login" value={v.login} onChange={(e) => set('login', e.target.value)} error={fe.login} disabled={Boolean(user)} autoComplete="off" />
-        <TextField
+        <SecretField
           label={user ? 'Yangi parol' : 'Parol'}
-          type="password"
           value={v.password}
           onChange={(e) => set('password', e.target.value)}
           error={fe.password}
-          autoComplete="new-password"
-          hint={user ? "Bo'sh qoldirsangiz, parol o'zgarmaydi" : undefined}
+          hint={user ? "Bo'sh qoldirsangiz, parol o'zgarmaydi" : `Kamida ${PASSWORD_MIN} ta belgi. Xodim keyin o'zi almashtira oladi`}
         />
         <TextField label="F.I.Sh." value={v.full_name} onChange={(e) => set('full_name', e.target.value)} error={fe.full_name} />
         <PhoneField label="Telefon" value={v.phone} onChange={(x) => set('phone', x)} error={fe.phone} />

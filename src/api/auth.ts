@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
 import { httpStatus } from '@/api/errors'
-import type { LoginIn, Me, PinIn } from '@/api/types'
+import type { LoginIn, Me, PasswordChangeIn, PinIn } from '@/api/types'
 import { resetIdentityState } from '@/lib/identity'
 
 export const meKey = ['auth', 'me'] as const
@@ -73,6 +73,19 @@ export function usePinLogin() {
       loggedOut = false
       await qc.invalidateQueries({ queryKey: meKey })
     },
+  })
+}
+
+/**
+ * The signed-in login's own password. The server renews this browser's cookie and ends the login's other sessions.
+ * A request sent with the old cookie would now come back as 401 and throw the user out: none may be on its way.
+ */
+export function useChangePassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    onMutate: () => qc.cancelQueries(),
+    mutationFn: (body: PasswordChangeIn) => api.post('/auth/password', body),
+    onSettled: () => void qc.invalidateQueries(),
   })
 }
 

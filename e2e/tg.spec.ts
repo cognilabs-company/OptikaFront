@@ -239,6 +239,7 @@ test("409: server sababi chiqadi va ro'yxat yangilanadi; topilmagan ish: xabar",
   await page.getByRole('link', { name: /WJ-3/ }).click()
   w.refuse = 'Bu ishni boshqa usta oldi'
   await page.getByRole('button', { name: 'Olaman' }).click()
+  await expect.poll(() => w.refuse).toBeUndefined() // refused first, only then is the job gone
   w.jobs = w.jobs.filter((j) => j.id !== '3')
   await expect(page.getByText('Bu ishni boshqa usta oldi')).toBeVisible()
   expect(await tg(page, 'haptic')).toEqual(['light', 'error'])

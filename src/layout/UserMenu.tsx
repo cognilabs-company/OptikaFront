@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
-import { IconChevronDown, IconLogout, IconUserSwitch } from '@/components/icons'
+import { IconChevronDown, IconKey, IconLogout, IconUserSwitch } from '@/components/icons'
 import { Popover } from '@/components/Popover'
 import { Spinner } from '@/components/ui'
+import { ChangePasswordDialog } from '@/features/auth/ChangePasswordDialog'
 
 function initials(name: string): string {
   const parts = name.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean)
@@ -15,6 +16,7 @@ function initials(name: string): string {
 export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
   const me = useMe().data
   const [open, setOpen] = useState(false)
+  const [changing, setChanging] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -97,6 +99,18 @@ export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggi
             role="menuitem"
             type="button"
             onClick={() => {
+              close() // the dialog then returns focus to the trigger
+              setChanging(true)
+            }}
+            className="mx-1 flex w-[calc(100%-0.5rem)] items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm text-ink hover:bg-line-soft focus-visible:bg-line-soft"
+          >
+            <IconKey size={16} className="text-muted" />
+            Parolni almashtirish
+          </button>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
               close() // the confirm modal then returns focus to the trigger, not to an unmounted item
               onLogout()
             }}
@@ -108,6 +122,7 @@ export function UserMenu({ onLogout, loggingOut }: { onLogout: () => void; loggi
           </button>
         </div>
       </Popover>
+      {changing && <ChangePasswordDialog login={me.user.login} onClose={() => setChanging(false)} />}
     </>
   )
 }

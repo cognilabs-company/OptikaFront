@@ -67,6 +67,12 @@ export const IconUserSwitch = base(
     <path d="m17 13 3 3-3 3M20 16h-6" />
   </>,
 )
+export const IconKey = base(
+  <>
+    <circle cx="8" cy="15" r="4" />
+    <path d="m11 12 8-8M16 7l3 3M13.5 9.5l2 2" />
+  </>,
+)
 export const IconLogout = base(
   <>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
