@@ -1,10 +1,10 @@
 import { useState } from 'react'
 
 import { type ProductFull, type VariantBrief, useUpdateVariant } from '@/api/catalog'
-import { errorMessage } from '@/api/errors'
 import { AmountInput } from '@/components/AmountInput'
+import { FieldError } from '@/components/FieldError'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Button, Checkbox } from '@/components/ui'
+import { Button, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { formatMoney } from '@/lib/format'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
@@ -96,10 +96,12 @@ function VariantRowEditor({
       <tr>
         <td className={`${TD} font-medium`}>{name}</td>
         <td className={TD}>
-          <input aria-label={`${name}: shtrix-kod`} className={CELL} value={barcode} onChange={(e) => setBarcode(e.target.value)} aria-invalid={fail?.fields.barcode ? true : undefined} />
+          <input aria-label={`${name}: shtrix-kod`} className={CELL} value={barcode} onChange={(e) => setBarcode(e.target.value)} aria-invalid={fail?.fields.barcode ? true : undefined} aria-describedby={fail?.fields.barcode ? `barcode-err-${v.id}` : undefined} />
+          {fail?.fields.barcode && <FieldError id={`barcode-err-${v.id}`}>{fail.fields.barcode}</FieldError>}
         </td>
         <td className={TD}>
-          <input aria-label={`${name}: SKU`} className={CELL} value={sku} onChange={(e) => setSku(e.target.value)} aria-invalid={fail?.fields.sku ? true : undefined} />
+          <input aria-label={`${name}: SKU`} className={CELL} value={sku} onChange={(e) => setSku(e.target.value)} aria-invalid={fail?.fields.sku ? true : undefined} aria-describedby={fail?.fields.sku ? `sku-err-${v.id}` : undefined} />
+          {fail?.fields.sku && <FieldError id={`sku-err-${v.id}`}>{fail.fields.sku}</FieldError>}
         </td>
         <td className={`${TD} ${NUM}`}>
           <AmountInput
@@ -136,13 +138,6 @@ function VariantRowEditor({
           </Button>
         </td>
       </tr>
-      {update.error && (
-        <tr>
-          <td colSpan={showCost ? 7 : 6} className="border-b border-line-soft px-3 pb-3">
-            <Alert>{fail?.fields.barcode ?? fail?.fields.sku ?? errorMessage(update.error)}</Alert>
-          </td>
-        </tr>
-      )}
     </>
   )
 }

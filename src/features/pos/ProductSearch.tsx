@@ -8,7 +8,7 @@ import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { playScanError, playScanOk } from '@/features/pos/posSound'
-
+import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
 import { useUi } from '@/stores/ui'
 import { formatMoney, formatQty, formatTime } from '@/lib/format'
@@ -26,7 +26,7 @@ export function ProductSearch({ register, active }: { register: Register; active
   const inputRef = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
   const [dismissed, setDismissed] = useState(false)
-  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const q = useDebounce(text.trim(), 300)
@@ -72,11 +72,11 @@ export function ProductSearch({ register, active }: { register: Register; active
   }, [])
 
   // Derive visibility so deleting the last cart item hides "Savatga qo'shildi" immediately without cascading renders
-  const visibleNotice = notice && (notice.error || cartCount > 0) ? notice : null
+  const visibleNotice = notice !== null && cartCount > 0 ? notice : null
 
   // Auto-hide success notice after 4 seconds
   useEffect(() => {
-    if (!visibleNotice || visibleNotice.error) return
+    if (!visibleNotice) return
     const timer = window.setTimeout(() => setNotice(null), 4000)
     return () => window.clearTimeout(timer)
   }, [visibleNotice])
@@ -85,7 +85,7 @@ export function ProductSearch({ register, active }: { register: Register; active
     add(v)
     playScanOk()
     // the time makes a repeated scan of the same product a new announcement
-    setNotice({ error: false, text: `Savatga qo'shildi: ${v.name} (${formatTime(new Date())})` })
+    setNotice(`Savatga qo'shildi: ${v.name} (${formatTime(new Date())})`)
   }
 
   /** Chosen from the list: the typed name is done with. */
@@ -111,11 +111,11 @@ export function ProductSearch({ register, active }: { register: Register; active
           if (v) added(v)
           else {
             playScanError()
-            setNotice({ error: true, text: `"${code}" shtrix-kodli mahsulot topilmadi` })
+            toast.error(`"${code}" shtrix-kodli mahsulot topilmadi`)
           }
         } catch (err) {
           playScanError()
-          setNotice({ error: true, text: errorMessage(err) })
+          toast.error(errorMessage(err))
         }
       }
     } finally {
@@ -290,13 +290,12 @@ export function ProductSearch({ register, active }: { register: Register; active
         )}
       </div>
       <p id={`${id}-status`} aria-live="polite" className="min-h-5 text-sm">
-        {visibleNotice && !visibleNotice.error && <span className="text-ok">{visibleNotice.text}</span>}
+        {visibleNotice && <span className="text-ok">{visibleNotice}</span>}
         {scanning && <span className="sr-only">Qidirilmoqda…</span>}
         {q.length >= 2 && search.isSuccess && found.length > 0 && (
           <span className="sr-only">{results.length} ta natija</span>
         )}
       </p>
-      {visibleNotice?.error && <Alert>{visibleNotice.text}</Alert>}
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {q.length >= 2 && q === text.trim() && search.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted">Hech narsa topilmadi</p>

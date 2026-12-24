@@ -11,8 +11,8 @@ import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { IconBook, IconCheck, IconChevronDown, IconChevronRight, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
+import { FormFooter } from '@/features/accounting/common'
 import { useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { confirmAction } from '@/lib/confirm'
@@ -66,7 +66,6 @@ export function CustomsPage() {
           </Button>
         )}
       </FilterCard>
-      {confirmDecl.error && <Alert>{errorMessage(confirmDecl.error)}</Alert>}
       {customs.isError && <ErrorState message={errorMessage(customs.error)} onRetry={() => void customs.refetch()} />}
       {customs.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && (
@@ -311,7 +310,6 @@ function DeclModal({ pos, presetPo, onClose }: { pos: PurchaseOrder[]; presetPo:
             </table>
           </ScrollArea>
         )}
-        <ErrorAlert error={create.error} />
       </form>
     </Modal>
   )

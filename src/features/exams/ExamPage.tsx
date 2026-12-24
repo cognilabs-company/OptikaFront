@@ -9,6 +9,7 @@ import { useExam, useExamAction, useSaveExam } from '@/api/exams'
 import type { ExamAction } from '@/api/exams'
 import { examPrintUrl, useDoctors } from '@/api/pos'
 import type { Customer, DiagnosisType, Exam } from '@/api/types'
+import { FieldError } from '@/components/FieldError'
 import { Select } from '@/components/Select'
 import { IconPrinter, IconUser } from '@/components/icons'
 import { NUM, TD, TH, WRAP } from '@/components/table'
@@ -17,6 +18,8 @@ import { CustomerChoice } from '@/features/exams/CustomerChoice'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
+import { type FieldErrors, showInvalid } from '@/lib/formFeedback'
+import { toast } from '@/lib/toast'
 import { POSITION_LABEL } from '@/lib/labels'
 import { confirmAction } from '@/lib/confirm'
 import { hasPerm } from '@/lib/permissions'
@@ -162,16 +165,19 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
   const noCustomer = !exam && !form.customer
   // what the server will store: an eye row exists with measurements or keratometry, a lens row with fitting values
   const noEyes = bodyOf(form, exam).eyes.length === 0 && EYES.every((n) => clIsEmpty(form.lens[n]))
-  const invalid =
-    noCustomer ||
-    segErr !== null ||
-    vertErr !== null ||
-    EYES.some(
-      (n) =>
-        Object.keys(errors[n]).length > 0 ||
-        Object.keys(keraErrors(form.kera[n])).length > 0 ||
-        Object.keys(clErrors(form.lens[n])).length > 0,
-    )
+  /** Every reason not to send, in the order of the fields. */
+  const problems = (): FieldErrors => {
+    const all: FieldErrors = noCustomer ? { customer: 'Mijozni tanlang' } : {}
+    const add = (part: string, n: EyeName, errs: Partial<Record<string, string>>) => {
+      for (const [f, why] of Object.entries(errs)) if (why) all[`${part}-${n}-${f}`] = `${n}: ${why}`
+    }
+    for (const n of EYES) add('eye', n, errors[n])
+    for (const n of EYES) add('lens', n, clErrors(form.lens[n]))
+    for (const n of EYES) add('kera', n, keraErrors(form.kera[n]))
+    if (segErr) all.segment = segErr
+    if (vertErr) all.vertex = vertErr
+    return all
+  }
   const canConfirm = hasPerm(me, 'exam.confirm')
 
   const setEye = (eye: EyeName, f: EyeField, v: string) =>
@@ -195,11 +201,12 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
   const submit = (andConfirm: boolean) => {
     save.reset()
     confirm.reset()
-    flushSync(() => setTried(true)) // the error marks render first, then the first one gets focus
-    if (invalid || (andConfirm && noEyes)) {
-      document.querySelector<HTMLElement>('[data-exam-form] [aria-invalid="true"]')?.focus()
+    setTried(true)
+    if (showInvalid(problems())) {
+      toast.error('Xatolarni tuzating: qizil belgilangan maydonlar') // the form is long, they may be out of sight
       return
     }
+    if (andConfirm && noEyes) return
     const done = (saved: Exam) => {
       if (andConfirm) {
         confirm.mutate(
@@ -231,14 +238,16 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
   }
 
   const busy = save.isPending || confirm.isPending
-  const error = save.error ?? confirm.error
 
   return (
     <div className="flex flex-col gap-5">
       {!exam && (
         <section aria-label="Mijoz" className="max-w-xl">
-          <CustomerChoice value={form.customer} onChange={(c) => setForm((s) => ({ ...s, customer: c }))} />
-          {tried && noCustomer && <p className="mt-1 text-xs text-danger">Mijozni tanlang</p>}
+          <CustomerChoice
+            value={form.customer}
+            onChange={(c) => setForm((s) => ({ ...s, customer: c }))}
+            error={tried && noCustomer ? 'Mijozni tanlang' : undefined}
+          />
         </section>
       )}
       {exam && (
@@ -358,11 +367,7 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
                             onChange={(e) => setEye(n, f, e.target.value)}
                             className="h-9 w-[4.5rem] rounded-md border border-field bg-surface px-2 text-sm tabular-nums focus:border-coat focus-visible:outline-offset-0 aria-invalid:border-danger"
                           />
-                          {err && (
-                            <span id={errId} className="mt-1 block max-w-[6rem] text-xs text-danger">
-                              {err}
-                            </span>
-                          )}
+                          {err && <FieldError id={errId} className="mt-1 max-w-[6rem]">{err}</FieldError>}
                         </td>
                       )
                     })}
@@ -416,12 +421,6 @@ function ExamEditor({ exam, branchId }: { exam: Exam | undefined; branchId: stri
           </Card>
         </fieldset>
 
-        {tried && invalid && (
-          <p role="alert" className="text-sm text-danger">
-            Xatolarni tuzating: qizil belgilangan maydonlar.
-          </p>
-        )}
-        {error && <Alert>{errorMessage(error)}</Alert>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" loading={save.isPending && !confirm.isPending} disabled={busy}>
             {exam ? 'Saqlash' : "Ko'rikni saqlash"}
@@ -507,11 +506,7 @@ function SmallNumber({
         aria-describedby={error ? `${id}-err` : undefined}
         className={`${FIELD} w-32 tabular-nums`}
       />
-      {error && (
-        <span id={`${id}-err`} className="text-xs text-danger">
-          {error}
-        </span>
-      )}
+      {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
     </div>
   )
 }
@@ -622,7 +617,6 @@ function ExamActions({ exam, disabled = false }: { exam: Exam; disabled?: boolea
   const pending = (a: ExamAction) => act.isPending && act.variables.action === a
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-4">
-      {act.error && <Alert>{errorMessage(act.error)}</Alert>}
       <div className="flex flex-wrap gap-2">
         {/* a draft open for editing is confirmed with "Saqlash va tasdiqlash", which saves what is on screen */}
         {exam.status === 'draft' && !editing && hasPerm(me, 'exam.confirm') && (exam.eyes.length > 0 || exam.contact_lenses.length > 0) && (

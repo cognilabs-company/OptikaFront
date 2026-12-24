@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import { type LabelFormat, type VariantRow, useRenderLabels } from '@/api/catalog'
-import { errorMessage } from '@/api/errors'
 import { Select } from '@/components/Select'
 import { IconPrinter, IconTag } from '@/components/icons'
 import { Alert, Button, Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
@@ -112,7 +111,6 @@ export function LabelsPage() {
           )}
           {!valid && <p className="text-xs text-danger">Yorliq soni 1 dan 500 gacha bo'lishi kerak.</p>}
           {popupBlocked && <Alert tone="warn">Brauzer yangi oynani to'sdi. Shu sayt uchun oynalarga ruxsat bering.</Alert>}
-          {render.error && <Alert>{errorMessage(render.error)}</Alert>}
           <div className="flex justify-end">
             <Button icon={<IconPrinter size={16} />} loading={render.isPending} disabled={picks.length === 0 || !valid} onClick={print}>
               Chop etish

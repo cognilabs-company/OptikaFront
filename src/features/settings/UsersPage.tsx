@@ -11,6 +11,7 @@ import { PhoneField } from '@/components/PhoneField'
 import { Alert, Badge, Button, Checkbox, TextField } from '@/components/ui'
 import { PASSWORD_MIN, passwordProblem } from '@/lib/password'
 import { phoneError } from '@/lib/phone'
+import { showInvalid, without } from '@/lib/formFeedback'
 import { formatDateTime } from '@/lib/format'
 import { usePaging, useSearchParam } from '@/lib/urlParams'
 
@@ -111,7 +112,10 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
   }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
-  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => setV((p) => ({ ...p, [k]: val }))
+  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => {
+    setV((p) => ({ ...p, [k]: val }))
+    setLocal((x) => without(x, k))
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(init)
   const fe = { ...fieldErrors(save.error), ...local }
   const branchOptions = (branches.data ?? []).filter((b) => b.is_active || v.branch_ids.includes(b.id))
@@ -119,16 +123,16 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
   const submit = () => {
     const errs: Record<string, string> = {}
     if (!user && !v.login.trim()) errs.login = 'Login kiritilishi shart'
-    if (!v.full_name.trim()) errs.full_name = 'F.I.Sh. kiritilishi shart'
-    if (v.default_branch_id && v.branch_ids.length > 0 && !v.branch_ids.includes(v.default_branch_id))
-      errs.default_branch_id = "Standart filial foydalanuvchi filiallari ichida bo'lsin"
     if (!user && !v.password) errs.password = 'Parol kiritilishi shart'
     const badPassword = v.password ? passwordProblem(v.password) : null
     if (badPassword) errs.password = badPassword
+    if (!v.full_name.trim()) errs.full_name = 'F.I.Sh. kiritilishi shart'
     const badPhone = phoneError(v.phone)
     if (badPhone) errs.phone = badPhone
+    if (v.default_branch_id && v.branch_ids.length > 0 && !v.branch_ids.includes(v.default_branch_id))
+      errs.default_branch_id = "Standart filial foydalanuvchi filiallari ichida bo'lsin"
     setLocal(errs)
-    if (Object.keys(errs).length) return
+    if (showInvalid(errs)) return
     const common = {
       full_name: v.full_name.trim(),
       phone: orNull(v.phone),
@@ -151,7 +155,6 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
       size="lg"
       dirty={dirty}
       pending={save.isPending}
-      error={save.error}
       onSubmit={submit}
       onClose={onClose}
     >

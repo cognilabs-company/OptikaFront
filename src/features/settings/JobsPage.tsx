@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { errorMessage } from '@/api/errors'
 import { JOB_NAMES, type JobName, useRunJob } from '@/api/settings'
 import { IconClock } from '@/components/icons'
 import { Alert, Button, Card } from '@/components/ui'
@@ -14,7 +13,6 @@ export function JobsPage() {
   const run = useRunJob()
   const [running, setRunning] = useState<JobName | null>(null)
   const [result, setResult] = useState<{ name: JobName; data: Record<string, unknown> } | null>(null)
-  const [failed, setFailed] = useState<{ name: JobName; message: string } | null>(null)
 
   const start = async (name: JobName) => {
     const info = JOB_INFO[name]
@@ -26,10 +24,8 @@ export function JobsPage() {
     if (!ok) return
     setRunning(name)
     setResult(null)
-    setFailed(null)
     run.mutate(name, {
       onSuccess: (data) => setResult({ name, data }),
-      onError: (e) => setFailed({ name, message: errorMessage(e) }),
       onSettled: () => setRunning(null),
     })
   }
@@ -54,7 +50,6 @@ export function JobsPage() {
                   Hozir ishga tushirish
                 </Button>
               </div>
-              {failed?.name === name && <Alert>{failed.message}</Alert>}
               {result?.name === name && (
                 <Alert tone="ok">
                   Bajarildi

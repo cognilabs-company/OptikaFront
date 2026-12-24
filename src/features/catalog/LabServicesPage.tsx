@@ -16,6 +16,7 @@ import { findMasterRule } from '@/features/catalog/masterShare'
 import { formFail } from '@/features/customers/formErrors'
 import { MoneyField } from '@/features/pos/MoneyField'
 import { confirmAction } from '@/lib/confirm'
+import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { formatMoney, formatQty } from '@/lib/format'
 import { normalizeAmount, percentOf } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
@@ -68,7 +69,6 @@ export function LabServicesPage() {
       { id: p.id, body: { is_active: !p.is_active } },
       {
         onSuccess: () => toast.success(p.is_active ? 'Xizmat arxivlandi' : 'Xizmat qayta faollashtirildi'),
-        onError: (e) => toast.error(errorMessage(e)),
       },
     )
   }
@@ -253,12 +253,13 @@ function LabServiceModal({
     is_active: product?.is_active ?? true,
   })
   const [dirty, setDirty] = useState(false)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const fail = formFail(save.error)
   const rule = d.category_id ? ruleFor(d.category_id) : undefined
   const typedPrice = normalizeAmount(d.price)
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
     setD((x) => ({ ...x, [k]: v }))
+    setLocal((x) => without(x, k))
     setDirty(true)
   }
   const leave = async () => {
@@ -268,10 +269,12 @@ function LabServiceModal({
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const price = normalizeAmount(d.price)
-    if (!d.name.trim()) return setLocal('Nomni kiriting')
-    if (!d.category_id) return setLocal('Kategoriyani tanlang')
-    if (!PRICE.test(price)) return setLocal("Narxni to'g'ri kiriting")
-    setLocal(null)
+    const errs: FieldErrors = {}
+    if (!d.name.trim()) errs.name = 'Nomni kiriting'
+    if (!d.category_id) errs.category_id = 'Kategoriyani tanlang'
+    if (!PRICE.test(price)) errs.sale_price = "Narxni to'g'ri kiriting"
+    setLocal(errs)
+    if (showInvalid(errs)) return
     const done = () => {
       toast.success(product ? 'Xizmat saqlandi' : "Xizmat qo'shildi")
       onClose()
@@ -324,7 +327,7 @@ function LabServiceModal({
           value={d.name}
           onChange={(e) => set('name', e.target.value)}
           placeholder="Masalan: Yopiq ramkaga linza o'rnatish"
-          error={fail?.fields.name}
+          error={local.name ?? fail?.fields.name}
           required
         />
         <Select
@@ -332,14 +335,14 @@ function LabServiceModal({
           value={d.category_id}
           onChange={(v) => set('category_id', v)}
           options={categories.map((c) => ({ value: c.id, label: c.full_name }))}
-          error={fail?.fields.category_id}
+          error={local.category_id ?? fail?.fields.category_id}
         />
         <MoneyField
           label="Narx (so'm)"
           value={d.price}
           onChange={(e) => set('price', e.target.value)}
           inputMode="decimal"
-          error={fail?.fields.sale_price}
+          error={local.sale_price ?? fail?.fields.sale_price}
           hint={rule ? `Usta ulushi: ${shareText(rule, PRICE.test(typedPrice) ? typedPrice : null)}` : undefined}
         />
         {rule === null && (
@@ -350,7 +353,6 @@ function LabServiceModal({
         {product && (
           <Checkbox label="Faol (kassada chiqadi)" checked={d.is_active} onChange={(e) => set('is_active', e.target.checked)} />
         )}
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
       </form>
     </Modal>
   )

@@ -54,7 +54,7 @@ test('telefon maydoni: +998 doim turadi, raqam yozilganda guruhlanadi', async ({
   await dialog.getByLabel('F.I.Sh.').fill('E2E Telefon')
   await expect(dialog.getByText("Raqamni to'liq kiriting")).toBeVisible()
   await dialog.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(dialog.getByRole('alert')).toContainText("Raqamni to'liq kiriting")
+  await expect(phone).toBeFocused() // refused under the field, nothing was sent
 
   const digits = `99${String(Date.now()).slice(-7)}`
   await phone.fill(digits)

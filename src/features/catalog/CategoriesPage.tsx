@@ -7,8 +7,9 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { IconEdit, IconLayers, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 import { formFail } from '@/features/customers/formErrors'
+import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 
@@ -148,10 +149,11 @@ function CategoryModal({ cat, all, onClose }: { cat: CategoryRow | null; all: Ca
     is_active: cat?.is_active ?? true,
   })
   const [dirty, setDirty] = useState(false)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const fail = formFail(save.error)
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
     setD((x) => ({ ...x, [k]: v }))
+    setLocal((x) => without(x, k))
     setDirty(true)
   }
   const banned = cat ? descendants(all, cat.id) : new Set<string>()
@@ -162,9 +164,11 @@ function CategoryModal({ cat, all, onClose }: { cat: CategoryRow | null; all: Ca
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!d.name.trim()) return setLocal('Nomni kiriting')
-    if (!/^-?\d{1,6}$/.test(d.sort.trim())) return setLocal("Tartib raqami butun son bo'lishi kerak")
-    setLocal(null)
+    const errs: FieldErrors = {}
+    if (!d.name.trim()) errs.name = 'Nomni kiriting'
+    if (!/^-?\d{1,6}$/.test(d.sort.trim())) errs.sort = "Tartib raqami butun son bo'lishi kerak"
+    setLocal(errs)
+    if (showInvalid(errs)) return
     save.mutate(
       {
         id: cat?.id ?? null,
@@ -183,7 +187,7 @@ function CategoryModal({ cat, all, onClose }: { cat: CategoryRow | null; all: Ca
   return (
     <Modal open onClose={() => void leave()} title={cat ? 'Kategoriyani tahrirlash' : 'Yangi kategoriya'}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <TextField label="Nom" value={d.name} onChange={(e) => set('name', e.target.value)} error={fail?.fields.name} required />
+        <TextField label="Nom" value={d.name} onChange={(e) => set('name', e.target.value)} error={local.name ?? fail?.fields.name} required />
         <Select
           label="Otasi"
           value={d.parent_id}
@@ -200,10 +204,9 @@ function CategoryModal({ cat, all, onClose }: { cat: CategoryRow | null; all: Ca
           onChange={(v) => set('kind', v as CategoryKind)}
           options={(Object.keys(KIND_LABEL) as CategoryKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
         />
-        <TextField label="Tartib raqami" inputMode="numeric" value={d.sort} onChange={(e) => set('sort', e.target.value)} />
+        <TextField label="Tartib raqami" inputMode="numeric" value={d.sort} onChange={(e) => set('sort', e.target.value)} error={local.sort ?? fail?.fields.sort} />
         <Checkbox label="Kassada ko'rsatish" checked={d.show_in_pos} onChange={(e) => set('show_in_pos', e.target.checked)} />
         <Checkbox label="Faol" checked={d.is_active} onChange={(e) => set('is_active', e.target.checked)} />
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => void leave()}>
             Bekor qilish

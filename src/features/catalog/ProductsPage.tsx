@@ -127,7 +127,6 @@ export function ProductsPage() {
           {generate.data > 0 ? `${generate.data} ta variantga shtrix-kod yaratildi` : "Shtrix-kodsiz variant yo'q"}
         </Alert>
       )}
-      {generate.error && <Alert>{errorMessage(generate.error)}</Alert>}
 
       {list.isError && <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
       {list.isPending && <SkeletonRows />}

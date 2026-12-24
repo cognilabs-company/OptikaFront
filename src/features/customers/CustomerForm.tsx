@@ -5,8 +5,9 @@ import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { PhoneField } from '@/components/PhoneField'
 import { Select } from '@/components/Select'
-import { Alert, Button, TextAreaField, TextField } from '@/components/ui'
+import { Button, TextAreaField, TextField } from '@/components/ui'
 import { todayIso } from '@/lib/dates'
+import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { normalizeAmount, isDecimal } from '@/lib/money'
 import { phoneError } from '@/lib/phone'
 
@@ -86,14 +87,15 @@ export function CustomerForm({
     note: customer?.note ?? '',
     credit_limit: '',
   })
-  const [localError, setLocalError] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const region = draft.region ?? initialRegion
   const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => {
     setDraft((d) => ({ ...d, [k]: v }))
+    setLocal((x) => without(x, k))
     onDirty?.(true)
   }
   const districtOptions = (districts.data ?? []).filter((d) => d.is_active && (!region || d.region_id === region))
-  const err = (k: string) => fail?.fields[k]
+  const err = (k: string) => local[k] ?? fail?.fields[k]
   const creditText = draft.credit_limit.trim()
   const creditValid = !withCredit || creditText === '' || isDecimal(normalizeAmount(creditText))
   const canSubmit = draft.full_name.trim().length > 0 && creditValid
@@ -104,11 +106,15 @@ export function CustomerForm({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!draft.full_name.trim()) return setLocalError('F.I.Sh.ni kiriting')
-    const badPhone = phoneError(draft.phone) ?? phoneError(draft.phone2)
-    if (badPhone) return setLocalError(badPhone)
-    if (!creditValid) return setLocalError("Nasiya limiti noto'g'ri")
-    setLocalError(null)
+    const errs: FieldErrors = {}
+    if (!draft.full_name.trim()) errs.full_name = 'F.I.Sh.ni kiriting'
+    const badPhone = phoneError(draft.phone)
+    if (badPhone) errs.phone = badPhone
+    const badPhone2 = phoneError(draft.phone2)
+    if (badPhone2) errs.phone2 = badPhone2
+    if (!creditValid) errs.credit_limit = "Nasiya limiti noto'g'ri"
+    setLocal(errs)
+    if (showInvalid(errs)) return
     onSubmit({
       full_name: draft.full_name.trim(),
       phone: orNull(draft.phone),
@@ -217,7 +223,6 @@ export function CustomerForm({
           <TextAreaField label="Izoh" value={draft.note} onChange={(e) => set('note', e.target.value)} />
         </div>
       </div>
-      {(localError || fail) && <Alert>{localError ?? fail?.message}</Alert>}
       {!hideActions && (
         <div className="flex flex-wrap justify-end gap-2">
           {onCancel && (

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 import { api } from '@/api/client'
-import { errorMessage, httpStatus } from '@/api/errors'
+import { httpStatus } from '@/api/errors'
+import { toastMutationError } from '@/api/mutationErrors'
 import { useResumeOrder } from '@/api/pos'
 import type { Customer, Order, Register, Session, Variant } from '@/api/types'
 import { cartSignature, type CartLine, useCart } from '@/features/pos/cartStore'
@@ -97,10 +98,8 @@ export function useResumeCart(register: Register, session: Session, onResumed: (
   const resume = useResumeOrder(session.id)
   const restoreCart = useCart((s) => s.restoreCart)
   const [resumingId, setResumingId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
   const resumeCart = async (order: Order) => {
-    setError(null)
     if (useCart.getState().lines.length > 0) {
       const ok = await confirmAction({
         title: 'Joriy savat almashtirilsinmi?',
@@ -122,10 +121,11 @@ export function useResumeCart(register: Register, session: Session, onResumed: (
       }
       onResumed()
     } catch (err) {
-      setError(httpStatus(err) === 409 ? "Bu savatni boshqa kassir olib bo'lgan." : errorMessage(err))
+      if (httpStatus(err) === 409) toast.error("Bu savatni boshqa kassir olib bo'lgan")
+      else toastMutationError(err)
     } finally {
       setResumingId(null)
     }
   }
-  return { resumeCart, resumingId, error, setError }
+  return { resumeCart, resumingId }
 }

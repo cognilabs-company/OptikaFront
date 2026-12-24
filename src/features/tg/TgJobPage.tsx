@@ -176,10 +176,7 @@ function Moves({ job }: { job: TgJob }) {
         haptic('success')
         toast.success(message)
       },
-      onError: (err) => {
-        haptic('error')
-        toast.error(errorMessage(err))
-      },
+      onError: () => haptic('error'),
     })
   }
 

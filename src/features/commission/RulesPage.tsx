@@ -12,7 +12,7 @@ import { Select } from '@/components/Select'
 import { IconChevronDown, IconChevronRight, IconInfo, IconPercent, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { FormFooter } from '@/features/accounting/common'
 import { useBranchNames, useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { addDays, todayIso } from '@/lib/dates'
@@ -329,7 +329,6 @@ function RuleModal({ onClose }: { onClose: () => void }) {
           <DateField label="Tugash sanasi" value={to} min={from} onChange={setTo} />
         </div>
         <TextField label="Izoh" value={note} onChange={(e) => setNote(e.target.value)} />
-        <ErrorAlert error={create.error} />
       </form>
     </Modal>
   )
@@ -366,7 +365,6 @@ function ChangeModal({ rule, zero = false, onClose }: { rule: Rule; zero?: boole
           max={rule.valid_to ?? undefined}
           error={from && !afterStart ? "Yangi versiya joriy versiya boshlanganidan keyin boshlanishi kerak" : undefined}
         />
-        <ErrorAlert error={change.error} />
       </form>
     </Modal>
   )

@@ -11,6 +11,7 @@ import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { PERMISSION_SECTION } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { showInvalid, without } from '@/lib/formFeedback'
 
 export function RolesPage() {
   const roles = useRoles()
@@ -103,7 +104,7 @@ function RoleForm({ role, onClose }: { role: Role | null; onClose: () => void })
     if (!code.trim()) errs.code = 'Kod kiritilishi shart'
     if (!name.trim()) errs.name = 'Nomi kiritilishi shart'
     setLocal(errs)
-    if (Object.keys(errs).length) return
+    if (showInvalid(errs)) return
     save.mutate({ id: role?.id, body: { code: code.trim(), name: name.trim(), permissions: [...new Set(granted)] } }, { onSuccess: onClose })
   }
 
@@ -113,13 +114,12 @@ function RoleForm({ role, onClose }: { role: Role | null; onClose: () => void })
       size="xl"
       dirty={dirty}
       pending={save.isPending}
-      error={save.error}
       onSubmit={submit}
       onClose={onClose}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Kod" value={code} onChange={(e) => setCode(e.target.value)} error={fe.code} disabled={Boolean(role)} />
-        <TextField label="Nomi" value={name} onChange={(e) => setName(e.target.value)} error={fe.name} />
+        <TextField label="Kod" value={code} onChange={(e) => { setCode(e.target.value); setLocal((x) => without(x, 'code')) }} error={fe.code} disabled={Boolean(role)} />
+        <TextField label="Nomi" value={name} onChange={(e) => { setName(e.target.value); setLocal((x) => without(x, 'name')) }} error={fe.name} />
       </div>
       <Alert tone="info">
         «Bo'limning hammasi» (masalan <code>pos.*</code>) shu bo'limdagi hozirgi va keyin qo'shiladigan barcha ruxsatlarni beradi. «Barcha ruxsatlar»

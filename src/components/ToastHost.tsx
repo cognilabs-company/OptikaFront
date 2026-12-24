@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { IconAlert, IconCheck, IconClose, IconInfo } from '@/components/icons'
 import { dismissToast, pauseToast, resumeToast, useToastStore } from '@/lib/toast'
 import type { ToastItem, ToastTone } from '@/lib/toast'
+import { useTopDialog } from '@/lib/topLayer'
 
 const toneStyle: Record<
   ToastTone,
@@ -43,6 +45,7 @@ const toneIcon = {
 
 function ToastCard({ item }: { item: ToastItem }) {
   const [paused, setPaused] = useState(false)
+  const [shownFor] = useState(() => Date.now() - item.at)
   const s = toneStyle[item.tone]
   const Icon = toneIcon[item.tone]
 
@@ -66,7 +69,7 @@ function ToastCard({ item }: { item: ToastItem }) {
       <button
         type="button"
         onClick={() => dismissToast(item.id)}
-        aria-label="Yopish"
+        aria-label="Xabarni yashirish"
         className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-line-soft hover:text-ink"
       >
         <IconClose size={14} />
@@ -75,6 +78,7 @@ function ToastCard({ item }: { item: ToastItem }) {
         aria-hidden="true"
         style={{
           animationDuration: `${item.durationMs}ms`,
+          animationDelay: `-${shownFor}ms`,
           animationPlayState: paused ? 'paused' : 'running',
         }}
         className={`absolute inset-x-0 bottom-0 h-0.5 origin-left animate-[toast-shrink_linear_forwards] opacity-70 ${s.bar}`}
@@ -83,11 +87,12 @@ function ToastCard({ item }: { item: ToastItem }) {
   )
 }
 
-/** Ant Design-inspired top-center floating notifications (success, warning, error, info). */
+/** Top-center floating notifications (success, warning, error, info), drawn over an open window too. */
 export function ToastHost() {
   const items = useToastStore((s) => s.items)
+  const dialog = useTopDialog()
   if (items.length === 0) return null
-  return (
+  return createPortal(
     <div
       aria-label="Bildirishnomalar"
       className="pointer-events-none fixed top-4 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2"
@@ -95,6 +100,7 @@ export function ToastHost() {
       {items.map((t) => (
         <ToastCard key={t.id} item={t} />
       ))}
-    </div>
+    </div>,
+    dialog ?? document.body,
   )
 }

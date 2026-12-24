@@ -41,7 +41,6 @@ export function PinPage() {
   const pressDigit = (d: string) => {
     const cur = getValues('pin') ?? ''
     if (cur.length >= 8) return
-    pinLogin.reset()
     setValue('pin', cur + d, { shouldValidate: formState.isSubmitted })
   }
   const backspace = () => {
@@ -50,7 +49,6 @@ export function PinPage() {
     setValue('pin', cur.slice(0, -1), { shouldValidate: formState.isSubmitted })
   }
   const clearPin = () => {
-    pinLogin.reset()
     setValue('pin', '', { shouldValidate: false })
   }
 
@@ -61,7 +59,6 @@ export function PinPage() {
 
   const choose = (e: Employee) => {
     setSelectedId(e.id)
-    pinLogin.reset()
     reset({ pin: '' })
   }
 
@@ -130,7 +127,6 @@ export function PinPage() {
           noValidate
           className="flex w-full max-w-sm flex-col gap-3 rounded-lg border border-line bg-surface p-4"
         >
-          {pinLogin.error && <Alert>{errorMessage(pinLogin.error)}</Alert>}
           <TextField
             key={selected.id}
             label={`${selected.full_name}: PIN`}

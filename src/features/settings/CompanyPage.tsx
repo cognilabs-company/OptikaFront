@@ -5,7 +5,7 @@ import { errorMessage } from '@/api/errors'
 import { useCompanyCard, useSaveCompany } from '@/api/settings'
 import type { Company } from '@/api/settings'
 import { PhoneField } from '@/components/PhoneField'
-import { Alert, Button, Card, CardHeader, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Button, Card, CardHeader, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 import { phoneError } from '@/lib/phone'
 import { toast } from '@/lib/toast'
 import { useUnsavedGuard } from '@/lib/unsaved'
@@ -60,7 +60,6 @@ function CompanyForm({ company }: { company: Company }) {
           <PhoneField label="Telefon" value={phone} onChange={setPhone} error={fe.phone} disabled={!canEdit} />
           <TextField label="Manzil" value={address} onChange={(e) => setAddress(e.target.value)} error={fe.address} disabled={!canEdit} />
         </div>
-        {save.error && <Alert>{Object.keys(fe).length ? "Maydonlardagi xatolarni tuzating" : errorMessage(save.error)}</Alert>}
         {canEdit && (
           <div>
             <Button type="submit" loading={save.isPending} disabled={!dirty || !name.trim() || Boolean(phoneError(phone))}>

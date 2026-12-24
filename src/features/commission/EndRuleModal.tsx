@@ -6,7 +6,6 @@ import { useCategories } from '@/api/stock'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Alert, Button } from '@/components/ui'
-import { ErrorAlert } from '@/features/accounting/common'
 import { useBranchNames } from '@/features/accounting/helpers'
 import { addDays, todayIso } from '@/lib/dates'
 import { formatDate, formatPercent } from '@/lib/format'
@@ -45,7 +44,7 @@ function DeleteRule({ group, rule, onClose, onDeleted }: Props) {
         toast.success("Qoida o'chirildi")
         onDeleted()
       },
-      () => undefined, // shown below, or the window has turned into "stop"
+      () => undefined, // said in a toast; or the window has turned into "stop"
     )
   const today = todayIso()
   const start = rule.valid_from ?? today
@@ -87,7 +86,6 @@ function DeleteRule({ group, rule, onClose, onDeleted }: Props) {
           </Step>
         </Timeline>
         <p className="text-sm text-muted">O'chirilgan qoidani qaytarib bo'lmaydi. Kerak bo'lsa, yangisini ochasiz.</p>
-        <ErrorAlert error={remove.error} />
       </div>
     </Modal>
   )
@@ -186,7 +184,6 @@ function StopRule({ group, rule, onClose, onDeleteLater, onZero, turned }: Props
             </Button>
           </div>
         )}
-        <ErrorAlert error={stop.error} />
       </div>
     </Modal>
   )

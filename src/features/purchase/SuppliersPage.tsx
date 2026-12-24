@@ -10,7 +10,7 @@ import { IconEdit, IconPlus, IconUsers } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextAreaField, TextField } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { FormFooter } from '@/features/accounting/common'
 import { useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { formatMoney } from '@/lib/format'
@@ -164,7 +164,6 @@ function SupplierModal({ editing, onClose }: { editing: Supplier | 'new' | null;
         </div>
         <TextAreaField label="Izoh" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         <Checkbox label="Faol" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-        <ErrorAlert error={save.error} />
       </form>
     </Modal>
   )

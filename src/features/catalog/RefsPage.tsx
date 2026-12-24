@@ -16,8 +16,9 @@ import { errorMessage } from '@/api/errors'
 import { Modal } from '@/components/Modal'
 import { IconEdit, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
 import { formFail } from '@/features/customers/formErrors'
+import { type FieldErrors, showInvalid } from '@/lib/formFeedback'
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -64,7 +65,6 @@ function BrandsCard({ canManage }: { canManage: boolean }) {
             </Button>
           </form>
         )}
-        {create.error && !fail?.fields.name && <Alert>{errorMessage(create.error)}</Alert>}
         {brands.isError && <ErrorState message={errorMessage(brands.error)} onRetry={() => void brands.refetch()} />}
         {brands.isPending && <SkeletonRows rows={3} />}
         {brands.data && brands.data.length === 0 && <EmptyState compact title="Brend yo'q" hint="Birinchi brendni qo'shing." />}
@@ -141,7 +141,6 @@ function UomsCard({ canManage }: { canManage: boolean }) {
             </Button>
           </form>
         )}
-        {create.error && !fail?.fields.name && <Alert>{errorMessage(create.error)}</Alert>}
         {uoms.isError && <ErrorState message={errorMessage(uoms.error)} onRetry={() => void uoms.refetch()} />}
         {uoms.isPending && <SkeletonRows rows={3} />}
         {uoms.data && uoms.data.length === 0 && <EmptyState compact title="Birlik yo'q" hint="Birinchi birlikni qo'shing." />}
@@ -248,7 +247,6 @@ function RefEditModal({
       >
         <TextField label="Nomi" value={name} onChange={(e) => setName(e.target.value)} error={fail?.fields.name} />
         {withCode && <TextField label="Soliq kodi" value={code} onChange={(e) => setCode(e.target.value)} hint="Ixtiyoriy" />}
-        {Boolean(error) && !fail?.fields.name && <Alert>{errorMessage(error)}</Alert>}
       </form>
     </Modal>
   )
@@ -330,9 +328,12 @@ function AttributeModal({ attr, onClose }: { attr: AttributeFull | null; onClose
   )
   const [newValue, setNewValue] = useState('')
   const [dirty, setDirty] = useState(false)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const fail = formFail(save.error)
-  const touch = () => setDirty(true)
+  const touch = () => {
+    setDirty(true)
+    setLocal({})
+  }
   const addValue = () => {
     const n = newValue.trim()
     if (!n || values.some((v) => v.name.toLowerCase() === n.toLowerCase())) return
@@ -346,9 +347,11 @@ function AttributeModal({ attr, onClose }: { attr: AttributeFull | null; onClose
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return setLocal('Nomni kiriting')
-    if (!/^-?\d{1,6}$/.test(sort.trim())) return setLocal("Tartib raqami butun son bo'lishi kerak")
-    setLocal(null)
+    const errs: FieldErrors = {}
+    if (!name.trim()) errs.name = 'Nomni kiriting'
+    if (!/^-?\d{1,6}$/.test(sort.trim())) errs.sort = "Tartib raqami butun son bo'lishi kerak"
+    setLocal(errs)
+    if (showInvalid(errs)) return
     save.mutate(
       {
         id: attr?.id ?? null,
@@ -367,7 +370,7 @@ function AttributeModal({ attr, onClose }: { attr: AttributeFull | null; onClose
             setName(e.target.value)
             touch()
           }}
-          error={fail?.fields.name}
+          error={local.name ?? fail?.fields.name}
           required
         />
         <Checkbox
@@ -387,6 +390,7 @@ function AttributeModal({ attr, onClose }: { attr: AttributeFull | null; onClose
             setSort(e.target.value)
             touch()
           }}
+          error={local.sort ?? fail?.fields.sort}
         />
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-medium text-ink">Qiymatlar</legend>
@@ -425,7 +429,6 @@ function AttributeModal({ attr, onClose }: { attr: AttributeFull | null; onClose
             </Button>
           </div>
         </fieldset>
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => void leave()}>
             Bekor qilish

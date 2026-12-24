@@ -2,7 +2,7 @@ import { useIsMutating } from '@tanstack/react-query'
 import { Fragment, useId, useRef, useState } from 'react'
 
 import { useMe } from '@/api/auth'
-import { UncertainResult, errorMessage } from '@/api/errors'
+import { UncertainResult, errorMessage, uncertainMessage } from '@/api/errors'
 import {
   type FromSafe,
   checkoutKey,
@@ -189,10 +189,11 @@ export function OrderDetail({
         }
       : undefined
   }
-  let actionError = action.error ? errorMessage(action.error) : null
+  // only what must stay on the screen until the cashier has acted on it; a plain refusal is said in a toast
+  let actionError = uncertainMessage(action.error)
   // an unknown outcome (UncertainResult) is not "failed": it keeps its own words
-  if (actionError !== null && broughtIn !== null && !(action.error instanceof UncertainResult))
-    actionError = `Seyfdan ${formatMoney(fromTiyin(broughtIn))} kassaga kiritildi, lekin qaytarish bajarilmadi: ${actionError}. Pul kassada turibdi: qayta urinib ko'ring yoki uni «Smenalar» bo'limida «Olish (seyfga)» orqali qaytaring.`
+  if (action.error && broughtIn !== null && actionError === null)
+    actionError = `Seyfdan ${formatMoney(fromTiyin(broughtIn))} kassaga kiritildi, lekin qaytarish bajarilmadi: ${errorMessage(action.error)}. Pul kassada turibdi: qayta urinib ko'ring yoki uni «Smenalar» bo'limida «Olish (seyfga)» orqali qaytaring.`
   const run = (a: Parameters<typeof action.mutate>[0]['action'], text: (r: Order) => string, safe?: FromSafe) =>
     action.mutate(
       { order: o, action: a, safe },
@@ -272,7 +273,6 @@ export function OrderDetail({
       </div>
       {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
       {actionError && panel === null && <Alert>{actionError}</Alert>}
-      {cancelDraft.error && panel === null && <Alert>{errorMessage(cancelDraft.error)}</Alert>}
       {pay.error instanceof UncertainResult && panel === null && <Alert>{errorMessage(pay.error)}</Alert>}
 
       {/* the money and what can be done with it come first: no scrolling past the goods to reach a button */}
@@ -445,7 +445,7 @@ export function OrderDetail({
           methods={methods}
           hasCustomer={o.customer_id !== null}
           pending={pay.isPending}
-          error={pay.error ? errorMessage(pay.error) : null}
+          error={uncertainMessage(pay.error)}
           onPay={(payments) => {
             if (isDraft && isStaleCurrentCartDraft(o.id)) {
               toast.warning("Savat o'zgargan — to'lashdan oldin Sotuv bo'limida qoralamani yangilang")

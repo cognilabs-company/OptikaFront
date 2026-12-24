@@ -11,6 +11,7 @@ import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { METHOD_TYPE_LABEL } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { showInvalid, without } from '@/lib/formFeedback'
 
 export function MethodsPage() {
   const list = useMethodRows()
@@ -71,6 +72,10 @@ function MethodForm({ method, onClose }: { method: Method | null; onClose: () =>
   const init = { name: method?.name ?? '', type: method?.type ?? 'cash', gl_account: method?.gl_account ?? '', is_active: method?.is_active ?? true }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
+  const set = (k: keyof typeof v, value: string) => {
+    setV({ ...v, [k]: value })
+    setLocal((x) => without(x, k))
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(init)
   const fe = { ...fieldErrors(save.error), ...local }
   const submit = () => {
@@ -78,14 +83,14 @@ function MethodForm({ method, onClose }: { method: Method | null; onClose: () =>
     if (!v.name.trim()) errs.name = 'Nomi kiritilishi shart'
     if (!v.gl_account.trim()) errs.gl_account = 'Hisob kodini kiriting'
     setLocal(errs)
-    if (Object.keys(errs).length) return
+    if (showInvalid(errs)) return
     save.mutate({ id: method?.id, body: { ...v, name: v.name.trim(), gl_account: v.gl_account.trim() } }, { onSuccess: onClose })
   }
   return (
-    <FormModal title={method ? `Usul: ${method.name}` : "Yangi to'lov usuli"} size="sm" dirty={dirty} pending={save.isPending} error={save.error} onSubmit={submit} onClose={onClose}>
-      <TextField label="Nomi" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={fe.name} />
+    <FormModal title={method ? `Usul: ${method.name}` : "Yangi to'lov usuli"} size="sm" dirty={dirty} pending={save.isPending} onSubmit={submit} onClose={onClose}>
+      <TextField label="Nomi" value={v.name} onChange={(e) => set('name', e.target.value)} error={fe.name} />
       <Select label="Turi" value={v.type} onChange={(x) => setV({ ...v, type: x as typeof v.type })} options={Object.entries(METHOD_TYPE_LABEL).map(([k, l]) => ({ value: k, label: l }))} />
-      <TextField label="Buxgalteriya hisobi (kod)" value={v.gl_account} onChange={(e) => setV({ ...v, gl_account: e.target.value })} error={fe.gl_account} hint="Hisoblar rejasidagi hisob kodi, masalan 5010" />
+      <TextField label="Buxgalteriya hisobi (kod)" value={v.gl_account} onChange={(e) => set('gl_account', e.target.value)} error={fe.gl_account} hint="Hisoblar rejasidagi hisob kodi, masalan 5010" />
       <Checkbox label="Faol" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} />
     </FormModal>
   )

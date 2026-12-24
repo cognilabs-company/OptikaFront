@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 
 import { IconClose } from '@/components/icons'
 import { ScrollArea } from '@/components/ScrollArea'
+import { enterTopLayer, leaveTopLayer } from '@/lib/topLayer'
 
 /**
  * A form dialog (create / edit records, a payment, a call result). Native <dialog>: focus trap, Escape and the
@@ -34,13 +35,22 @@ export function Modal({
     if (open && !d.open) {
       restore.current = document.activeElement as HTMLElement | null
       d.showModal()
+      enterTopLayer(d)
       // first field, not the × button
       d.querySelector<HTMLElement>('[data-autofocus], input:not([type=hidden]), select, textarea, [role=combobox]')?.focus()
     } else if (!open && d.open) {
+      leaveTopLayer(d)
       d.close()
       restore.current?.focus?.()
     }
   }, [open])
+
+  useEffect(() => {
+    const d = ref.current
+    return () => {
+      if (d) leaveTopLayer(d) // unmounted while open
+    }
+  }, [])
 
   const width = { sm: 'sm:w-[28rem]', md: 'sm:w-[36rem]', lg: 'sm:w-[48rem]', xl: 'sm:w-[64rem]' }[size]
   return (

@@ -23,7 +23,6 @@ import { AmountField } from '@/components/AmountInput'
 import { Select } from '@/components/Select'
 import { IconPlus, IconTrash } from '@/components/icons'
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -39,6 +38,7 @@ import {
 } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { confirmAction } from '@/lib/confirm'
+import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { formatMoney } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { isDecimal, normalizeAmount, toInputDecimal } from '@/lib/money'
@@ -255,19 +255,16 @@ function ProductImageEditor({ product, canManage }: { product: ProductFull; canM
   const inputRef = useRef<HTMLInputElement>(null)
   const upload = useUploadProductImage(product.id)
   const remove = useDeleteProductImage(product.id)
-  const [localError, setLocalError] = useState<string | null>(null)
   const busy = upload.isPending || remove.isPending
-  const err = localError ?? (upload.error ? errorMessage(upload.error) : null) ?? (remove.error ? errorMessage(remove.error) : null)
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // allow picking the same file again after an error or delete
     if (!file) return
     if (file.size > MAX_IMAGE_BYTES) {
-      setLocalError("Rasm hajmi 8 MB dan katta bo'lmasligi kerak")
+      toast.error("Rasm hajmi 8 MB dan katta bo'lmasligi kerak")
       return
     }
-    setLocalError(null)
     upload.mutate(file, {
       onSuccess: () => toast.success('Rasm saqlandi'),
     })
@@ -281,7 +278,6 @@ function ProductImageEditor({ product, canManage }: { product: ProductFull; canM
       tone: 'danger',
     })
     if (!ok) return
-    setLocalError(null)
     remove.mutate(undefined, {
       onSuccess: () => toast.success("Rasm o'chirildi"),
     })
@@ -323,7 +319,6 @@ function ProductImageEditor({ product, canManage }: { product: ProductFull; canM
             )}
           </div>
         )}
-        {err && <Alert>{err}</Alert>}
       </div>
     </div>
   )
@@ -342,35 +337,38 @@ function ProductForm({ product }: { product?: ProductFull }) {
   const save = useSaveProduct()
   const initial = toDraft(product)
   const [d, setD] = useState<Draft>(initial)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const [guardOff, setGuardOff] = useState(false)
   const dirty = JSON.stringify(d) !== JSON.stringify(initial)
   useUnsavedGuard(dirty && !guardOff)
   const fail = formFail(save.error)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setD((x) => ({ ...x, [k]: v }))
+    setLocal((x) => (k === 'spec' ? without(x, 'refractive_index', 'sph_min', 'sph_max', 'cyl_max') : without(x, k)))
   }
   const kind = categories.find((c) => c.id === d.category_id)?.kind
   const isLens = kind === 'spectacle_lens'
   const isContact = kind === 'contact_lens'
-  const err = (k: string) => fail?.fields[k]
+  const err = (k: string) => local[k] ?? fail?.fields[k]
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!d.name.trim()) return setLocal('Nomni kiriting')
-    if (!d.category_id) return setLocal('Kategoriyani tanlang')
+    const errs: FieldErrors = {}
+    if (!d.name.trim()) errs.name = 'Nomni kiriting'
+    if (!d.category_id) errs.category_id = 'Kategoriyani tanlang'
     const price = normalizeAmount(d.sale_price)
-    if (!isDecimal(price)) return setLocal("Sotuv narxi noto'g'ri")
+    if (!isDecimal(price)) errs.sale_price = "Sotuv narxi noto'g'ri"
     const disc = normalizeAmount(d.label_discount_price)
-    if (disc && !isDecimal(disc)) return setLocal("Yorliqdagi chegirma narxi noto'g'ri")
+    if (disc && !isDecimal(disc)) errs.label_discount_price = "Yorliqdagi chegirma narxi noto'g'ri"
     const days = d.expiry_days.trim()
     if (isContact && days && !(/^\d{1,4}$/.test(days) && Number(days) >= 1 && Number(days) <= 3650))
-      return setLocal("Linza muddati 1 dan 3650 kungacha butun son bo'lishi kerak")
+      errs.expiry_days = "Linza muddati 1 dan 3650 kungacha butun son bo'lishi kerak"
     const dec = (v: string) => (v.trim() ? normalizeAmount(v) : null)
-    for (const v of [d.spec.refractive_index, d.spec.sph_min, d.spec.sph_max, d.spec.cyl_max]) {
-      if (isLens && v.trim() && !isDecimal(normalizeAmount(v))) return setLocal('Oyna parametrlari: son kiriting')
+    for (const k of ['refractive_index', 'sph_min', 'sph_max', 'cyl_max'] as const) {
+      if (isLens && d.spec[k].trim() && !isDecimal(normalizeAmount(d.spec[k]))) errs[k] = 'Son kiriting'
     }
-    setLocal(null)
+    setLocal(errs)
+    if (showInvalid(errs)) return
     const lines = d.lines.filter((l) => l.value_ids.length > 0)
     const lensSpec = isLens
       ? {
@@ -651,6 +649,7 @@ function ProductForm({ product }: { product?: ProductFull }) {
                   inputMode="decimal"
                   value={d.spec.refractive_index}
                   onChange={(e) => set('spec', { ...d.spec, refractive_index: e.target.value })}
+                  error={err('refractive_index')}
                 />
                 <Select
                   label="Dizayn"
@@ -671,25 +670,27 @@ function ProductForm({ product }: { product?: ProductFull }) {
                   inputMode="decimal"
                   value={d.spec.sph_min}
                   onChange={(e) => set('spec', { ...d.spec, sph_min: e.target.value })}
+                  error={err('sph_min')}
                 />
                 <TextField
                   label="SPH: eng katta"
                   inputMode="decimal"
                   value={d.spec.sph_max}
                   onChange={(e) => set('spec', { ...d.spec, sph_max: e.target.value })}
+                  error={err('sph_max')}
                 />
                 <TextField
                   label="CYL: eng katta"
                   inputMode="decimal"
                   value={d.spec.cyl_max}
                   onChange={(e) => set('spec', { ...d.spec, cyl_max: e.target.value })}
+                  error={err('cyl_max')}
                 />
               </div>
             </Card>
           )}
         </fieldset>
 
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
         {canManage && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={() => void navigate('/catalog')}>

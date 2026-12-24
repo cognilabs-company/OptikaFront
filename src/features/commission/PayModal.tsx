@@ -8,7 +8,7 @@ import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { TextField } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { FormFooter } from '@/features/accounting/common'
 import { usePartnerSearch } from '@/features/accounting/usePartnerSearch'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
@@ -66,7 +66,6 @@ export function PayModal({ preset, onClose }: { preset?: PayPreset; onClose: () 
           <DateField label="Sana" value={date} onChange={setDate} />
         </div>
         <TextField label="Izoh" value={note} onChange={(e) => setNote(e.target.value)} />
-        <ErrorAlert error={pay.error} />
       </form>
     </Modal>
   )

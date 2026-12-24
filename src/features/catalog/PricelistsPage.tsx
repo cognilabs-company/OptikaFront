@@ -17,8 +17,9 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { IconCoins, IconEdit, IconPlus, IconTrash } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 import { formFail } from '@/features/customers/formErrors'
+import { type FieldErrors, showInvalid } from '@/lib/formFeedback'
 import { formatDate, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { isDecimal, normalizeAmount } from '@/lib/money'
@@ -149,9 +150,12 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
     }),
   )
   const [dirty, setDirty] = useState(false)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const fail = formFail(save.error)
-  const touch = () => setDirty(true)
+  const touch = () => {
+    setDirty(true)
+    setLocal({})
+  }
   const patch = (key: number, p: Partial<ItemDraft>) => {
     setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...p } : i)))
     touch()
@@ -163,17 +167,20 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return setLocal('Nomni kiriting')
+    // a rule's fields are named "<key>.<field>"
+    const errs: FieldErrors = {}
+    if (!name.trim()) errs.name = 'Nomni kiriting'
     const body: PriceItemBody[] = []
-    for (const [n, i] of items.entries()) {
-      const row = `${n + 1}-qoida`
-      if (!i.target_id) return setLocal(`${row}: ${KIND_LABEL[i.kind].toLowerCase()}ni tanlang`)
+    for (const i of items) {
+      const bad = (field: string, why: string) => (errs[`${i.key}.${field}`] = why)
+      if (!i.target_id) bad('target', `${KIND_LABEL[i.kind]}ni tanlang`)
       const fixed = normalizeAmount(i.fixed_price)
       const disc = normalizeAmount(i.discount_pct)
-      if (!fixed && !disc) return setLocal(`${row}: qat'iy narx yoki chegirma foizini kiriting`)
-      if ((fixed && !isDecimal(fixed)) || (disc && !isDecimal(disc))) return setLocal(`${row}: narx yoki foiz noto'g'ri`)
-      if (!isDecimal(normalizeAmount(i.min_qty))) return setLocal(`${row}: minimal miqdor noto'g'ri`)
-      if (i.date_from && i.date_to && i.date_from > i.date_to) return setLocal(`${row}: sana oralig'i noto'g'ri`)
+      if (!fixed && !disc) bad('fixed_price', "Qat'iy narx yoki chegirma foizini kiriting")
+      if (fixed && !isDecimal(fixed)) bad('fixed_price', "Narx noto'g'ri")
+      if (disc && !isDecimal(disc)) bad('discount_pct', "Foiz noto'g'ri")
+      if (!isDecimal(normalizeAmount(i.min_qty))) bad('min_qty', "Minimal miqdor noto'g'ri")
+      if (i.date_from && i.date_to && i.date_from > i.date_to) bad('date_to', "Sana oralig'i noto'g'ri")
       body.push({
         variant_id: i.kind === 'variant' ? i.target_id : null,
         product_id: i.kind === 'product' ? i.target_id : null,
@@ -185,7 +192,8 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
         date_to: i.date_to || null,
       })
     }
-    setLocal(null)
+    setLocal(errs)
+    if (showInvalid(errs)) return
     save.mutate(
       { id: list?.id ?? null, body: { name: name.trim(), branch_id: branchId || null, is_default: isDefault, is_active: isActive, items: body } },
       { onSuccess: onClose },
@@ -204,7 +212,7 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
                 setName(e.target.value)
                 touch()
               }}
-              error={fail?.fields.name}
+              error={local.name ?? fail?.fields.name}
               required
             />
             <Select
@@ -268,6 +276,7 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
                   key={i.key}
                   n={n + 1}
                   item={i}
+                  error={(field) => local[`${i.key}.${field}`]}
                   onChange={(p) => patch(i.key, p)}
                   onRemove={() => {
                     setItems(items.filter((x) => x.key !== i.key))
@@ -280,7 +289,6 @@ function PriceListModal({ list, canManage, onClose }: { list: PriceList | null; 
             )}
           </section>
         </fieldset>
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => void leave()}>
             {canManage ? 'Bekor qilish' : 'Yopish'}
@@ -316,11 +324,13 @@ function TargetName({ kind, id, label }: { kind: Kind; id: string; label: string
 function ItemEditor({
   n,
   item,
+  error,
   onChange,
   onRemove,
 }: {
   n: number
   item: ItemDraft
+  error: (field: string) => string | undefined
   onChange: (p: Partial<ItemDraft>) => void
   onRemove: () => void
 }) {
@@ -347,6 +357,7 @@ function ItemEditor({
           label="Kategoriya"
           value={item.target_id}
           onChange={(v) => onChange({ target_id: v })}
+          error={error('target')}
           options={categories.map((c) => ({ value: c.id, label: c.full_name }))}
         />
       ) : (
@@ -363,6 +374,7 @@ function ItemEditor({
           </p>
           <VariantFinder
             label={item.kind === 'variant' ? 'Variantni almashtirish' : 'Mahsulotni variant orqali topish'}
+            error={error('target')}
             onPick={(v) => onChange({ target_id: item.kind === 'variant' ? v.id : v.product_id, label: v.name })}
           />
         </div>
@@ -372,16 +384,18 @@ function ItemEditor({
           label="Qat'iy narx (so'm)"
           value={item.fixed_price}
           onChange={(e) => onChange({ fixed_price: e.target.value })}
+          error={error('fixed_price')}
         />
         <TextField
           label="Chegirma (%)"
           inputMode="decimal"
           value={item.discount_pct}
           onChange={(e) => onChange({ discount_pct: e.target.value })}
+          error={error('discount_pct')}
         />
-        <AmountField label="Minimal miqdor" value={item.min_qty} onChange={(e) => onChange({ min_qty: e.target.value })} />
+        <AmountField label="Minimal miqdor" value={item.min_qty} onChange={(e) => onChange({ min_qty: e.target.value })} error={error('min_qty')} />
         <DateField label="Boshlanish sanasi" value={item.date_from} onChange={(v) => onChange({ date_from: v })} max={item.date_to || undefined} />
-        <DateField label="Tugash sanasi" value={item.date_to} onChange={(v) => onChange({ date_to: v })} min={item.date_from || undefined} />
+        <DateField label="Tugash sanasi" value={item.date_to} onChange={(v) => onChange({ date_to: v })} min={item.date_from || undefined} error={error('date_to')} />
       </div>
     </div>
   )

@@ -10,7 +10,7 @@ import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 import { hasPerm } from '@/lib/permissions'
 
-import { ErrorAlert, FormFooter } from './common'
+import { FormFooter } from './common'
 import { ACCOUNT_TYPE_LABEL } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -99,7 +99,6 @@ function AccountModal({ editing, accounts, onClose }: { editing: GlAccount | 'ne
         <Select label="Turi" value={type} onChange={(v) => setType(v as GlAccount['type'])} options={Object.entries(ACCOUNT_TYPE_LABEL).map(([value, label]) => ({ value, label }))} />
         <Select label="Ota hisob" value={parent} onChange={setParent} options={[{ value: '', label: "Yo'q" }, ...accounts.filter((x) => x.id !== a?.id).map((x) => ({ value: x.id, label: `${x.code} ${x.name}` }))]} />
         <Checkbox label="Faol" checked={active} onChange={(e) => setActive(e.target.checked)} />
-        <ErrorAlert error={save.error} />
       </form>
     </Modal>
   )

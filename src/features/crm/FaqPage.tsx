@@ -5,9 +5,10 @@ import { errorMessage } from '@/api/errors'
 import { Modal } from '@/components/Modal'
 import { IconEdit, IconInfo, IconPlus, IconTrash } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, EmptyState, ErrorState, SkeletonRows, TextAreaField, TextField, Checkbox } from '@/components/ui'
+import { Badge, Button, EmptyState, ErrorState, SkeletonRows, TextAreaField, TextField, Checkbox } from '@/components/ui'
 import { formFail, orNull } from '@/features/customers/formErrors'
 import { confirmAction } from '@/lib/confirm'
+import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { confirmDiscard } from '@/lib/unsaved'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -35,7 +36,6 @@ export function FaqPage() {
           Yangi savol
         </Button>
       </div>
-      {del.error && <Alert>{errorMessage(del.error)}</Alert>}
       {list.isError && <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
       {list.isPending && <SkeletonRows />}
       {list.data && list.data.length === 0 && (
@@ -103,10 +103,11 @@ function FaqModal({ faq, onClose }: { faq: Faq | null; onClose: () => void }) {
     is_active: faq?.is_active ?? true,
   })
   const [dirty, setDirty] = useState(false)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const fail = formFail(save.error)
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
     setD((x) => ({ ...x, [k]: v }))
+    setLocal((x) => without(x, k))
     setDirty(true)
   }
   const leave = async () => {
@@ -115,9 +116,11 @@ function FaqModal({ faq, onClose }: { faq: Faq | null; onClose: () => void }) {
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!d.title_uz.trim()) return setLocal("Savolni o'zbek tilida kiriting")
-    if (!/^\d{1,6}$/.test(d.sequence.trim())) return setLocal("Tartib raqami butun son bo'lishi kerak")
-    setLocal(null)
+    const errs: FieldErrors = {}
+    if (!d.title_uz.trim()) errs.title_uz = "Savolni o'zbek tilida kiriting"
+    if (!/^\d{1,6}$/.test(d.sequence.trim())) errs.sequence = "Tartib raqami butun son bo'lishi kerak"
+    setLocal(errs)
+    if (showInvalid(errs)) return
     save.mutate(
       {
         id: faq?.id ?? null,
@@ -152,7 +155,7 @@ function FaqModal({ faq, onClose }: { faq: Faq | null; onClose: () => void }) {
               label={`Savol (${l.code})`}
               value={d[l.t]}
               onChange={(e) => set(l.t, e.target.value)}
-              error={fail?.fields[l.t]}
+              error={local[l.t] ?? fail?.fields[l.t]}
               required={l.code === 'uz'}
             />
             <TextAreaField label={`Javob (${l.code})`} value={d[l.a]} onChange={(e) => set(l.a, e.target.value)} />
@@ -165,13 +168,12 @@ function FaqModal({ faq, onClose }: { faq: Faq | null; onClose: () => void }) {
             inputMode="numeric"
             value={d.sequence}
             onChange={(e) => set('sequence', e.target.value)}
-            error={fail?.fields.sequence}
+            error={local.sequence ?? fail?.fields.sequence}
           />
           <div className="flex items-end pb-2">
             <Checkbox label="Faol" checked={d.is_active} onChange={(e) => set('is_active', e.target.checked)} />
           </div>
         </div>
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => void leave()}>
             Bekor qilish

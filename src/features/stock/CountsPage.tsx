@@ -8,7 +8,7 @@ import { IconClipboard, IconPlus } from '@/components/icons'
 import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageSpinner, SkeletonRows } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageSpinner, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTimeShort } from '@/lib/format'
 import { usePaging } from '@/lib/urlParams'
@@ -132,7 +132,6 @@ function StartCount({ branch }: { branch: Branch }) {
             Boshlash
           </Button>
         </div>
-        {start.error && <Alert>{errorMessage(start.error)}</Alert>}
       </div>
     </Card>
   )

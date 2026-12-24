@@ -71,7 +71,7 @@ function HeldCartsModal({
   onResumed: () => void
 }) {
   const held = useHeldOrders(session.id)
-  const { resumeCart, resumingId, error: localError, setError: setLocalError } = useResumeCart(register, session, onResumed)
+  const { resumeCart, resumingId } = useResumeCart(register, session, onResumed)
   const cancel = useCancelDraft(session.id)
 
   useEffect(() => {
@@ -80,7 +80,6 @@ function HeldCartsModal({
   }, [])
 
   const onDelete = async (order: Order) => {
-    setLocalError(null)
     const ok = await confirmAction({
       title: 'Kutishdagi savat bekor qilinsinmi?',
       message: `${order.hold_label ? `"${order.hold_label}" (${order.number})` : order.number} butunlay bekor qilinadi.`,
@@ -88,9 +87,7 @@ function HeldCartsModal({
       tone: 'danger',
     })
     if (!ok) return
-    cancel.mutate(order.id, {
-      onError: (err) => setLocalError(errorMessage(err)),
-    })
+    cancel.mutate(order.id)
   }
 
   const items = held.data ?? []
@@ -100,7 +97,6 @@ function HeldCartsModal({
     <Modal open onClose={onClose} size="lg" title={`Kutishdagi savatlar (${items.length})`}>
       <div className="flex flex-col gap-3">
         <Alert tone="info">Tovar band qilinmagan — qoldiq to'lov paytida tekshiriladi.</Alert>
-        {localError && <Alert>{localError}</Alert>}
         {held.isError && <ErrorState message={errorMessage(held.error)} onRetry={() => void held.refetch()} />}
         {held.isPending && <SkeletonRows rows={3} />}
         {held.data && items.length === 0 && (
@@ -163,13 +159,11 @@ function HeldCartsModal({
 export function HoldLabelModal({
   open,
   loading,
-  error,
   onClose,
   onConfirm,
 }: {
   open: boolean
   loading: boolean
-  error: string | null
   onClose: () => void
   onConfirm: (label: string) => void
 }) {
@@ -207,7 +201,6 @@ export function HoldLabelModal({
           placeholder="Masalan: qizil kurtka"
           autoFocus
         />
-        {error && <Alert>{error}</Alert>}
       </form>
     </Modal>
   )

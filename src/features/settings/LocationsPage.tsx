@@ -13,6 +13,7 @@ import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { LOCATION_USAGE_LABEL } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
+import { showInvalid, without } from '@/lib/formFeedback'
 
 export function LocationsPage() {
   const branches = useAllBranches()
@@ -89,6 +90,10 @@ function LocationForm({
   const init = { warehouse_id: warehouses[0]?.id ?? '', parent_id: '', name: '', usage: 'internal' as Location['usage'] }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
+  const set = (k: keyof typeof v, value: string) => {
+    setV({ ...v, [k]: value })
+    setLocal((x) => without(x, k))
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(init)
   const fe = { ...fieldErrors(save.error), ...local }
   const submit = () => {
@@ -96,14 +101,14 @@ function LocationForm({
     if (!v.name.trim()) errs.name = 'Nomi kiritilishi shart'
     if (!v.warehouse_id) errs.warehouse_id = 'Ombor tanlang'
     setLocal(errs)
-    if (Object.keys(errs).length) return
+    if (showInvalid(errs)) return
     save.mutate({ warehouse_id: v.warehouse_id, parent_id: v.parent_id || null, name: v.name.trim(), usage: v.usage }, { onSuccess: onClose })
   }
   return (
-    <FormModal title={`Yangi lokatsiya: ${branchName}`} size="sm" dirty={dirty} pending={save.isPending} error={save.error} onSubmit={submit} onClose={onClose}>
-      <Select label="Ombor" value={v.warehouse_id} onChange={(x) => setV({ ...v, warehouse_id: x })} error={fe.warehouse_id} options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
+    <FormModal title={`Yangi lokatsiya: ${branchName}`} size="sm" dirty={dirty} pending={save.isPending} onSubmit={submit} onClose={onClose}>
+      <Select label="Ombor" value={v.warehouse_id} onChange={(x) => set('warehouse_id', x)} error={fe.warehouse_id} options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
       <Select label="Ichida (ota lokatsiya)" value={v.parent_id} onChange={(x) => setV({ ...v, parent_id: x })} options={[{ value: '', label: 'Yo‘q (ombor ildizi)' }, ...locations.map((l) => ({ value: l.id, label: l.full_name }))]} />
-      <TextField label="Nomi" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={fe.name} />
+      <TextField label="Nomi" value={v.name} onChange={(e) => set('name', e.target.value)} error={fe.name} />
       <Select label="Turi" value={v.usage} onChange={(x) => setV({ ...v, usage: x as Location['usage'] })} options={Object.entries(LOCATION_USAGE_LABEL).map(([k, l]) => ({ value: k, label: l }))} />
     </FormModal>
   )

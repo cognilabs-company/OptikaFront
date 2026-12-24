@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 
 import { type VariantRow, useVariantFind } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
+import { FieldError } from '@/components/FieldError'
 import { IconSearch } from '@/components/icons'
 import { Alert, FIELD, LABEL } from '@/components/ui'
 import { formatMoney } from '@/lib/format'
@@ -11,9 +12,11 @@ import { ScrollArea } from '@/components/ScrollArea'
 /** Type a name, SKU or barcode, pick a variant from the results. */
 export function VariantFinder({
   label = 'Variant qidirish: nom, SKU yoki shtrix-kod',
+  error,
   onPick,
 }: {
   label?: string
+  error?: string
   onPick: (v: VariantRow) => void
 }) {
   const id = useId()
@@ -39,9 +42,12 @@ export function VariantFinder({
           }}
           autoComplete="off"
           placeholder="Kamida 2 ta belgi"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-err` : undefined}
           className={`${FIELD} pl-9`}
         />
       </div>
+      {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
       {search.error && <Alert>{errorMessage(search.error)}</Alert>}
       {q.length >= 2 && search.data && items.length === 0 && <p className="text-xs text-muted">Hech narsa topilmadi.</p>}
       {items.length > 0 && (

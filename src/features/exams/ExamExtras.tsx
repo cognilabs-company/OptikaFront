@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from 'react'
 
 import type { Exam } from '@/api/types'
+import { FieldError } from '@/components/FieldError'
 import { IconChevronDown } from '@/components/icons'
 import { NUM, TD, TH, WRAP } from '@/components/table'
 import { formatDiopter, formatQty } from '@/lib/format'
@@ -86,11 +87,7 @@ export function ContactLensSection({
                           onChange={(e) => onChange(n, f, e.target.value)}
                           className={INPUT}
                         />
-                        {err && (
-                          <span id={`${id}-${n}-${f}`} className="mt-1 block max-w-[6rem] text-xs text-danger">
-                            {err}
-                          </span>
-                        )}
+                        {err && <FieldError id={`${id}-${n}-${f}`} className="mt-1 max-w-[6rem]">{err}</FieldError>}
                       </td>
                     )
                   })}
@@ -154,11 +151,7 @@ export function KeratometrySection({
                           onChange={(e) => onChange(n, f, e.target.value)}
                           className={INPUT}
                         />
-                        {err && (
-                          <span id={`${id}-${n}-${f}`} className="mt-1 block max-w-[6rem] text-xs text-danger">
-                            {err}
-                          </span>
-                        )}
+                        {err && <FieldError id={`${id}-${n}-${f}`} className="mt-1 max-w-[6rem]">{err}</FieldError>}
                       </td>
                     )
                   })}

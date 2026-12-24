@@ -9,7 +9,6 @@ import { Select } from '@/components/Select'
 import { IconEdit, IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -23,6 +22,7 @@ import {
   TextField,
 } from '@/components/ui'
 import { PhoneField } from '@/components/PhoneField'
+import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
 import { confirmDiscard } from '@/lib/unsaved'
@@ -197,10 +197,11 @@ function DoctorModal({ doctor, onClose }: { doctor: DoctorRow | null; onClose: (
     branch_ids: doctor?.branch_ids ?? ([] as string[]),
   })
   const [dirty, setDirty] = useState(false)
-  const [local, setLocal] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const fail = formFail(save.error)
   const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => {
     setDraft((d) => ({ ...d, [k]: v }))
+    setLocal((x) => without(x, k))
     setDirty(true)
   }
   const close = async () => {
@@ -209,10 +210,12 @@ function DoctorModal({ doctor, onClose }: { doctor: DoctorRow | null; onClose: (
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!draft.full_name.trim()) return setLocal('F.I.Sh.ni kiriting')
+    const errs: FieldErrors = {}
+    if (!draft.full_name.trim()) errs.full_name = 'F.I.Sh.ni kiriting'
     const badPhone = phoneError(draft.phone)
-    if (badPhone) return setLocal(badPhone)
-    setLocal(null)
+    if (badPhone) errs.phone = badPhone
+    setLocal(errs)
+    if (showInvalid(errs)) return
     save.mutate(
       {
         id: doctor?.id ?? null,
@@ -232,8 +235,8 @@ function DoctorModal({ doctor, onClose }: { doctor: DoctorRow | null; onClose: (
   return (
     <Modal open onClose={() => void close()} title={doctor ? 'Shifokorni tahrirlash' : 'Yangi shifokor'}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <TextField label="F.I.Sh." value={draft.full_name} onChange={(e) => set('full_name', e.target.value)} error={fail?.fields.full_name} required />
-        <PhoneField label="Telefon" value={draft.phone} onChange={(v) => set('phone', v)} error={fail?.fields.phone} />
+        <TextField label="F.I.Sh." value={draft.full_name} onChange={(e) => set('full_name', e.target.value)} error={local.full_name ?? fail?.fields.full_name} required />
+        <PhoneField label="Telefon" value={draft.phone} onChange={(v) => set('phone', v)} error={local.phone ?? fail?.fields.phone} />
         <TextField label="Klinika" value={draft.clinic} onChange={(e) => set('clinic', e.target.value)} />
         <fieldset className="flex flex-col gap-2">
           <legend className={LABEL}>Qaysi filiallarda ishlaydi</legend>
@@ -251,7 +254,6 @@ function DoctorModal({ doctor, onClose }: { doctor: DoctorRow | null; onClose: (
         </fieldset>
         <TextAreaField label="Izoh" value={draft.note} onChange={(e) => set('note', e.target.value)} />
         <Checkbox label="Faol" hint="Nofaol shifokorni kassada tanlab bo'lmaydi" checked={draft.is_active} onChange={(e) => set('is_active', e.target.checked)} />
-        {(local || fail) && <Alert>{local ?? fail?.message}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => void close()}>
             Bekor qilish

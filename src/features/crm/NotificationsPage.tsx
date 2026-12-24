@@ -5,7 +5,7 @@ import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { IconInbox, IconRefresh } from '@/components/icons'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Card, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
+import { Badge, Button, Card, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
 import { formatDateTime, formatDateTimeShort } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
@@ -54,7 +54,6 @@ export function NotificationsPage() {
           options={[{ value: '', label: 'Hammasi' }, ...KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] ?? k }))]}
         />
       </Card>
-      {retry.error && <Alert>{errorMessage(retry.error)}</Alert>}
       {list.isError && <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
       {list.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && (

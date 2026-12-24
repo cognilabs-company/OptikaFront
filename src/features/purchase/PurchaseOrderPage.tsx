@@ -40,7 +40,7 @@ import {
   PageSpinner,
   TextAreaField,
   TextField, DeleteButton } from '@/components/ui'
-import { ErrorAlert, FormFooter, PrintLink } from '@/features/accounting/common'
+import { FormFooter, PrintLink } from '@/features/accounting/common'
 import { apiUrl, moneyIn, useBranchNames } from '@/features/accounting/helpers'
 import { CELL_INPUT } from '@/features/stock/styles'
 import { VariantPicker } from '@/features/stock/VariantPicker'
@@ -372,7 +372,6 @@ function PoEditor({ po }: { po: PurchaseOrder | undefined }) {
           )}
         </div>
       </Card>
-      <ErrorAlert error={save.error} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={() => void navigate(po ? `/purchase/${po.id}` : '/purchase')}>
           Bekor qilish
@@ -474,7 +473,6 @@ function PoActions({ po }: { po: PurchaseOrder }) {
 
   return (
     <section aria-label="Amallar" className="flex flex-col gap-3">
-      <ErrorAlert error={confirmPO.error ?? cancelPO.error} />
       <div className="flex flex-wrap items-center gap-2">
         {canManage && status === 'draft' && (
           <Button icon={<IconCheck size={16} />} loading={confirmPO.isPending} disabled={busy} onClick={() => void onConfirm()}>
@@ -594,7 +592,6 @@ function ReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void 
           </table>
         </ScrollArea>
         <p className="text-xs text-muted">Buyurtmadagidan ko'p qabul qilib bo'lmaydi. Qisman qabulda qolgan qismi keyin qabul qilinadi.</p>
-        <ErrorAlert error={receive.error} />
       </form>
     </Modal>
   )
@@ -641,7 +638,6 @@ function ReturnModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }
         </ScrollArea>
         <TextField label="Izoh" value={note} onChange={(e) => setNote(e.target.value)} />
         <p className="text-xs text-muted">Qaytarish FIFO bo'yicha, eng eski partiyadan hisoblanadi.</p>
-        <ErrorAlert error={ret.error} />
       </form>
     </Modal>
   )

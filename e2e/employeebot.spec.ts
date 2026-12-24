@@ -115,7 +115,7 @@ test("server rad etsa (422) sababi oynada ko'rinadi; nofaol xodimga kod berilmay
   await dialog.getByRole('button', { name: 'Yopish' }).click()
 
   const inactive = await openBot(page, 'Usta Nofaol')
-  await expect(inactive.getByText(/Xodim faol emas/)).toBeVisible()
+  await expect(inactive.getByText(/Xodim faol emas: kod berish uchun/)).toBeVisible()
   await expect(inactive.getByRole('button', { name: 'Botga ulash' })).toBeDisabled()
 })
 

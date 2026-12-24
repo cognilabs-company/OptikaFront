@@ -6,6 +6,7 @@ import { IconBuilding, IconEdit, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { showInvalid, without } from '@/lib/formFeedback'
 import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
 
@@ -105,7 +106,10 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
   }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
-  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => setV((p) => ({ ...p, [k]: val }))
+  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => {
+    setV((p) => ({ ...p, [k]: val }))
+    setLocal((x) => without(x, k))
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(init)
   const fe = { ...fieldErrors(save.error), ...local }
 
@@ -113,16 +117,16 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
     const errs: Record<string, string> = {}
     if (!branch && !v.code.trim()) errs.code = 'Kod kiritilishi shart'
     if (!v.name.trim()) errs.name = 'Nomi kiritilishi shart'
-    const lat = v.lat.trim() === '' ? null : decimalOrNull(v.lat)
-    const lon = v.lon.trim() === '' ? null : decimalOrNull(v.lon)
-    if (v.lat.trim() !== '' && lat === null) errs.lat = "Son kiriting (masalan 41.311081)"
-    if (v.lon.trim() !== '' && lon === null) errs.lon = "Son kiriting (masalan 69.240562)"
     const badPhone = phoneError(v.phone)
     if (badPhone) errs.phone = badPhone
     const badPhone2 = phoneError(v.phone2)
     if (badPhone2) errs.phone2 = badPhone2
+    const lat = v.lat.trim() === '' ? null : decimalOrNull(v.lat)
+    const lon = v.lon.trim() === '' ? null : decimalOrNull(v.lon)
+    if (v.lat.trim() !== '' && lat === null) errs.lat = "Son kiriting (masalan 41.311081)"
+    if (v.lon.trim() !== '' && lon === null) errs.lon = "Son kiriting (masalan 69.240562)"
     setLocal(errs)
-    if (Object.keys(errs).length) return
+    if (showInvalid(errs)) return
     const common = {
       name: v.name.trim(),
       phone: orNull(v.phone),
@@ -145,7 +149,6 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
       title={branch ? `Filial: ${branch.name}` : 'Yangi filial'}
       dirty={dirty}
       pending={save.isPending}
-      error={save.error}
       onSubmit={submit}
       onClose={onClose}
     >

@@ -213,7 +213,6 @@ function CashMoveForm({ sessionId, direction, onDone }: { sessionId: string; dir
   )
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-      {move.error && <Alert>{errorMessage(move.error)}</Alert>}
       <MoneyField autoFocus label="Summa (so'm)" error={formState.errors.amount?.message} {...register('amount')} />
       <TextField label="Sabab" error={formState.errors.reason?.message} {...register('reason')} />
       <Button type="submit" size="lg" loading={move.isPending}>
@@ -312,7 +311,6 @@ function CloseForm({ register: reg, session }: { register: Register; session: Se
         <p className="text-sm text-muted">
           Kun puli seyfga o'zi topshiriladi. Naqdni sanagan bo'lsangiz, o'z summangizni yozing.
         </p>
-        {close.error && <Alert>{errorMessage(close.error)}</Alert>}
         <div className="grid grid-cols-2 items-start gap-3">
           <MoneyField
             label="Sanalgan naqd (so'm)"
@@ -357,7 +355,7 @@ function DraftList({
 }) {
   const drafts = useSessionDrafts(session.id)
   const cancel = useCancelDraft(session.id)
-  const { resumeCart, resumingId, error } = useResumeCart(register, session, onGoToSale)
+  const { resumeCart, resumingId } = useResumeCart(register, session, onGoToSale)
   const cartDraftId = useCart((s) => s.draft?.id)
   const dropDraft = useCart((s) => s.dropDraft)
   const items = drafts.data?.items ?? []
@@ -389,7 +387,6 @@ function DraftList({
         Yakunlanmagan sotuvlar ({items.length})
       </h2>
       <p className="mb-2 text-xs text-warn">Smenani yopishdan oldin to'lang yoki bekor qiling.</p>
-      {(cancel.error || error) && <Alert>{error ?? errorMessage(cancel.error)}</Alert>}
       <ScrollArea className="relative max-h-32 overflow-y-auto">
         <ul className="flex flex-col divide-y divide-warn-line" aria-label="Qoralama buyurtmalar">
           {items.map((o) => {

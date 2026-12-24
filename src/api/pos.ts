@@ -101,6 +101,7 @@ export function useSessionSummary(sessionId: string | undefined, enabled = true,
 export function useOpenSessionMutation(registerId: string, onOpened: (s: Session) => void) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { quietError: true }, // said by the form: "already open" is no failure, the page moves on to that shift
     /** Without opening_cash the server takes what the drawer should hold (left_cash + treasury moves since). */
     mutationFn: async (body: { opening_cash?: string; opening_note?: string }) =>
       (await api.post<Session>('/pos/sessions', { register_id: registerId, ...body })).data,
@@ -396,6 +397,7 @@ export function useResumeOrder(sessionId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationKey: checkoutKey,
+    meta: { quietError: true }, // said by useResumeCart: a 409 means another cashier has the cart
     mutationFn: async (orderId: string) => (await api.post<Order>(`/pos/orders/${orderId}/resume`)).data,
     onSettled: () =>
       Promise.all([

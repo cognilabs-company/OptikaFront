@@ -6,6 +6,7 @@ import { useAvailability } from '@/api/pos'
 import { lotQuantsQuery, useAdjust, useScrap, useStockLocations } from '@/api/stock'
 import type { Branch, Move, Quant, Variant } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
+import { FieldError } from '@/components/FieldError'
 import { IconBox } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { Alert, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageSpinner, DeleteButton } from '@/components/ui'
@@ -68,7 +69,6 @@ function AdjustForm({ branch }: { branch: Branch }) {
   const adjust = useAdjust()
   const scrap = useScrap()
   const pending = adjust.isPending || scrap.isPending
-  const error = adjust.error ?? scrap.error
   const avail = useAvailability(
     branch.id,
     rows.map((r) => r.variant.id),
@@ -248,11 +248,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
                         value={r.qty}
                         onChange={(e) => update(r.variant.id, { qty: e.target.value })}
                       />
-                      {badQty && (
-                        <span id={`qty-err-${r.variant.id}`} className="block text-right text-xs text-danger">
-                          {mode === 'adjust' ? "Noldan farqli son (masalan 2 yoki -1)" : "Musbat son"}
-                        </span>
-                      )}
+                      {badQty && <FieldError id={`qty-err-${r.variant.id}`} className="text-right">{mode === 'adjust' ? "Noldan farqli son (masalan 2 yoki -1)" : "Musbat son"}</FieldError>}
                     </td>
                     {mode === 'adjust' && (
                       <td className={`${TD} ${NUM}`}>
@@ -266,11 +262,7 @@ function AdjustForm({ branch }: { branch: Branch }) {
                           value={r.cost}
                           onChange={(e) => update(r.variant.id, { cost: e.target.value })}
                         />
-                        {badCost && (
-                          <span id={`cost-err-${r.variant.id}`} className="block text-right text-xs text-danger">
-                            Musbat summa, ko'pi bilan 4 xona kasr
-                          </span>
-                        )}
+                        {badCost && <FieldError id={`cost-err-${r.variant.id}`} className="text-right">Musbat summa, ko'pi bilan 4 xona kasr</FieldError>}
                       </td>
                     )}
                     {mode === 'adjust' && rows.some((x) => x.variant.track_lot) && (
@@ -330,7 +322,6 @@ function AdjustForm({ branch }: { branch: Branch }) {
           />
         </div>
 
-        {error && <Alert>{errorMessage(error)}</Alert>}
         {done && (
           <Alert tone="ok">
             Saqlandi: {done.length} ta harakat (

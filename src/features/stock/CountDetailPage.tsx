@@ -6,9 +6,10 @@ import { errorMessage } from '@/api/errors'
 import { useApplyCount, useCancelCount, useCount, useSaveCountLines } from '@/api/stock'
 import type { Count, CountLineSet, Variant } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
+import { FieldError } from '@/components/FieldError'
 import { ShowMore } from '@/components/ShowMore'
 import { IconCheck, IconSearch } from '@/components/icons'
-import { Alert, Badge, Button, Card, ErrorState, LABEL, PageSpinner, StatCard } from '@/components/ui'
+import { Badge, Button, Card, ErrorState, LABEL, PageSpinner, StatCard } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
 import { QTY, addQty, normalizeQty } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
@@ -64,7 +65,6 @@ function CountSheet({ count }: { count: Count }) {
   const [notice, setNotice] = useState('')
   const [uncountedAsZero, setUncountedAsZero] = useState(false)
   const busy = save.isPending || apply.isPending || cancel.isPending
-  const error = save.error ?? apply.error ?? cancel.error
 
   // unexpected finds first: a scanned extra item is visible at once, even on a long sheet
   const rows: Row[] = [
@@ -254,7 +254,6 @@ function CountSheet({ count }: { count: Count }) {
           )}
         </p>
       )}
-      {error && <Alert>{errorMessage(error)}</Alert>}
       {open && (
         <Card as="div" className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -374,11 +373,7 @@ const CountRow = memo(function CountRow({
               value={v}
               onChange={(e) => onEdit(key, e.target.value)}
             />
-            {bad && (
-              <span id={errId} className="block text-xs text-danger">
-                0 yoki musbat son
-              </span>
-            )}
+            {bad && <FieldError id={errId}>0 yoki musbat son</FieldError>}
           </>
         ) : v === '' ? (
           '—'

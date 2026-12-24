@@ -90,7 +90,6 @@ export function LoginPage() {
           </div>
           {/* the session check itself failed (server down, not "not logged in"): say so before anyone types */}
           {me.isError && !login.error && <Alert>{errorMessage(me.error)}</Alert>}
-          {login.error && <Alert>{errorMessage(login.error)}</Alert>}
           <TextField
             label="Login"
             autoComplete="username"

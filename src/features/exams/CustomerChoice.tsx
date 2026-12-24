@@ -4,6 +4,7 @@ import { errorMessage } from '@/api/errors'
 import { useCreateCustomer } from '@/api/exams'
 import { useCustomerSearch } from '@/api/pos'
 import type { Customer } from '@/api/types'
+import { FieldError } from '@/components/FieldError'
 import { IconPlus, IconSearch, IconUser } from '@/components/icons'
 import { PhoneField } from '@/components/PhoneField'
 import { Alert, Button, Card, FIELD, LABEL, TextField } from '@/components/ui'
@@ -15,9 +16,11 @@ import { ScrollArea } from '@/components/ScrollArea'
 export function CustomerChoice({
   value,
   onChange,
+  error,
 }: {
   value: Customer | null
   onChange: (c: Customer | null) => void
+  error?: string
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -59,8 +62,11 @@ export function CustomerChoice({
           onChange={(e) => setText(e.target.value)}
           autoComplete="off"
           spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-err` : undefined}
           className={`${FIELD} pl-9`}
         />
+        {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
       </div>
       {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
       {results.length > 0 && (
@@ -128,7 +134,6 @@ function NewCustomer({
         required
       />
       <PhoneField label="Telefon" name="phone" value={phone} onChange={setPhone} />
-      {create.error && <Alert>{errorMessage(create.error)}</Alert>}
       <div className="flex gap-2">
         <Button type="submit" loading={create.isPending} disabled={!name.trim() || Boolean(phoneError(phone))}>
           Mijozni qo'shish

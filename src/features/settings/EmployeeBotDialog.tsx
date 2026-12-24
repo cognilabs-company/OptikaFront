@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { errorMessage } from '@/api/errors'
 import { type TelegramCode, useTelegramCode, useTelegramUnlink } from '@/api/employeeBot'
 import type { Employee } from '@/api/settings'
 import { IconCopy, IconSend } from '@/components/icons'
@@ -29,10 +28,8 @@ export function EmployeeBotDialog({ employee, onClose }: { employee: Employee; o
   const used = given !== null && linked && !given.linkedBefore
   const code = given && !used ? given.code : null
   const busy = getCode.isPending || unlink.isPending
-  const error = getCode.error ?? unlink.error
 
   const newCode = () => {
-    unlink.reset()
     setGiven(null) // the shown code dies with the request, whatever the answer
     getCode.mutate(employee.id, { onSuccess: (c) => setGiven({ code: c, linkedBefore: linked }) })
   }
@@ -44,7 +41,6 @@ export function EmployeeBotDialog({ employee, onClose }: { employee: Employee; o
       tone: 'danger',
     })
     if (!ok) return
-    getCode.reset()
     unlink.mutate(employee.id, {
       onSuccess: () => {
         setGiven(null)
@@ -90,7 +86,6 @@ export function EmployeeBotDialog({ employee, onClose }: { employee: Employee; o
         {!employee.is_active && <Alert tone="warn">Xodim faol emas: kod berish uchun avval uni faollashtiring.</Alert>}
         {used && <Alert tone="ok">Xodim kodni ishlatdi va botga ulandi.</Alert>}
         {code && <CodePanel code={code} />}
-        {error != null && <Alert>{errorMessage(error)}</Alert>}
       </div>
     </Modal>
   )

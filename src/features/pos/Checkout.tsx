@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { errorMessage } from '@/api/errors'
+import { uncertainMessage } from '@/api/errors'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
 import { IconCheck, IconClock, IconClose, IconPlus, IconWallet } from '@/components/icons'
@@ -44,8 +44,6 @@ export function Checkout({ register, session }: { register: Register; session: S
     hold,
     pay,
     deposit,
-    holdError,
-    setHoldError,
     kept,
     keep,
     toPayment,
@@ -120,7 +118,6 @@ export function Checkout({ register, session }: { register: Register; session: S
           ]}
         />
       )}
-      {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       {!fresh || !draft ? (
         <>
           <div className="flex items-center justify-between gap-2 rounded-md bg-paper px-2.5 py-1.5">
@@ -218,7 +215,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           order={draft}
           methods={register.methods.filter((m) => m.is_active)}
           pending={deposit.isPending}
-          error={deposit.error ? errorMessage(deposit.error) : null}
+          error={uncertainMessage(deposit.error)}
           submitLabel="Depozitni olish"
           onSubmit={(v) => takeDeposit(draft, v)}
         />
@@ -231,14 +228,13 @@ export function Checkout({ register, session }: { register: Register; session: S
           initial={kept}
           onChosen={keep}
           pending={pay.isPending}
-          error={pay.error ? errorMessage(pay.error) : null}
+          error={uncertainMessage(pay.error)}
           onPay={(payments) => payDraft(draft, payments)}
         />
       )}
       {fresh && !cartOk && lines.length > 0 && (
         <p className="text-xs text-danger">Savatda noto'g'ri soni yoki chegirma bor</p>
       )}
-      {cancel.error && <Alert>{errorMessage(cancel.error)}</Alert>}
       {(lines.length > 0 || draft) && (
         <div className="flex flex-col gap-2">
           {lines.length > 0 && (
@@ -247,10 +243,7 @@ export function Checkout({ register, session }: { register: Register; session: S
               icon={<IconClock size={16} />}
               disabled={!cartOk || needNote || pay.isPending || deposit.isPending || cancel.isPending || hold.isPending}
               loading={hold.isPending}
-              onClick={() => {
-                setHoldError(null)
-                setHoldOpen(true)
-              }}
+              onClick={() => setHoldOpen(true)}
               className="w-full"
             >
               Kutishga qo'yish
@@ -271,7 +264,6 @@ export function Checkout({ register, session }: { register: Register; session: S
         <HoldLabelModal
           open
           loading={save.isPending || hold.isPending}
-          error={holdError}
           onClose={() => {
             if (!save.isPending && !hold.isPending) setHoldOpen(false)
           }}

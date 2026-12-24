@@ -1,14 +1,13 @@
 /**
  * Small pieces shared by the finance screens (purchase, accounting, treasury, commission): the section layout,
- * form helpers, "open in a new tab" links and the API error alert.
+ * form helpers and "open in a new tab" links.
  */
 import { Suspense, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
-import { errorMessage } from '@/api/errors'
 import { LinkTabs } from '@/components/Tabs'
-import { Alert, Button, PageHeader, PageSpinner } from '@/components/ui'
+import { Button, PageHeader, PageSpinner } from '@/components/ui'
 import { IconPrinter } from '@/components/icons'
 import { hasAnyPerm } from '@/lib/permissions'
 import type { ComponentType } from 'react'
@@ -36,12 +35,6 @@ export function SectionLayout({ title, subtitle, label, tabs }: { title: string;
       </Suspense>
     </div>
   )
-}
-
-/** Mutation / query error as an Alert (nothing when there is no error). */
-export function ErrorAlert({ error }: { error: unknown }) {
-  if (!error) return null
-  return <Alert>{errorMessage(error)}</Alert>
 }
 
 /** Modal footer: cancel + the one submit button. `formId` ties the button to the <form> in the modal body. */

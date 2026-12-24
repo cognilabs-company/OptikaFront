@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { errorMessage, httpStatus } from '@/api/errors'
+import { toastMutationError } from '@/api/mutationErrors'
 import { useSetQuantity, useStockByBranch } from '@/api/stock'
 import type { Schemas } from '@/api/types'
 import { IconEdit } from '@/components/icons'
@@ -11,7 +12,9 @@ import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Button, ErrorState, SkeletonRows, TextAreaField } from '@/components/ui'
 import { formatQty } from '@/lib/format'
+import { type FieldErrors, showInvalid } from '@/lib/formFeedback'
 import { QTY, normalizeQty, sumQtys } from '@/lib/money'
+import { toast } from '@/lib/toast'
 
 type BranchStockRow = Schemas['BranchStockOut']
 
@@ -207,7 +210,7 @@ function SetQuantityModal({
   const expectedQty = selectedLot ? selectedLot.on_hand : (selectedLoc?.on_hand ?? '0')
   const [counted, setCounted] = useState(formatQty(expectedQty).replace(/\s/g, '').replace(',', '.'))
   const [note, setNote] = useState('')
-  const [localError, setLocalError] = useState<string | null>(null)
+  const [local, setLocal] = useState<FieldErrors>({})
   const [conflictMsg, setConflictMsg] = useState<string | null>(null)
 
   const handleLocationChange = (nextLocId: string) => {
@@ -217,7 +220,7 @@ function SetQuantityModal({
     setLotId(firstLot?.lot_id ?? '')
     const base = firstLot ? firstLot.on_hand : (loc?.on_hand ?? '0')
     setCounted(formatQty(base).replace(/\s/g, '').replace(',', '.'))
-    setLocalError(null)
+    setLocal({})
     setConflictMsg(null)
   }
 
@@ -225,7 +228,7 @@ function SetQuantityModal({
     setLotId(nextLotId)
     const lot = lots.find((l) => l.lot_id === nextLotId)
     if (lot) setCounted(formatQty(lot.on_hand).replace(/\s/g, '').replace(',', '.'))
-    setLocalError(null)
+    setLocal({})
     setConflictMsg(null)
   }
 
@@ -237,11 +240,13 @@ function SetQuantityModal({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedLoc) return setLocalError("Bu filialda faol ombor lokatsiyasi topilmadi")
-    if (!validNum) return setLocalError("0 yoki undan katta son kiriting")
-    if (delta === 0) return setLocalError("Yangi qoldiq hozirgisidan farq qilishi kerak")
-    if (note.trim().length < 3) return setLocalError("Sababni kiriting (kamida 3 ta belgi)")
-    setLocalError(null)
+    if (!selectedLoc) return toast.error('Bu filialda faol ombor lokatsiyasi topilmadi')
+    const errs: FieldErrors = {}
+    if (!validNum) errs.counted = '0 yoki undan katta son kiriting'
+    else if (delta === 0) errs.counted = 'Yangi qoldiq hozirgisidan farq qilishi kerak'
+    if (note.trim().length < 3) errs.note = 'Sababni kiriting (kamida 3 ta belgi)'
+    setLocal(errs)
+    if (showInvalid(errs)) return
     setConflictMsg(null)
     setQty.mutate(
       {
@@ -258,7 +263,7 @@ function SetQuantityModal({
           if (httpStatus(err) === 409) {
             setConflictMsg(`${errorMessage(err)}. Qoldiq yangilandi — yangi sonni tekshirib qayta kiriting.`)
             onConflict()
-          }
+          } else toastMutationError(err)
         },
       },
     )
@@ -312,13 +317,14 @@ function SetQuantityModal({
           value={counted}
           onChange={(e) => {
             setCounted(e.target.value.replace(',', '.'))
-            setLocalError(null)
+            setLocal({})
           }}
           hint={
             validNum && delta !== 0
               ? `Farq: ${delta > 0 ? '+' : ''}${formatQty(String(delta))} (${delta > 0 ? 'kirim' : 'chiqim'})`
               : undefined
           }
+          error={local.counted}
           required
         />
         <TextAreaField
@@ -326,15 +332,13 @@ function SetQuantityModal({
           value={note}
           onChange={(e) => {
             setNote(e.target.value)
-            setLocalError(null)
+            setLocal({})
           }}
+          error={local.note}
           placeholder="Masalan: qayta sanash natijasi"
           required
         />
         {conflictMsg && <Alert tone="warn">{conflictMsg}</Alert>}
-        {(localError || (setQty.error && httpStatus(setQty.error) !== 409)) && (
-          <Alert>{localError ?? errorMessage(setQty.error)}</Alert>
-        )}
       </form>
     </Modal>
   )

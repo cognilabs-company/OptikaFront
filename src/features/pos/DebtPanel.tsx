@@ -129,7 +129,7 @@ function DebtPayForm({
           Hammasi
         </Button>
       </div>
-      {pay.error && <Alert>{errorMessage(pay.error)}</Alert>}
+      {uncertain && <Alert>{errorMessage(pay.error)}</Alert>}
       <div className="flex gap-2">
         <Button
           type="submit"

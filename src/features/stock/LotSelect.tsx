@@ -1,5 +1,6 @@
 import type { Quant } from '@/api/types'
 import { DateField } from '@/components/DateField'
+import { FieldError } from '@/components/FieldError'
 import { Select } from '@/components/Select'
 import { SuggestInput } from '@/components/SuggestInput'
 import { formatDate, formatQty } from '@/lib/format'
@@ -76,11 +77,7 @@ export function LotNameInput({
           hint: `${q.expiry_date ? `muddati ${formatDate(q.expiry_date)}, ` : ''}bor: ${formatQty(q.quantity)}`,
         }))}
       />
-      {error && (
-        <span id={`${listId}-err`} className="text-xs text-danger">
-          {error}
-        </span>
-      )}
+      {error && <FieldError id={`${listId}-err`}>{error}</FieldError>}
       {incoming && isNew && (
         <DateField
           label={`${name}: yaroqlilik muddati`}

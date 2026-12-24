@@ -14,6 +14,7 @@ import {
   useTransfer,
 } from '@/api/stock'
 import type { Me, Transfer, Variant } from '@/api/types'
+import { FieldError } from '@/components/FieldError'
 import { IconCheck, IconTruck } from '@/components/icons'
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, PageSpinner, DeleteButton } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
@@ -142,7 +143,6 @@ function DraftLines({ t }: { t: Transfer }) {
     rows.map((r) => r.variantId),
   )
   const busy = save.isPending || fill.isPending || send.isPending || cancel.isPending
-  const error = save.error ?? fill.error ?? send.error ?? cancel.error
   // not while our own save is landing: the server's answer then differs from `base` for a moment
   const conflict = dirty && local.base !== serverSig && !save.isPending
   useUnsavedGuard(dirty)
@@ -221,11 +221,7 @@ function DraftLines({ t }: { t: Transfer }) {
                       ) : (
                         formatQty(r.qty)
                       )}
-                      {bad && (
-                        <span id={`err-${r.variantId}`} className="block text-right text-xs text-danger">
-                          Musbat son
-                        </span>
-                      )}
+                      {bad && <FieldError id={`err-${r.variantId}`} className="text-right">Musbat son</FieldError>}
                       {short && <span className="block text-right text-xs text-warn">Qoldiqdan ko'p</span>}
                     </td>
                     <td className={`${TD} text-right`}>
@@ -245,7 +241,6 @@ function DraftLines({ t }: { t: Transfer }) {
         </ScrollArea>
       )}
 
-      {error && <Alert>{errorMessage(error)}</Alert>}
       {canManage && (
         <Card as="div" className="flex flex-wrap items-center gap-3 p-4">
           <Button
@@ -324,7 +319,6 @@ function SentTransfer({ t }: { t: Transfer }) {
   const receive = useReceiveTransfer(t.id)
   const cancel = useCancelTransfer(t.id)
   const busy = receive.isPending || cancel.isPending
-  const error = receive.error ?? cancel.error
   const val = (lineId: string) => normalizeQty(got[lineId] ?? '')
   const valid = t.lines.every((l) => QTY.test(val(l.id)) && Number(val(l.id)) <= Number(l.qty))
   const short = t.lines.filter((l) => Number(val(l.id)) < Number(l.qty))
@@ -375,11 +369,7 @@ function SentTransfer({ t }: { t: Transfer }) {
                         value={v}
                         onChange={(e) => setGot((g) => ({ ...g, [l.id]: e.target.value }))}
                       />
-                      {bad && (
-                        <span id={`err-${l.id}`} className="block text-right text-xs text-danger">
-                          0 dan {formatQty(l.qty)} gacha
-                        </span>
-                      )}
+                      {bad && <FieldError id={`err-${l.id}`} className="text-right">{`0 dan ${formatQty(l.qty)} gacha`}</FieldError>}
                     </td>
                   )}
                 </tr>
@@ -389,7 +379,6 @@ function SentTransfer({ t }: { t: Transfer }) {
         </table>
       </ScrollArea>
       {!canReceive && <Alert tone="info">Tovar yo'lda: {t.to_branch} qabul qilishi kutilmoqda.</Alert>}
-      {error && <Alert>{errorMessage(error)}</Alert>}
       {(canReceive || canCancel) && (
         <Card as="div" className="flex flex-wrap items-center gap-3 p-4">
           {canReceive && (

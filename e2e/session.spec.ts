@@ -125,10 +125,10 @@ test('kirim va chiqim: tekshiruvlar va kutilgan naqd', async ({ page }) => {
   await expect(cashBox(page)).toHaveCount(0) // done: the report is in sight again
 
   await cashMove(page, 'Olish (seyfga)', '5 000 000', 'Ortiqcha')
-  await expect(cashBox(page).getByRole('alert')).toContainText("5 000 000 so'm olib bo'lmaydi")
+  await expect(page.getByRole('alert').filter({ hasText: "5 000 000 so'm olib bo'lmaydi" })).toBeVisible()
   await expect(cashBox(page)).toContainText(/Kassada 109\s999,50\sso'm bo'lishi kerak/)
   await cashMove(page, 'Kiritish', '99999999999999999999', 'Juda katta')
-  await expect(cashBox(page).getByRole('alert')).toContainText('Summa juda katta')
+  await expect(page.getByRole('alert').filter({ hasText: 'Summa juda katta' })).toBeVisible()
   const sum = cashBox(page).getByLabel("Summa (so'm)")
   await sum.fill('')
   await sum.pressSequentially('1250,567') // the third decimal is not taken

@@ -15,7 +15,6 @@ import { formatMoney } from '@/lib/format'
 import { fromTiyin, normalizeAmount, toTiyin } from '@/lib/money'
 import { useUnsavedGuard } from '@/lib/unsaved'
 
-import { ErrorAlert } from './common'
 import { PartnerPicker } from './PartnerPicker'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -166,7 +165,6 @@ export function ManualEntryPage() {
           </div>
         </div>
       </Card>
-      <ErrorAlert error={create.error} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" loading={create.isPending} disabled={!valid} onClick={() => void save(false)}>
           Qoralama sifatida saqlash

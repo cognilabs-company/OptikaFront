@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
-import { errorMessage, httpStatus } from '@/api/errors'
+import { errorMessage } from '@/api/errors'
 import {
   type Job,
   JOB_STATUSES,
@@ -15,10 +15,9 @@ import {
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { IconInfo, IconSearch, IconWrench } from '@/components/icons'
-import { Alert, Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
+import { Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { hasPerm } from '@/lib/permissions'
-import { toast } from '@/lib/toast'
 import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
 
 import { JobCard } from './JobCard'
@@ -76,14 +75,7 @@ export function WorkshopPage() {
       return
     }
     if (!(await confirmMove(to, job))) return
-    set.mutate(
-      { id: job.id, body: { status: to } },
-      {
-        onError: (err) => {
-          if (httpStatus(err) === 409) toast.warning(errorMessage(err))
-        },
-      },
-    )
+    set.mutate({ id: job.id, body: { status: to } })
   }
 
   return (
@@ -149,7 +141,6 @@ export function WorkshopPage() {
           </Button>
         )}
       </Card>
-      {set.error && <Alert>{errorMessage(set.error)}</Alert>}
 
       <ScrollArea className="-mx-4 overflow-x-auto sm:-mx-6"><div className="px-4 pb-3 sm:px-6">
         <div className="flex items-start gap-3">

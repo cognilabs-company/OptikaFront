@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
 import { httpStatus } from '@/api/errors'
+import { toastMutationError } from '@/api/mutationErrors'
 import { tgKeys } from '@/api/tg'
 
 /** Signed out or unlinked while the app was open: ask who this is again, the whole app then shows the right screen. */
@@ -15,7 +16,12 @@ export const tgQueryClient = new QueryClient({
       if (query.queryKey[1] !== tgKeys.me[1]) onAccessLost(err)
     },
   }),
-  mutationCache: new MutationCache({ onError: onAccessLost }),
+  mutationCache: new MutationCache({
+    onError: (err, _vars, _ctx, mutation) => {
+      onAccessLost(err)
+      toastMutationError(err, mutation.meta)
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 10_000,

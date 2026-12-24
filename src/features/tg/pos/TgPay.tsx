@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
-import { errorMessage } from '@/api/errors'
+import { errorMessage, uncertainMessage } from '@/api/errors'
 import { useOrder, usePayOrder } from '@/api/pos'
 import type { Order } from '@/api/types'
 import { IconCheck, IconChevronLeft } from '@/components/icons'
@@ -62,7 +62,7 @@ export function TgPay() {
           order={draft}
           methods={methods}
           pending={sale.deposit.isPending}
-          error={sale.deposit.error ? errorMessage(sale.deposit.error) : null}
+          error={uncertainMessage(sale.deposit.error)}
           submitLabel="Depozitni olish"
           onSubmit={(v) => sale.takeDeposit(draft, v)}
         />
@@ -75,7 +75,7 @@ export function TgPay() {
           initial={sale.kept}
           onChosen={sale.keep}
           pending={sale.pay.isPending}
-          error={sale.pay.error ? errorMessage(sale.pay.error) : null}
+          error={uncertainMessage(sale.pay.error)}
           onPay={(payments) => sale.payDraft(draft, payments)}
         />
       )}
@@ -116,7 +116,7 @@ export function TgPayOrder() {
         methods={register.methods.filter((m) => m.is_active)}
         hasCustomer={o.customer_id !== null}
         pending={pay.isPending}
-        error={pay.error ? errorMessage(pay.error) : null}
+        error={uncertainMessage(pay.error)}
         onPay={(payments) => pay.mutate({ orderId: o.id, payments }, { onSuccess: setPaid })}
       />
     </PayScreen>

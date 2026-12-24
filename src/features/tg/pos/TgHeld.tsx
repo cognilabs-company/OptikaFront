@@ -4,7 +4,7 @@ import { errorMessage } from '@/api/errors'
 import { useCancelDraft, useSessionDrafts } from '@/api/pos'
 import type { Order } from '@/api/types'
 import { IconClock, IconTrash } from '@/components/icons'
-import { Alert, Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
+import { Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { useResumeCart } from '@/features/pos/resumeCart'
 import { formatDateTimeShort, formatMoney } from '@/lib/format'
@@ -20,7 +20,7 @@ export function TgHeld() {
   const drafts = useSessionDrafts(session.id)
   const cancel = useCancelDraft(session.id)
   const toSale = () => void navigate('/tg-staff/pos')
-  const { resumeCart, resumingId, error } = useResumeCart(register, session, toSale)
+  const { resumeCart, resumingId } = useResumeCart(register, session, toSale)
   const cartDraft = useCart((s) => s.draft?.id)
   const items = (drafts.data?.items ?? []).filter((o) => o.id !== cartDraft) // the cart's own is on the Sale screen
   const busy = cancel.isPending || resumingId !== null
@@ -37,7 +37,6 @@ export function TgHeld() {
       refreshing={drafts.isFetching}
       onRefresh={() => void drafts.refetch()}
     >
-      {(error ?? cancel.error) && <Alert>{error ?? errorMessage(cancel.error)}</Alert>}
       {drafts.isPending ? (
         <SkeletonRows rows={4} />
       ) : !drafts.data ? (

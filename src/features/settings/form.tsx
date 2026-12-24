@@ -1,15 +1,13 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
 
-import { errorMessage } from '@/api/errors'
 import { Modal } from '@/components/Modal'
-import { Alert, Button, Checkbox } from '@/components/ui'
+import { Button, Checkbox } from '@/components/ui'
 import { confirmAction } from '@/lib/confirm'
-
-import { fieldErrors } from './formUtils'
 
 /**
  * A create/edit dialog around a <form>. Mount it only while a record is being edited (`{target && <XForm/>}`):
- * the form state then starts fresh each time. Closing a dirty form asks first.
+ * the form state then starts fresh each time. Closing a dirty form asks first. A refused request is said in a
+ * toast by the query client (api/mutationErrors), a refused field under the field itself.
  */
 export function FormModal({
   title,
@@ -17,7 +15,6 @@ export function FormModal({
   size = 'md',
   dirty,
   pending,
-  error,
   submitLabel = 'Saqlash',
   onSubmit,
   onClose,
@@ -28,7 +25,6 @@ export function FormModal({
   size?: 'sm' | 'md' | 'lg' | 'xl'
   dirty: boolean
   pending: boolean
-  error?: unknown
   submitLabel?: string
   onSubmit: () => void
   onClose: () => void
@@ -51,7 +47,6 @@ export function FormModal({
     e.preventDefault()
     onSubmit()
   }
-  const hasFieldErrors = Object.keys(fieldErrors(error)).length > 0
 
   return (
     <Modal
@@ -73,7 +68,6 @@ export function FormModal({
     >
       <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
         {children}
-        {error != null && <Alert>{hasFieldErrors ? "Maydonlardagi xatolarni tuzating" : errorMessage(error)}</Alert>}
       </form>
     </Modal>
   )

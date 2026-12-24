@@ -1,12 +1,13 @@
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
+import { showInvalid } from '@/lib/formFeedback'
 import { toast } from '@/lib/toast'
 import { type Setting, useSaveSetting, useSettingRows } from '@/api/settings'
 import { AmountField } from '@/components/AmountInput'
 import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
-import { Alert, Button, Card, Checkbox, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Button, Card, Checkbox, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 
 import { SectionBar } from './form'
 
@@ -64,16 +65,20 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
 
   const dirty = def.kind === 'bool' ? flag !== (stored === true || stored === 'true') : text !== asText(stored)
 
+  const refuse = (why: string) => {
+    setErr(why)
+    showInvalid({ value: why })
+  }
   const submit = () => {
     setErr('')
     let value: Value
     if (def.kind === 'bool') value = flag
     else if (def.kind === 'int') {
-      if (!/^\d{1,3}$/.test(text.trim())) return setErr('0 dan katta yoki teng butun son kiriting')
+      if (!/^\d{1,3}$/.test(text.trim())) return refuse('0 dan katta yoki teng butun son kiriting')
       value = Number(text)
     } else if (def.kind === 'money') {
       const cleaned = text.replace(/\s/g, '').replace(',', '.')
-      if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return setErr('0 yoki undan katta summa kiriting')
+      if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return refuse('0 yoki undan katta summa kiriting')
       value = Number(cleaned)
     } else value = text.trim() === '' ? null : text.trim()
     save.mutate({ key: def.key, branch_id: null, value }, {
@@ -96,8 +101,6 @@ function SettingCard({ def, row }: { def: Def; row: Setting | undefined }) {
       {def.kind === 'int' && <TextField label="Qiymat" value={text} onChange={(e) => setText(e.target.value)} inputMode="numeric" error={err} />}
       {def.kind === 'money' && <AmountField label="Summa (so'm)" value={text} onChange={(e) => setText(e.target.value)} error={err} />}
       {def.kind === 'text' && <TextField label="Chat ID" value={text} onChange={(e) => setText(e.target.value)} inputMode="text" />}
-      {err && def.kind !== 'int' && def.kind !== 'money' && <Alert>{err}</Alert>}
-      {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       <div className="flex items-center gap-3">
         <Button loading={save.isPending} disabled={!dirty} onClick={submit}>
           Saqlash

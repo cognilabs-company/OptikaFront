@@ -7,6 +7,8 @@ export interface ToastItem {
   tone: ToastTone
   message: string
   durationMs: number
+  /** when it was shown: the time bar goes on from there when the toast moves to another layer */
+  at: number
 }
 
 let nextId = 1
@@ -23,9 +25,13 @@ function scheduleDismiss(id: number, ms: number) {
   )
 }
 
-function push(tone: ToastTone, message: string, durationMs = 3500) {
+function push(tone: ToastTone, message: string, leastMs: number) {
   const id = nextId++
-  useToastStore.setState((s) => ({ items: [...s.items.slice(-3), { id, tone, message, durationMs }] }))
+  const durationMs = Math.max(leastMs, Math.min(10_000, message.length * 70)) // a long text needs longer to read
+  // the same text again replaces the one still on screen: pressing "Saqlash" five times is not five toasts
+  useToastStore.setState((s) => ({
+    items: [...s.items.filter((x) => x.message !== message).slice(-3), { id, tone, message, durationMs, at: Date.now() }],
+  }))
   scheduleDismiss(id, durationMs)
 }
 

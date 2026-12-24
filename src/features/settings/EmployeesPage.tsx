@@ -10,6 +10,7 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, TextField } from '@/components/ui'
 import { formatPhone, phoneError } from '@/lib/phone'
+import { showInvalid, without } from '@/lib/formFeedback'
 import { formatMoney, formatPercent } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
@@ -160,23 +161,26 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
   }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
-  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => setV((p) => ({ ...p, [k]: val }))
+  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => {
+    setV((p) => ({ ...p, [k]: val }))
+    setLocal((x) => without(x, k))
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(init)
   const fe = { ...fieldErrors(save.error), ...local }
 
   const submit = () => {
     const errs: Record<string, string> = {}
     if (!v.full_name.trim()) errs.full_name = 'F.I.Sh. kiritilishi shart'
+    const badPhone = phoneError(v.phone)
+    if (badPhone) errs.phone = badPhone
     if (!v.branch_id) errs.branch_id = 'Filialni tanlang'
     if (v.pin && !/^\d{4,8}$/.test(v.pin)) errs.pin = 'PIN 4–8 ta raqam'
     const pct = decimalOrNull(v.seller_commission_pct)
     const target = decimalOrNull(v.kpi_monthly_target)
     if (pct === null || Number(pct) < 0 || Number(pct) > 100) errs.seller_commission_pct = '0 dan 100 gacha son kiriting'
     if (target === null || Number(target) < 0) errs.kpi_monthly_target = "0 yoki undan katta son kiriting"
-    const badPhone = phoneError(v.phone)
-    if (badPhone) errs.phone = badPhone
     setLocal(errs)
-    if (Object.keys(errs).length || pct === null || target === null) return
+    if (showInvalid(errs) || pct === null || target === null) return
     const body = {
       full_name: v.full_name.trim(),
       phone: orNull(v.phone),
@@ -198,7 +202,6 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
       title={employee ? `Xodim: ${employee.full_name}` : 'Yangi xodim'}
       dirty={dirty}
       pending={save.isPending}
-      error={save.error}
       onSubmit={submit}
       onClose={onClose}
     >

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useBranches } from '@/api/branches'
-import { errorMessage, httpStatus } from '@/api/errors'
+import { errorMessage } from '@/api/errors'
 import { type Job, JOB_FLOW, type JobStatus, useJobExam, useMasters, useSetJobStatus } from '@/api/workshop'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
@@ -10,12 +10,14 @@ import { Select } from '@/components/Select'
 import { Alert, Badge, Button, DefinitionList, Spinner, TextAreaField } from '@/components/ui'
 import { PrescriptionTable } from '@/features/pos/ExamCard'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { showInvalid } from '@/lib/formFeedback'
 import { EYE_LABEL } from '@/lib/labels'
-import { toast } from '@/lib/toast'
 
 import { useConfirmMove } from './confirmMove'
 import { amountDue, JOB_ACTION, JOB_LABEL, JOB_TONE } from './labels'
 import { formatPhone } from '@/lib/phone'
+
+const NO_MASTER = 'Avval ustani tanlang'
 
 /** Detail of one job: who, when, the prescription, the master, due date, note, and the allowed moves. */
 export function JobModal({
@@ -41,7 +43,7 @@ export function JobModal({
   const [master, setMaster] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [dueDate, setDueDate] = useState<string | null>(null)
-  const [localError, setLocalError] = useState<string | null>(null)
+  const [noMaster, setNoMaster] = useState(false)
 
   const masterId = master ?? job.master_id ?? ''
   const noteText = note ?? job.note ?? ''
@@ -56,16 +58,11 @@ export function JobModal({
   const deliverOnly = !canEdit && job.status === 'ready' && (canUpdate || canDeliver)
   const lockedByOther = !job.can_work && isOpen && job.master_id !== null
 
-  const onError = (err: unknown) => {
-    if (httpStatus(err) === 409) toast.warning(errorMessage(err))
-  }
-
   const send = (status: JobStatus) => {
-    setLocalError(null)
     if (deliverOnly) {
       set.mutate(
         { id: job.id, body: { status: 'delivered' } },
-        { onSuccess: onClose, onError },
+        { onSuccess: onClose },
       )
       return
     }
@@ -77,17 +74,17 @@ export function JobModal({
     if (dueChanged) body.due_date = dueText || null
     set.mutate(
       { id: job.id, body },
-      { onSuccess: () => status !== job.status && onClose(), onError },
+      { onSuccess: () => status !== job.status && onClose() },
     )
   }
 
   const move = async (to: JobStatus) => {
     const autoClaim = to === 'in_progress' && !masterId && !canManageMaster
     if (!deliverOnly && ((to === 'in_progress' && !autoClaim) || to === 'ready') && !masterId) {
-      setLocalError('Avval ustani tanlang')
+      setNoMaster(true)
+      showInvalid({ master: NO_MASTER })
       return
     }
-    setLocalError(null)
     if (await confirmMove(to, job)) send(to)
   }
 
@@ -202,12 +199,13 @@ export function JobModal({
                   value={masterId}
                   onChange={(v) => {
                     setMaster(v)
-                    setLocalError(null)
+                    setNoMaster(false)
                   }}
                   options={[
                     { value: '', label: 'Tayinlanmagan' },
                     ...(masters.data ?? []).map((m) => ({ value: m.id, label: m.full_name })),
                   ]}
+                  error={noMaster ? NO_MASTER : undefined}
                   hint={masters.isError ? errorMessage(masters.error) : 'Faqat shu filialning ustalari'}
                 />
               )}
@@ -221,7 +219,6 @@ export function JobModal({
           </>
         )}
         {!canEdit && job.note && <DefinitionList items={[{ label: 'Izoh', value: job.note }]} />}
-        {(localError || set.error) && <Alert>{localError ?? errorMessage(set.error)}</Alert>}
       </div>
     </Modal>
   )

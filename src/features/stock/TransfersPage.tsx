@@ -9,7 +9,7 @@ import { DateField } from '@/components/DateField'
 import { Pager } from '@/components/Pager'
 import { IconPlus, IconSearch, IconTruck } from '@/components/icons'
 import { Select } from '@/components/Select'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, FIELD, LABEL, PageSpinner, SkeletonRows } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, FIELD, LABEL, PageSpinner, SkeletonRows } from '@/components/ui'
 import { FilterCard } from '@/features/reports/Filters'
 import { useCurrentBranch } from '@/lib/currentBranch'
 
@@ -219,7 +219,6 @@ function NewTransfer({ branch }: { branch: Branch }) {
             </Button>
           </div>
         )}
-        {create.error && <Alert>{errorMessage(create.error)}</Alert>}
       </div>
     </Card>
   )

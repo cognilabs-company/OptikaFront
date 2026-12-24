@@ -301,7 +301,6 @@ export function OrderMetaForm({
         {(doctors.isError || sellers.isError || masters.isError) && (
           <Alert tone="warn">{errorMessage(doctors.error ?? sellers.error ?? masters.error)}</Alert>
         )}
-        {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       </form>
     </Modal>
   )
@@ -325,12 +324,10 @@ function CorrectPaymentModal({
     methods.find((m) => m.id !== payment.method_id)?.id ?? methods[0]?.id ?? payment.method_id,
   )
   const [reason, setReason] = useState('')
-  const [localError, setLocalError] = useState<string | null>(null)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!reason.trim()) return setLocalError("Sababni yozing")
-    setLocalError(null)
+    if (!reason.trim()) return
     correct.mutate(
       {
         payment_id: payment.id,
@@ -374,14 +371,10 @@ function CorrectPaymentModal({
         <TextAreaField
           label="Sabab"
           value={reason}
-          onChange={(e) => {
-            setReason(e.target.value)
-            setLocalError(null)
-          }}
+          onChange={(e) => setReason(e.target.value)}
           placeholder="Masalan: karta bilan to'langan edi"
           required
         />
-        {(localError || correct.error) && <Alert>{localError ?? errorMessage(correct.error)}</Alert>}
       </form>
     </Modal>
   )

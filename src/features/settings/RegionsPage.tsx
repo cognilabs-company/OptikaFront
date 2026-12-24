@@ -10,6 +10,7 @@ import { FormModal, SectionBar } from './form'
 import { fieldErrors } from './formUtils'
 import { ListShell } from './ListShell'
 import { ScrollArea } from '@/components/ScrollArea'
+import { showInvalid, without } from '@/lib/formFeedback'
 
 export function RegionsPage() {
   const regions = useRegionRows()
@@ -120,7 +121,6 @@ function RegionForm({ onClose }: { onClose: () => void }) {
       size="sm"
       dirty={name !== ''}
       pending={save.isPending}
-      error={save.error}
       onSubmit={() => (name.trim() ? save.mutate({ name: name.trim() }, { onSuccess: onClose }) : setErr('Nomi kiritilishi shart'))}
       onClose={onClose}
     >
@@ -134,20 +134,24 @@ function DistrictForm({ district, regions, onClose }: { district: District | nul
   const init = { region_id: district?.region_id ?? regions[0]?.id ?? '', name: district?.name ?? '', sort: String(district?.sort ?? 0), is_active: district?.is_active ?? true }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
+  const set = (k: keyof typeof v, value: string) => {
+    setV({ ...v, [k]: value })
+    setLocal((x) => without(x, k))
+  }
   const fe = { ...fieldErrors(save.error), ...local }
   const submit = () => {
     const errs: Record<string, string> = {}
     if (!v.name.trim()) errs.name = 'Nomi kiritilishi shart'
     if (!/^\d{1,5}$/.test(v.sort)) errs.sort = 'Butun son kiriting'
     setLocal(errs)
-    if (Object.keys(errs).length) return
+    if (showInvalid(errs)) return
     save.mutate({ id: district?.id, body: { region_id: v.region_id || null, name: v.name.trim(), sort: Number(v.sort), is_active: v.is_active } }, { onSuccess: onClose })
   }
   return (
-    <FormModal title={district ? `Tuman: ${district.name}` : 'Yangi tuman'} size="sm" dirty={JSON.stringify(v) !== JSON.stringify(init)} pending={save.isPending} error={save.error} onSubmit={submit} onClose={onClose}>
+    <FormModal title={district ? `Tuman: ${district.name}` : 'Yangi tuman'} size="sm" dirty={JSON.stringify(v) !== JSON.stringify(init)} pending={save.isPending} onSubmit={submit} onClose={onClose}>
       <Select label="Viloyat" value={v.region_id} onChange={(x) => setV({ ...v, region_id: x })} options={regions.map((r) => ({ value: r.id, label: r.name }))} />
-      <TextField label="Nomi" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={fe.name} />
-      <TextField label="Tartib raqami" value={v.sort} onChange={(e) => setV({ ...v, sort: e.target.value })} error={fe.sort} inputMode="numeric" />
+      <TextField label="Nomi" value={v.name} onChange={(e) => set('name', e.target.value)} error={fe.name} />
+      <TextField label="Tartib raqami" value={v.sort} onChange={(e) => set('sort', e.target.value)} error={fe.sort} inputMode="numeric" />
       <Checkbox label="Faol" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} />
     </FormModal>
   )

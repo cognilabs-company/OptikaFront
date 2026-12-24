@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
-import { errorDetails, errorMessage } from '@/api/errors'
+import { errorDetails } from '@/api/errors'
+import { toastMutationError } from '@/api/mutationErrors'
 import { fetchLastClosedSession, useLastClosedSession, useOpenSessionMutation } from '@/api/pos'
 import type { Register, Session } from '@/api/types'
 import { IconRegister } from '@/components/icons'
@@ -86,6 +87,7 @@ function OpenForm({
       // the page moves on to that shift by itself (app/queryClient): say why the typed sum was not used
       onError: (err) => {
         if (errorDetails(err).session_id) toast.warning('Bu kassada smena allaqachon ochilgan ekan: shu smenaga o\'tildi')
+        else toastMutationError(err)
       },
     })
   })
@@ -111,7 +113,6 @@ function OpenForm({
         {lastFailed && (
           <Alert tone="warn">Oxirgi yopilishdagi summani yuklab bo'lmadi. Naqdni sanab, o'zingiz kiriting.</Alert>
         )}
-        {open.error && <Alert>{errorMessage(open.error)}</Alert>}
         <MoneyField
           label="Boshlang'ich naqd (so'm)"
           error={formState.errors.opening_cash?.message}

@@ -9,7 +9,7 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { IconBank, IconEdit, IconPlus, IconWallet } from '@/components/icons'
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { FormFooter } from '@/features/accounting/common'
 import { moneyIn, useBranchNames } from '@/features/accounting/helpers'
 import { hasPerm } from '@/lib/permissions'
 
@@ -127,7 +127,6 @@ function AccountModal({ editing, onClose }: { editing: FinAccount | 'new' | null
         <Checkbox label="Standart hisob" checked={f.isDefault} onChange={(e) => setF({ ...f, isDefault: e.target.checked })} />
         <Checkbox label="Manfiy qoldiqqa ruxsat" checked={f.negative} onChange={(e) => setF({ ...f, negative: e.target.checked })} />
         <Checkbox label="Faol" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-        <ErrorAlert error={save.error} />
       </form>
     </Modal>
   )

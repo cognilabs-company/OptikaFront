@@ -82,7 +82,6 @@ export function CallModal({ lens, onClose }: { lens: LensRow; onClose: () => voi
             touch()
           }}
         />
-        {record.error && <Alert>{errorMessage(record.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => void leave()}>
             Bekor qilish

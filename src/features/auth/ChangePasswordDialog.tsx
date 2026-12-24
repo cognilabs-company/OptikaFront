@@ -53,7 +53,6 @@ export function ChangePasswordDialog({ login, onClose }: { login: string; onClos
       size="sm"
       dirty={formState.isDirty}
       pending={change.isPending}
-      error={change.error}
       submitLabel="Almashtirish"
       onSubmit={() => void submit()}
       onClose={onClose}

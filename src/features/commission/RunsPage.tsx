@@ -8,7 +8,6 @@ import { Pager } from '@/components/Pager'
 import { IconCheck, IconEye, IconPercent } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
-import { ErrorAlert } from '@/features/accounting/common'
 import { confirmAction } from '@/lib/confirm'
 import { todayIso } from '@/lib/dates'
 import { formatDate, formatMoney, formatDateTimeShort } from '@/lib/format'
@@ -58,7 +57,6 @@ export function RunsPage() {
               </Button>
             </div>
             <p className="text-xs text-muted">Avval «Ko'rib chiqish»: u hech narsa yozmaydi. Natijani tekshirgach «Haqiqatda hisoblash» yoqiladi.</p>
-            <ErrorAlert error={run.error} />
             {preview && (
               <div className="flex flex-col gap-3">
                 <Alert tone={preview.dry_run ? 'info' : 'ok'}>

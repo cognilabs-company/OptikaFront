@@ -9,7 +9,7 @@ import { confirmDiscard } from '@/lib/unsaved'
 import { CustomerForm } from './CustomerForm'
 import { formFail } from './formErrors'
 
-/** New customer. A phone that already exists comes back as 409 and is shown above the buttons. */
+/** New customer. A phone that already exists comes back as 409 and is said in a toast. */
 export function NewCustomerModal({
   open,
   onClose,

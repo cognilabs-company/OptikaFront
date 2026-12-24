@@ -9,7 +9,7 @@ import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { IconBook, IconCheck, IconChevronDown, IconChevronRight, IconRefresh } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
+import { Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { FilterCard } from '@/features/reports/Filters'
 import { confirmAction } from '@/lib/confirm'
 import { formatDate, formatMoney } from '@/lib/format'
@@ -78,7 +78,6 @@ export function EntriesPage() {
           <DateField label="Sanagacha" value={dateTo} min={dateFrom || undefined} onChange={setTo} />
         </div>
       </FilterCard>
-      {(post.error || reverse.error) && <Alert>{errorMessage(post.error ?? reverse.error)}</Alert>}
       {entries.isError && <ErrorState message={errorMessage(entries.error)} onRetry={() => void entries.refetch()} />}
       {entries.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconBook size={22} />} title="Provodka topilmadi" hint="Filtrlarni o'zgartirib ko'ring." />}

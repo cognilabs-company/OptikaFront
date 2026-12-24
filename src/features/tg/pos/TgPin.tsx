@@ -1,10 +1,9 @@
 import { useState } from 'react'
 
-import { errorMessage } from '@/api/errors'
 import { type TgCard, useTgUnlock } from '@/api/tg'
 import { IconChevronLeft } from '@/components/icons'
 import { Segmented } from '@/components/Segmented'
-import { Alert, Button } from '@/components/ui'
+import { Button } from '@/components/ui'
 
 import { haptic } from '../telegram'
 
@@ -34,7 +33,6 @@ export function TgPin({
 
   const press = (digit: string) => {
     haptic('press')
-    unlock.reset()
     setPin((p) => (p.length < MAX ? p + digit : p))
   }
   const submit = () => {
@@ -75,7 +73,6 @@ export function TgPin({
           <span key={i} className={`size-3.5 rounded-full border-2 ${i < pin.length ? 'border-coat bg-coat' : 'border-field'}`} />
         ))}
       </div>
-      {unlock.error && <Alert>{errorMessage(unlock.error)}</Alert>}
       <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Raqamlar">
         {KEYS.map((k) => (
           <button key={k} type="button" onClick={() => press(k)} disabled={unlock.isPending} className={KEY}>

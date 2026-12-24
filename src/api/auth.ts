@@ -9,7 +9,7 @@ import { resetIdentityState } from '@/lib/identity'
 export const meKey = ['auth', 'me'] as const
 
 /** Auth endpoints answer bad credentials with 401: that is a form error, not "the session ended". */
-export const AUTH_FORM_URLS = ['/auth/login', '/auth/pin', '/auth/logout'] as const
+export const AUTH_FORM_URLS = ['/auth/login', '/auth/pin', '/auth/logout', '/session'] as const // '/session': the mini app's PIN
 
 export async function fetchMe(): Promise<Me | null> {
   try {
@@ -98,6 +98,7 @@ export function useLogout() {
     qc.setQueryData(meKey, null)
   }
   return useMutation({
+    meta: { quietError: true }, // the layout keeps "the session is still open" on the screen
     mutationFn: async () => {
       try {
         await api.post('/auth/logout')

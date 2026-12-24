@@ -202,6 +202,7 @@ export function useAdjust() {
 export function useSetQuantity() {
   const invalidate = useInvalidateStock();
   return useMutation({
+    meta: { quietError: true }, // said by the form: after a 409 it stays there until the count is checked again
     mutationFn: async (body: Schemas["SetQuantityIn"]) =>
       (await api.post<Schemas["SetQuantityOut"]>("/stock/set-quantity", body)).data,
     onSuccess: invalidate,

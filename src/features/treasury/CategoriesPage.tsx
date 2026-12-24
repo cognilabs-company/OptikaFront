@@ -7,7 +7,7 @@ import { Select } from '@/components/Select'
 import { IconEdit, IconPlus, IconTag } from '@/components/icons'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { FormFooter } from '@/features/accounting/common'
 import { PARTNER_TYPE_LABEL } from '@/features/accounting/labels'
 
 import { FLOW_LABEL, FLOW_TONE } from './labels'
@@ -99,7 +99,6 @@ function CategoryModal({ editing, all, onClose }: { editing: TxCategory | 'new' 
         </div>
         <TextField label="Belgi (emoji)" value={f.icon} onChange={(e) => setF({ ...f, icon: e.target.value })} />
         <Checkbox label="Faol" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-        <ErrorAlert error={save.error} />
       </form>
     </Modal>
   )

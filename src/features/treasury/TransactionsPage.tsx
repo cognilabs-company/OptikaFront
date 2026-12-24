@@ -13,7 +13,7 @@ import { IconCheck, IconChevronDown, IconChevronRight, IconCoins, IconPlus } fro
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField, DeleteButton } from '@/components/ui'
 import { PartnerPicker } from '@/features/accounting/PartnerPicker'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { FormFooter } from '@/features/accounting/common'
 import { moneyIn, useBranchNames, useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { CELL_INPUT } from '@/features/stock/styles'
@@ -86,7 +86,6 @@ export function TransactionsPage() {
         )}
       </FilterCard>
       {!canConfirm && canCreate && <Alert tone="info">Siz faqat qoralama yarata olasiz; tasdiqlashni g'aznachi bajaradi.</Alert>}
-      {(confirmTx.error || cancelTx.error) && <Alert>{errorMessage(confirmTx.error ?? cancelTx.error)}</Alert>}
       {list.isError && <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
       {list.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconCoins size={22} />} title="Hujjat topilmadi" hint="Daromad va xarajat hujjatlari shu yerda ko'rinadi." />}
@@ -296,7 +295,6 @@ function TxModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: () => 
         ) : (
           <p className="text-sm text-muted">Hujjat qoralama sifatida saqlanadi; g'aznachi tasdiqlaydi.</p>
         )}
-        <ErrorAlert error={create.error} />
       </form>
     </Modal>
   )

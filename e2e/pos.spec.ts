@@ -546,7 +546,7 @@ test("bo'sh kassadan naqd qaytarish: yetmagan pul seyfdan bitta tasdiq bilan kir
     await expect(page.getByRole('alertdialog')).toContainText('Kassada naqd yetarli emas')
     await answerConfirm(page, yes)
     if (!yes) {
-      await expect(form.getByRole('alert')).toContainText('avval seyfdan')
+      await expect(page.getByRole('alert')).toContainText('avval seyfdan')
       expect(await drawerCash(page)).toBe(0)
     }
   }

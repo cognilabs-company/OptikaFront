@@ -100,9 +100,6 @@ export function TgSale() {
           </fieldset>
           {lines.length > 0 && (
             <footer className="flex flex-col gap-2.5 border-t border-line bg-surface px-4 pt-2.5 pb-3">
-              {(sale.save.error ?? sale.cancel.error) && (
-                <Alert>{errorMessage(sale.save.error ?? sale.cancel.error)}</Alert>
-              )}
               <div className="flex gap-1.5" role="group" aria-label="Sotuv ma'lumotlari">
                 <Tool icon={<IconUser size={19} />} label={customer ? firstWord(customer.full_name) : 'Mijoz'} on={customer !== null} disabled={busy} onClick={() => setSheet('customer')} />
                 {canDiscount && (
@@ -166,11 +163,8 @@ export function TgSale() {
         <HoldLabelModal
           open
           loading={sale.save.isPending || sale.hold.isPending}
-          error={sale.holdError}
           onClose={() => {
-            if (busy) return
-            sale.setHoldError(null)
-            close()
+            if (!busy) close()
           }}
           onConfirm={(label) => void sale.holdCart(label).then((ok) => ok && close())}
         />
@@ -250,10 +244,7 @@ function Finder({
             autoCorrect="off"
             spellCheck={false}
             value={text}
-            onChange={(e) => {
-              byCode.reset()
-              onText(e.target.value)
-            }}
+            onChange={(e) => onText(e.target.value)}
             className={`${FIELD} h-12 w-full pl-10 text-base ${text ? 'pr-12' : ''}`}
           />
           {text && (
@@ -271,7 +262,6 @@ function Finder({
           <IconScan size={24} />
         </Button>
       </form>
-      {byCode.error && <Alert>{errorMessage(byCode.error)}</Alert>}
     </header>
   )
 }

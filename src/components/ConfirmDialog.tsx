@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { IconAlert, IconInfo } from '@/components/icons'
 import { Button } from '@/components/ui'
 import { settle, useConfirmStore } from '@/lib/confirm'
+import { enterTopLayer, leaveTopLayer } from '@/lib/topLayer'
 
 /** Mounted once at the root. A native <dialog> gives the focus trap, Escape and the top layer for free. */
 export function ConfirmHost() {
@@ -16,8 +17,10 @@ export function ConfirmHost() {
     if (current && !d.open) {
       restore.current = document.activeElement as HTMLElement | null
       d.showModal()
+      enterTopLayer(d)
       d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     } else if (!current && d.open) {
+      leaveTopLayer(d)
       d.close()
       restore.current?.focus?.()
     }

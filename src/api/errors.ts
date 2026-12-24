@@ -22,6 +22,11 @@ export class UncertainResult extends UserError {
   }
 }
 
+/** What must stay on the screen after a money action: an unknown outcome. Any other refusal is said in a toast. */
+export function uncertainMessage(err: unknown): string | null {
+  return err instanceof UncertainResult ? err.message : null
+}
+
 /** Extra facts a domain error carries (e.g. the id of the session that is already open). */
 export function errorDetails(err: unknown): Record<string, unknown> {
   return (isAxiosError<DomainErrorBody>(err) && err.response?.data?.error?.details) || {}

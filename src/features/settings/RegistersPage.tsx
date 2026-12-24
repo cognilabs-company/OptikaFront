@@ -8,6 +8,7 @@ import { IconEdit, IconPlus, IconRegister } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Checkbox, TextAreaField, TextField } from '@/components/ui'
+import { showInvalid, without } from '@/lib/formFeedback'
 import { formatMoney } from '@/lib/format'
 import { useSetParams } from '@/lib/urlParams'
 
@@ -119,7 +120,10 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
   }
   const [v, setV] = useState(init)
   const [local, setLocal] = useState<Record<string, string>>({})
-  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => setV((p) => ({ ...p, [k]: val }))
+  const set = <K extends keyof typeof init>(k: K, val: (typeof init)[K]) => {
+    setV((p) => ({ ...p, [k]: val }))
+    setLocal((x) => without(x, k))
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(init)
   const fe = { ...fieldErrors(save.error), ...local }
 
@@ -132,7 +136,7 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
     if (minPct === null || Number(minPct) < 0 || Number(minPct) > 100) errs.preorder_min_pct = '0 dan 100 gacha son kiriting'
     if (minAmt === null || Number(minAmt) < 0) errs.preorder_min_amount = "0 yoki undan katta son kiriting"
     setLocal(errs)
-    if (Object.keys(errs).length || minPct === null || minAmt === null) return
+    if (showInvalid(errs) || minPct === null || minAmt === null) return
     save.mutate(
       {
         id: reg?.id,
@@ -165,7 +169,6 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
       size="lg"
       dirty={dirty}
       pending={save.isPending}
-      error={save.error}
       onSubmit={submit}
       onClose={onClose}
     >

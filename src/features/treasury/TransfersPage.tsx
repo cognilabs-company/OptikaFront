@@ -10,8 +10,8 @@ import { Pager } from '@/components/Pager'
 import { Select } from '@/components/Select'
 import { IconCheck, IconPlus, IconTruck } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Alert, Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
-import { ErrorAlert, FormFooter } from '@/features/accounting/common'
+import { Badge, Button, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { FormFooter } from '@/features/accounting/common'
 import { moneyIn, useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { confirmAction } from '@/lib/confirm'
@@ -61,7 +61,6 @@ export function TransfersPage() {
           </Button>
         )}
       </FilterCard>
-      {(confirmT.error || cancelT.error) && <Alert>{errorMessage(confirmT.error ?? cancelT.error)}</Alert>}
       {list.isError && <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
       {list.isPending && <SkeletonRows />}
       {page && page.items.length === 0 && <EmptyState icon={<IconTruck size={22} />} title="O'tkazma yo'q" hint="Hisoblar orasidagi o'tkazma, ayirboshlash va filiallararo qarzni yopish shu yerda." />}
@@ -177,7 +176,6 @@ function TransferModal({ canConfirm, onClose }: { canConfirm: boolean; onClose: 
         ) : (
           <p className="text-sm text-muted">Tasdiqlash ruxsatingiz yo'q: o'tkazma qoralama sifatida saqlanadi.</p>
         )}
-        <ErrorAlert error={create.error} />
       </form>
     </Modal>
   )

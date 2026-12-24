@@ -16,7 +16,7 @@ import { formatDate, formatQty } from '@/lib/format'
 import { isDecimal, normalizeAmount } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 
-import { ErrorAlert, FormFooter } from './common'
+import { FormFooter } from './common'
 import { useUrlParam } from './helpers'
 import { ScrollArea } from '@/components/ScrollArea'
 
@@ -94,7 +94,6 @@ function RateModal({ onClose }: { onClose: () => void }) {
         <Select label="Valyuta" value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
         <DateField label="Sana" value={date} onChange={setDate} />
         <AmountField label="Kurs (1 birlik = ? so'm)" value={rate} onChange={(e) => setRate(e.target.value)} required />
-        <ErrorAlert error={add.error} />
       </form>
     </Modal>
   )

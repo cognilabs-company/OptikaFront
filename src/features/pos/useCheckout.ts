@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { useMe } from '@/api/auth'
-import { errorMessage, httpStatus } from '@/api/errors'
+import { httpStatus } from '@/api/errors'
 import {
   type DraftInput,
   draftState,
@@ -61,7 +61,6 @@ export function useCheckout(session: Session) {
   const hold = useHoldOrder(session.id)
   const pay = usePayOrder(session.id)
   const deposit = useOrderAction(session.id)
-  const [holdError, setHoldError] = useState<string | null>(null)
   // how this draft was being paid: a cart edited after "To'lovga o'tish" must not lose the chosen method
   const [kept, setKept] = useState<{ draftId: string; chosen: Chosen } | null>(null)
 
@@ -80,7 +79,6 @@ export function useCheckout(session: Session) {
     deposit.reset()
     cancel.reset()
     hold.reset()
-    setHoldError(null)
     setKept(null)
     reset()
   }
@@ -131,9 +129,8 @@ export function useCheckout(session: Session) {
     )
   }
 
-  /** Parks the cart (saved first when it is new or changed). False: it stays here, `holdError` says why. */
+  /** Parks the cart (saved first when it is new or changed). False: it stays here, a toast says why. */
   const holdCart = async (label: string): Promise<boolean> => {
-    setHoldError(null)
     try {
       let orderId = draft?.id
       if (!fresh || !orderId) {
@@ -147,7 +144,6 @@ export function useCheckout(session: Session) {
       return true
     } catch (err) {
       await reconcile(err)
-      setHoldError(errorMessage(err))
       return false
     }
   }
@@ -199,8 +195,6 @@ export function useCheckout(session: Session) {
     hold,
     pay,
     deposit,
-    holdError,
-    setHoldError,
     kept: draft && kept?.draftId === draft.id ? kept.chosen : undefined,
     keep: (chosen: Chosen) => {
       if (draft) setKept({ draftId: draft.id, chosen })

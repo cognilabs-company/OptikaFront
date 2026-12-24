@@ -209,11 +209,6 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
               Saqlash
             </Button>
           </div>
-          {update.error && (
-            <div className="px-4 pb-4">
-              <Alert>{errorMessage(update.error)}</Alert>
-            </div>
-          )}
         </Card>
       )}
     </div>

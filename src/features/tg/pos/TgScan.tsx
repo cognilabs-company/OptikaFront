@@ -1,9 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { errorMessage } from '@/api/errors'
 import { IconCheck, IconClose, IconScan } from '@/components/icons'
-import { Alert, Button, Spinner } from '@/components/ui'
+import { Button, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { formatMoney, formatQty } from '@/lib/format'
 import { sumQtys } from '@/lib/money'
@@ -137,8 +136,6 @@ export function TgScan() {
           <p className="flex h-14 items-center justify-center gap-2 text-sm text-muted">
             <Spinner className="size-4" /> Qidirilmoqda…
           </p>
-        ) : add.isError ? (
-          <Alert>{errorMessage(add.error)}</Alert>
         ) : add.data ? (
           <p className="flex min-h-14 items-center gap-2.5 rounded-md border border-ok/30 bg-ok-soft px-3 py-2 text-ok">
             <IconCheck size={20} />
