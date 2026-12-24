@@ -1,27 +1,24 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { NavLink, Outlet, ScrollRestoration, useMatch } from 'react-router-dom'
+import { Outlet, ScrollRestoration, useMatch } from 'react-router-dom'
 
 import { errorMessage, httpStatus } from '@/api/errors'
 import { useTgMe } from '@/api/tg'
-import { IconAlert, IconClose, IconPhone, IconUser, IconWallet, IconWrench } from '@/components/icons'
+import { IconAlert, IconClose, IconPhone, IconUser } from '@/components/icons'
 import { DocumentScrollbar } from '@/components/ScrollArea'
 import { Button, ErrorState, FullPageSpinner } from '@/components/ui'
 
 import { tgQueryClient } from './queryClient'
 import { closeApp, getInitData, startTelegram } from './telegram'
 import { TgMessage } from './TgMessage'
-
-const NAV = [
-  { to: '/tg-staff', label: 'Ishlar', icon: IconWrench },
-  { to: '/tg-staff/balance', label: 'Balans', icon: IconWallet },
-] as const
+import { TgNav } from './TgNav'
 
 /** Who is this? Everything else is drawn only for a linked employee. */
 function Gate() {
   const inTelegram = getInitData() !== ''
   const me = useTgMe(inTelegram)
   const onJob = useMatch('/tg-staff/jobs/:id') !== null
+  const inPos = useMatch('/tg-staff/pos/*') !== null
   const status = httpStatus(me.error)
 
   if (!inTelegram) {
@@ -70,32 +67,11 @@ function Gate() {
     )
   }
 
-  const withNav = me.data.is_master && !onJob
   return (
     <>
       <Outlet context={me.data} />
-      {withNav && (
-        <nav
-          aria-label="Bo'limlar"
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[var(--tg-safe-area-inset-bottom,0px)]"
-        >
-          <div className="mx-auto flex max-w-xl">
-            {NAV.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end
-                className={({ isActive }) =>
-                  `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors focus-visible:-outline-offset-2 ${isActive ? 'text-coat-strong' : 'text-muted'}`
-                }
-              >
-                <n.icon size={20} />
-                {n.label}
-              </NavLink>
-            ))}
-          </div>
-        </nav>
-      )}
+      {/* the till draws its own: it knows how many carts wait, and hides the bar while money is taken */}
+      {!onJob && !inPos && <TgNav me={me.data} />}
     </>
   )
 }

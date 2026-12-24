@@ -1,89 +1,75 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
-import { useMe } from '@/api/auth'
-import { errorMessage, httpStatus } from '@/api/errors'
-import { draftState, useCancelDraft, useHoldOrder, useOrderAction, usePayOrder, useSaveDraft } from '@/api/pos'
+import { errorMessage } from '@/api/errors'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
 import { IconCheck, IconClock, IconClose, IconPlus, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
-import { lineIsValid, useCanDiscount } from '@/features/pos/cartRules'
+import { useCanDiscount } from '@/features/pos/cartRules'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
 import { Segmented } from '@/components/Segmented'
 import { outOfReach, useMoneyHotkeys } from '@/features/pos/moneyHotkeys'
 import { ReceiptButton } from '@/features/pos/ReceiptButton'
-import { cartSignature, useCart } from '@/features/pos/cartStore'
+import { useCart } from '@/features/pos/cartStore'
+import { type Chosen, useCheckout } from '@/features/pos/useCheckout'
 import { confirmAction } from '@/lib/confirm'
-import { lineDiscount, lineDiscountField, lineGross, spreadDiscount, SUM } from '@/features/pos/discount'
-import { fromTiyin, isDecimal, normalizeAmount, sumQtys, toInputDecimal, toTiyin } from '@/lib/money'
-import { formatMoney, formatPercent, formatQty } from '@/lib/format'
+import { spreadDiscount, SUM } from '@/features/pos/discount'
+import { fromTiyin, isDecimal, normalizeAmount, toInputDecimal, toTiyin } from '@/lib/money'
+import { formatMoney, formatPercent } from '@/lib/format'
 import { useReceiptPrinter } from '@/lib/receiptPrinter'
-import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
 
-/**
- * Two steps: "To'lovga o'tish" saves the cart as a server draft (server prices and totals are authoritative),
- * then the payment form pays exactly the draft's due amount. Editing the cart afterwards makes the draft stale:
- * the button rewrites it (PATCH) before paying, so stale lines are never paid.
- */
+/** The till's side panel: the total, then the payment form for the saved draft (the rules are in `useCheckout`). */
 export function Checkout({ register, session }: { register: Register; session: Session }) {
-  const me = useMe()
-  const { lines, customer, sellerId, doctorId, masterId, diagnosis, examIds, note, expectedDate, draft, draftOf, done } = useCart(
-    useShallow((s) => ({
-      lines: s.lines,
-      customer: s.customer,
-      sellerId: s.sellerId,
-      doctorId: s.doctorId,
-      masterId: s.masterId,
-      diagnosis: s.diagnosis,
-      examIds: s.examIds,
-      note: s.note,
-      expectedDate: s.expectedDate,
-      draft: s.draft,
-      draftOf: s.draftOf,
-      done: s.done,
-    })),
-  )
+  const {
+    lines,
+    customer,
+    note,
+    draft,
+    done,
+    fresh,
+    cartOk,
+    needNote,
+    reason,
+    total,
+    gross,
+    discount,
+    units,
+    allValid,
+    save,
+    cancel,
+    hold,
+    pay,
+    deposit,
+    holdError,
+    setHoldError,
+    kept,
+    keep,
+    toPayment,
+    holdCart,
+    payDraft,
+    takeDeposit,
+    ...flow
+  } = useCheckout(session)
   const setNote = useCart((s) => s.setNote)
-  const setDraft = useCart((s) => s.setDraft)
-  const dropDraft = useCart((s) => s.dropDraft)
-  const finish = useCart((s) => s.finish)
-  const reset = useCart((s) => s.reset)
   const canDiscount = useCanDiscount(register)
-  const save = useSaveDraft(session.id)
-  const cancel = useCancelDraft(session.id)
-  const hold = useHoldOrder(session.id)
-  const pay = usePayOrder(session.id)
-  const deposit = useOrderAction(session.id)
   // a pre-order (deposit now, the rest at pickup) needs a customer and a till that allows it
   const [mode, setMode] = useState<'pay' | 'preorder'>('pay')
   const [noteOpen, setNoteOpen] = useState(false)
   const [holdOpen, setHoldOpen] = useState(false)
-  const [holdError, setHoldError] = useState<string | null>(null)
-  // how this draft was being paid: a cart edited after "To'lovga o'tish" must not lose the chosen method
-  const [kept, setKept] = useState<{ draftId: string; chosen: Chosen } | null>(null)
   const posMode = useUi((s) => s.posMode)
   const canPreorder = register.preorder_enabled && customer !== null
   const preorder = mode === 'preorder' && canPreorder
 
   const next = () => {
-    save.reset()
-    pay.reset()
-    deposit.reset()
-    cancel.reset()
-    hold.reset()
-    setHoldError(null)
     setHoldOpen(false)
     setMode('pay')
-    setKept(null)
-    reset()
+    flow.next()
   }
 
-  /** The customer walked away: empty the cart and cancel the server draft (else it blocks closing the shift). */
   const abandon = async () => {
     const ok = await confirmAction({
       title: 'Sotuv bekor qilinsinmi?',
@@ -91,84 +77,7 @@ export function Checkout({ register, session }: { register: Register; session: S
       confirmLabel: 'Ha, bekor qilish',
       tone: 'danger',
     })
-    if (!ok) return
-    if (draft) cancel.mutate(draft.id, { onSuccess: next, onError: (err) => void reconcile(err) })
-    else next()
-  }
-  const effectiveSellerId = sellerId ?? me.data?.employee_id ?? null
-  const signature = cartSignature({ lines, customer, sellerId, doctorId, masterId, diagnosis, examIds, note, expectedDate })
-  const fresh = draft !== null && draftOf === signature
-  const cartOk = lines.length > 0 && lines.every(lineIsValid)
-  const validLines = lines.filter(lineIsValid)
-  const total = validLines.reduce((sum, l) => sum + (lineDiscount(l)?.net ?? 0n), 0n)
-  const gross = validLines.reduce((sum, l) => sum + lineGross(l), 0n)
-  const discount = gross - total
-  const needNote = cartOk && gross > 0n && total === 0n && !note.trim()
-
-  const reconcile = async (err: unknown) => {
-    const s = httpStatus(err)
-    if (!draft || (s !== 409 && s !== 404)) return
-    const real = await draftState(draft.id)
-    if (real?.status === 'paid') finish(real)
-    else if (real === null || real.status !== 'draft') dropDraft()
-  }
-
-  const toPayment = () => {
-    pay.reset() // an old payment error belongs to the old draft contents
-    save.mutate(
-      {
-        draftId: draft?.id ?? null,
-        input: {
-          sessionId: session.id,
-          customerId: customer?.id ?? null,
-          sellerId: effectiveSellerId,
-          doctorId,
-          masterId,
-          diagnosisType: diagnosis,
-          examIds,
-          note: note.trim() || null,
-          expectedDate: expectedDate || null,
-          lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, ...lineDiscountField(l) })),
-        },
-      },
-      {
-        onSuccess: (order) => setDraft(order, signature),
-        // 409/404 on PATCH: the draft is no longer a draft. Paid (e.g. a retried request) = done; else start over.
-        onError: (err) => void reconcile(err),
-      },
-    )
-  }
-
-  const onHoldSubmit = async (label: string) => {
-    setHoldError(null)
-    try {
-      let orderId = draft?.id
-      if (!fresh || !orderId) {
-        const saved = await save.mutateAsync({
-          draftId: draft?.id ?? null,
-          input: {
-            sessionId: session.id,
-            customerId: customer?.id ?? null,
-            sellerId: effectiveSellerId,
-            doctorId,
-            masterId,
-            diagnosisType: diagnosis,
-            examIds,
-            note: note.trim() || null,
-            expectedDate: expectedDate || null,
-            lines: lines.map((l) => ({ variant_id: l.key, qty: l.qty, ...lineDiscountField(l) })),
-          },
-        })
-        setDraft(saved, signature)
-        orderId = saved.id
-      }
-      await hold.mutateAsync({ orderId, label })
-      toast.success("Savat kutishga qo'yildi")
-      next()
-    } catch (err) {
-      await reconcile(err)
-      setHoldError(errorMessage(err))
-    }
+    if (ok) flow.abandon(next)
   }
 
   // F9 shortcut: go straight to payment without moving hand off keyboard/scanner
@@ -193,15 +102,6 @@ export function Checkout({ register, session }: { register: Register; session: S
       : totalText.length >= 14
         ? 'text-2xl sm:text-[1.625rem]'
         : 'text-2xl sm:text-[2.125rem]'
-  const units = formatQty(sumQtys(validLines.map((l) => l.qty)))
-  const reason =
-    lines.length === 0
-      ? "Avval mahsulot qo'shing"
-      : !cartOk
-        ? "Savatda noto'g'ri soni yoki chegirma bor"
-        : needNote
-          ? "100% chegirma uchun sababini yozing (Izoh qo'shish)"
-          : null
 
   return (
     <Card className="flex flex-col gap-2 p-2.5">
@@ -221,7 +121,7 @@ export function Checkout({ register, session }: { register: Register; session: S
         />
       )}
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
-      {!fresh ? (
+      {!fresh || !draft ? (
         <>
           <div className="flex items-center justify-between gap-2 rounded-md bg-paper px-2.5 py-1.5">
             <span className="flex min-w-0 flex-col">
@@ -244,7 +144,7 @@ export function Checkout({ register, session }: { register: Register; session: S
             <ReceiptDiscount
               gross={gross}
               discount={discount}
-              validCart={validLines.length === lines.length}
+              validCart={allValid}
             />
           )}
           <button
@@ -296,7 +196,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           <div className="flex flex-col gap-1.5">
             <Button
               size="lg"
-              onClick={toPayment}
+              onClick={() => toPayment()}
               disabled={!cartOk || needNote}
               loading={save.isPending}
               icon={<IconWallet size={19} />}
@@ -320,17 +220,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           pending={deposit.isPending}
           error={deposit.error ? errorMessage(deposit.error) : null}
           submitLabel="Depozitni olish"
-          onSubmit={(v) =>
-            deposit.mutate(
-              { order: draft, action: { kind: 'deposit', ...v } },
-              {
-                onSuccess: (r) => {
-                  toast.success(`Depozit qabul qilindi: ${r.number}`)
-                  finish(r)
-                },
-              },
-            )
-          }
+          onSubmit={(v) => takeDeposit(draft, v)}
         />
       ) : (
         <PaymentForm
@@ -338,21 +228,11 @@ export function Checkout({ register, session }: { register: Register; session: S
           order={draft}
           methods={register.methods.filter((m) => m.is_active)}
           hasCustomer={customer !== null}
-          initial={kept?.draftId === draft.id ? kept.chosen : undefined}
-          onChosen={(chosen) => setKept({ draftId: draft.id, chosen })}
+          initial={kept}
+          onChosen={keep}
           pending={pay.isPending}
           error={pay.error ? errorMessage(pay.error) : null}
-          onPay={(payments) =>
-            pay.mutate(
-              { orderId: draft.id, payments },
-              {
-                onSuccess: (r) => {
-                  toast.success(`To'lov qabul qilindi: ${r.number}`)
-                  finish(r)
-                },
-              },
-            )
-          }
+          onPay={(payments) => payDraft(draft, payments)}
         />
       )}
       {fresh && !cartOk && lines.length > 0 && (
@@ -395,7 +275,7 @@ export function Checkout({ register, session }: { register: Register; session: S
           onClose={() => {
             if (!save.isPending && !hold.isPending) setHoldOpen(false)
           }}
-          onConfirm={(label) => void onHoldSubmit(label)}
+          onConfirm={(label) => void holdCart(label).then((ok) => ok && setHoldOpen(false))}
         />
       )}
     </Card>
@@ -404,11 +284,6 @@ export function Checkout({ register, session }: { register: Register; session: S
 
 const METHOD_ORDER: Record<PayMethod['type'], number> = { cash: 0, card: 1, other: 2, credit: 3 }
 
-/** The picked methods, in the order they were picked, and the sums typed for them. */
-interface Chosen {
-  ids: string[]
-  amounts: Record<string, string>
-}
 const NOTHING: Chosen = { ids: [], amounts: {} }
 
 /** The same methods for a new total: the earlier ones keep their sums, the last one picked takes the rest. */
@@ -434,6 +309,7 @@ export function PaymentForm({
   hasCustomer,
   initial,
   onChosen,
+  touch = false,
   pending,
   error,
   onPay,
@@ -441,6 +317,8 @@ export function PaymentForm({
   order: Order
   methods: PayMethod[]
   hasCustomer: boolean
+  /** On a phone: larger buttons, note presets for cash, no key hints */
+  touch?: boolean
   /** What was picked before the order's total changed. */
   initial?: Chosen
   onChosen?: (chosen: Chosen) => void
@@ -576,7 +454,7 @@ export function PaymentForm({
               disabled={disabledCredit}
               title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : m.name}
               onClick={() => addOrFillMethod(m)}
-              className={`flex min-h-11 touch-manipulation items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-sm font-medium transition-[transform,background-color,border-color,color] select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`flex ${touch ? 'min-h-15 text-base' : 'min-h-11 text-sm'} touch-manipulation items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left font-medium transition-[transform,background-color,border-color,color] select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected
                   ? 'border-coat bg-coat-soft text-coat-strong'
                   : 'border-line bg-surface text-ink hover:border-field hover:bg-paper'
@@ -584,7 +462,7 @@ export function PaymentForm({
             >
               <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-1">
-                  <span className="truncate">{m.name}</span>
+                  <span className={touch ? 'line-clamp-2 leading-tight' : 'truncate'}>{m.name}</span>
                   {idx < 4 && (
                     <kbd className="hidden rounded-sm border border-line bg-paper px-1 py-0.5 text-xs leading-none font-medium text-muted xl:inline">
                       F{idx + 1}
@@ -602,7 +480,7 @@ export function PaymentForm({
       {/* Selected payment method cards: crisp single-row layout with one-tap remove × */}
       {activeRows.length === 0 ? (
         <p className="rounded-md border border-dashed border-line py-2.5 text-center text-xs text-muted">
-          To'lov usulini tanlang (F1–F4 yoki bosing)
+          To'lov usulini tanlang{touch ? '' : ' (F1–F4 yoki bosing)'}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -644,7 +522,7 @@ export function PaymentForm({
                     <IconClose size={15} />
                   </button>
                 </div>
-                {posMode && m.type === 'cash' && (
+                {(posMode || touch) && m.type === 'cash' && (
                   <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
@@ -791,14 +669,17 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
  * A discount on the whole receipt ("itogidan"): the cashier types the sum off, or the total the customer pays;
  * it is spread over the lines (each line then shows its own sum and %), so limits and receipts stay per line.
  */
-function ReceiptDiscount({
+export function ReceiptDiscount({
   gross,
   discount,
   validCart,
+  touch = false,
 }: {
   gross: bigint
   discount: bigint
   validCart: boolean
+  /** On a phone: everything is big enough for a finger. */
+  touch?: boolean
 }) {
   const id = useId()
   const lines = useCart((s) => s.lines)
@@ -842,7 +723,7 @@ function ReceiptDiscount({
       <Segmented
         legend="Umumiy chegirma (chekdan)"
         name="receipt-discount"
-        size="sm"
+        size={touch ? 'md' : 'sm'}
         fullWidth
         value={by}
         onChange={(v) => {
@@ -865,7 +746,7 @@ function ReceiptDiscount({
                 type="button"
                 disabled={!validCart || gross <= 0n}
                 onClick={() => applyQuickPct(p)}
-                className={`h-8 flex-1 touch-manipulation rounded-sm border text-xs font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
+                className={`${touch ? 'h-12 text-base' : 'h-8 text-xs'} flex-1 touch-manipulation rounded-sm border font-semibold tabular-nums transition-colors active:scale-95 disabled:opacity-45 ${
                   isActive
                     ? 'border-coat bg-coat-soft text-coat-strong'
                     : 'border-line bg-paper text-ink hover:border-coat hover:bg-coat-soft hover:text-coat-strong'
@@ -888,9 +769,9 @@ function ReceiptDiscount({
           placeholder={by === 'amount' ? 'masalan 20 000' : 'masalan 300 000'}
           onChange={(e) => setText(e.target.value)}
           aria-invalid={(text !== '' && !ok) || undefined}
-          className={`${FIELD} h-9! min-w-0 flex-1 text-right tabular-nums`}
+          className={`${FIELD} ${touch ? 'h-12!' : 'h-9!'} min-w-0 flex-1 text-right tabular-nums`}
         />
-        <Button type="submit" size="sm" variant="secondary" disabled={!ok} className="h-9">
+        <Button type="submit" size="sm" variant="secondary" disabled={!ok} className={touch ? 'h-12' : 'h-9'}>
           Qo'llash
         </Button>
       </div>

@@ -9,11 +9,14 @@ export function httpStatus(err: unknown): number | undefined {
   return isAxiosError(err) ? err.response?.status : undefined
 }
 
+/** An error in our own words, meant for the user as it stands. */
+export class UserError extends Error {}
+
 /**
  * A money action whose answer was lost and whose outcome could not be checked: it may have happened.
  * The form must not offer the same submit again; the cashier looks at the refreshed order first.
  */
-export class UncertainResult extends Error {
+export class UncertainResult extends UserError {
   constructor() {
     super("Javob kelmadi: amal bajarilgan bo'lishi mumkin. Buyurtma holatini tekshiring, keyin qayta urinib ko'ring")
   }
@@ -26,7 +29,7 @@ export function errorDetails(err: unknown): Record<string, unknown> {
 
 /** A user-facing Uzbek message for any API/network error. */
 export function errorMessage(err: unknown): string {
-  if (err instanceof UncertainResult) return err.message
+  if (err instanceof UserError) return err.message
   if (!isAxiosError<DomainErrorBody>(err)) return "Kutilmagan xato yuz berdi"
   if (!err.response) {
     return err.code === 'ECONNABORTED' ? "Server javob bermadi (vaqt tugadi)" : "Server bilan aloqa yo'q"

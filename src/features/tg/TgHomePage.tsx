@@ -1,7 +1,7 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
-import { type TgJobRow, type TgScope, useTgJobs, useTgMe } from '@/api/tg'
+import { sellCards, type TgJobRow, type TgScope, useTgJobs, useTgMe } from '@/api/tg'
 import { IconCalendar, IconChevronRight, IconGlasses } from '@/components/icons'
 import { Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { JOB_TONE } from '@/features/workshop/labels'
@@ -23,7 +23,9 @@ const TABS: readonly Tab[] = [
 ]
 
 export function TgHomePage() {
-  return useTgPerson().is_master ? <TgJobs /> : <TgBalancePage />
+  const me = useTgPerson()
+  if (me.is_master) return <TgJobs />
+  return sellCards(me).length > 0 ? <Navigate to="/tg-staff/pos" replace /> : <TgBalancePage />
 }
 
 function TgJobs() {

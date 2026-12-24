@@ -8,6 +8,10 @@ interface TelegramWebApp {
   ready: () => void
   expand: () => void
   close: () => void
+  enableClosingConfirmation: () => void
+  disableClosingConfirmation: () => void
+  disableVerticalSwipes: () => void
+  enableVerticalSwipes: () => void
   onEvent: (event: 'themeChanged', handler: () => void) => void
   offEvent: (event: 'themeChanged', handler: () => void) => void
   setHeaderColor: (color: string) => void
@@ -84,6 +88,22 @@ export function startTelegram(): () => void {
 }
 
 export const closeApp = () => app()?.close()
+
+/** A swipe down while scrolling the cart must not close the app. Returns the clean-up. */
+export function lockSwipes(): () => void {
+  const tg = app()
+  if (!tg || !supports('7.7')) return () => undefined
+  tg.disableVerticalSwipes()
+  return () => tg.enableVerticalSwipes()
+}
+
+/** Telegram asks before closing the app: the cart lives only on this screen. Returns the clean-up. */
+export function guardClose(): () => void {
+  const tg = app()
+  if (!tg || !supports('6.2')) return () => undefined
+  tg.enableClosingConfirmation()
+  return () => tg.disableClosingConfirmation()
+}
 
 export const hasBackButton = () => supports('6.1')
 

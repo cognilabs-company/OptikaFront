@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
 import { UncertainResult, errorDetails, httpStatus } from '@/api/errors'
@@ -318,6 +318,29 @@ export function useSessionDrafts(sessionId: string) {
           params: { session_id: sessionId, status: 'draft', limit: 100 },
         })
       ).data,
+  })
+}
+
+/** The shift's orders, newest first, from every device it is open on: was that sale paid before the net went down? */
+export function useSessionOrders(sessionId: string) {
+  return useInfiniteQuery({
+    queryKey: [...posKeys.orders, 'session', sessionId] as const,
+    queryFn: async ({ pageParam, signal }) =>
+      (
+        await api.get<Page<Order>>('/pos/orders', {
+          params: { session_id: sessionId, limit: ORDERS_PAGE, offset: pageParam },
+          signal,
+        })
+      ).data,
+    initialPageParam: 0,
+    getNextPageParam: (last) => {
+      const next = last.offset + last.items.length
+      return last.items.length > 0 && next < last.total ? next : undefined
+    },
+    // a new sale between two page loads shifts the rows: keep the first copy
+    select: (data) => [...new Map(data.pages.flatMap((p) => p.items).map((o) => [o.id, o])).values()],
+    staleTime: 0,
+    refetchOnWindowFocus: true, // the phone was in a pocket: the till may have sold since
   })
 }
 

@@ -11,7 +11,7 @@ export const meKey = ['auth', 'me'] as const
 /** Auth endpoints answer bad credentials with 401: that is a form error, not "the session ended". */
 export const AUTH_FORM_URLS = ['/auth/login', '/auth/pin', '/auth/logout'] as const
 
-async function fetchMe(): Promise<Me | null> {
+export async function fetchMe(): Promise<Me | null> {
   try {
     return (await api.get<Me>('/auth/me')).data
   } catch (err) {
@@ -21,7 +21,7 @@ async function fetchMe(): Promise<Me | null> {
 }
 
 /** Drops every cached server response of the previous identity (user or PIN employee). */
-async function dropIdentityData(qc: QueryClient) {
+export async function dropIdentityData(qc: QueryClient) {
   await qc.cancelQueries()
   qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })
   resetIdentityState()

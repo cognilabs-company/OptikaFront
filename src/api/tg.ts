@@ -6,6 +6,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 
+import { dropIdentityData, fetchMe, meKey } from '@/api/auth'
+import { UserError } from '@/api/errors'
 import { getInitData } from '@/features/tg/telegram'
 
 import type { Schemas } from './types'
@@ -21,6 +23,10 @@ export type TgBalance = Schemas['app__modules__staffbot__webapp_router__BalanceO
 export type TgScope = 'my' | 'ready' | 'free'
 
 const PAGE_SIZE = 50
+
+export type TgCard = TgMe['cards'][number]
+/** The cards that may ring up sales on the phone. `pos.sell` is on a card only when its employee can open the till. */
+export const sellCards = (me: TgMe) => me.cards.filter((c) => c.permissions.includes('pos.sell'))
 
 const http = axios.create({ baseURL: '/api/v1/tg', timeout: 30_000 })
 http.interceptors.request.use((config) => {
@@ -41,6 +47,31 @@ export function useTgMe(enabled = true) {
     queryKey: tgKeys.me,
     queryFn: async ({ signal }) => (await http.get<TgMe>('/me', { signal })).data,
     enabled,
+  })
+}
+
+/**
+ * Telegram's signature + the employee's PIN → the ERP session cookie, as after a login on the till. From then on the
+ * sale screens use the same API as the till (`api/pos`). Runs on the ERP's query client.
+ * Telegram in a browser shows the app inside its own page, where the browser holds our cookie back: the PIN is right
+ * and there is still no session. Only then `/auth/me` says nobody is signed in.
+ * `again`: the same employee after the session ran out, so the cart in their hands stays.
+ */
+export function useTgUnlock(again: boolean, onUnlocked: (card: TgCard) => void) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ card, pin }: { card: TgCard; pin: string }) => {
+      const body: Schemas['TillSessionIn'] = { employee_id: card.employee_id, pin }
+      await http.post('/session', body, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      const me = await fetchMe()
+      if (!me) throw new UserError('Kassa bu yerda ochilmaydi. Telefondagi Telegram ilovasidan oching')
+      return me
+    },
+    onSuccess: async (me, { card }) => {
+      if (!again) await dropIdentityData(qc)
+      qc.setQueryData(meKey, me)
+      onUnlocked(card)
+    },
   })
 }
 

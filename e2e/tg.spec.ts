@@ -122,6 +122,7 @@ async function open(page: Page, init: Partial<World> = {}, path = '/tg-staff'): 
         branch_id: `b${i}`,
         branch_name,
         position: w.master ? 'master' : 'seller',
+        permissions: w.master ? ['workshop.read', 'workshop.update'] : [],
       }))
       const ready_count = w.jobs.filter((j) => j.mine && j.status === 'ready').length
       return route.fulfill({ json: { name: 'Usta Aliyev', is_master: w.master, cards, ready_count } })

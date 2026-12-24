@@ -201,6 +201,12 @@ export const IconCoins = base(
     <path d="M9 18c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3" />
   </>,
 )
+export const IconScan = base(
+  <>
+    <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+    <path d="M8 8v8M11 8v8M13.5 8v8M16 8v8" />
+  </>,
+)
 export const IconTrash = base(
   <>
     <path d="M4 7h16M10 11v6M14 11v6" />

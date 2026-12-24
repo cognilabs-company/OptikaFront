@@ -3214,6 +3214,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tg/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mini app: kassaga kirish (karta + PIN → ERP cookie)
+         * @description Kartalardan biri (`/tg/me` da `pos.sell` bor) va uning PIN'i bilan ERP sessiyasi ochiladi: httpOnly cookie qo'yiladi, token javobda qaytmaydi. Keyin oddiy `/pos/...` API shu login va xodim nomidan ishlaydi. Begona karta, sotish ruxsati yo'q yoki PIN noto'g'ri: 401 "PIN noto'g'ri"; ko'p urinish: 429.
+         */
+        post: operations["till_session_api_v1_tg_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -3818,6 +3838,11 @@ export interface components {
             /** Branch Name */
             branch_name: string;
             position: components["schemas"]["Position"];
+            /**
+             * Permissions
+             * @description Shu kartaning bot ruxsatlari (faqat shu filialda)
+             */
+            permissions: string[];
         };
         /** CashMoveIn */
         CashMoveIn: {
@@ -7785,6 +7810,16 @@ export interface components {
              */
             link: string | null;
         };
+        /** TillSessionIn */
+        TillSessionIn: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Pin */
+            pin: string;
+        };
         /**
          * TokenOut
          * @description Web app (X-Requested-With: XMLHttpRequest): the token is only in the httpOnly cookie, access_token is null,
@@ -8657,6 +8692,11 @@ export interface components {
             name: string;
             /** Is Master */
             is_master: boolean;
+            /**
+             * Permissions
+             * @description Hamma kartalar ruxsatlari birgalikda: ekranlarni ko'rsatish uchun
+             */
+            permissions: string[];
             /** Cards */
             cards: components["schemas"]["CardOut"][];
             /** Ready Count */
@@ -16450,6 +16490,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__modules__staffbot__webapp_router__BalanceOut"];
+                };
+            };
+        };
+    };
+    till_session_api_v1_tg_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TillSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
