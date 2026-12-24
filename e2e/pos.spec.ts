@@ -59,6 +59,8 @@ test.beforeAll(async ({ baseURL }) => {
   await setCreditHeadroom(baseURL ?? '', 'Akmal', 100_000)
 })
 
+const MONTH = /^(Yanvar|Fevral|Mart|Aprel|May|Iyun|Iyul|Avgust|Sentabr|Oktabr|Noyabr|Dekabr) \d{4}$/
+
 test.beforeEach(async ({ page }) => {
   await login(page, 'cashier')
   await openPos(page)
@@ -689,6 +691,19 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   await expect(panel).toContainText("boshqa buyurtmaga bog'langan")
   await closePanel()
   await page.getByRole('button', { name: 'Olib tashlash' }).click()
+})
+
+test("To'lovlar va Buyurtmalar guruhida oy nomi bilan yoziladi (2026-12 emas)", async ({ page }) => {
+  await page.getByRole('tab', { name: "To'lovlar" }).click()
+  await page.getByText('Hammasi', { exact: true }).first().click()
+  await expect(page.getByRole('rowheader', { name: MONTH }).first()).toBeVisible()
+  await expect(page.getByText(/^\d{4}-\d{2}$/)).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Buyurtmalar' }).click()
+  await page.getByRole('button', { name: /^Filtr/ }).click()
+  await pick(page, 'Guruhlash', 'Oy → Kun')
+  await expect(page.getByRole('button', { name: MONTH }).or(page.getByRole('rowheader', { name: MONTH })).first()).toBeVisible()
+  await expect(page.getByText(/^\d{4}-\d{2}$/)).toHaveCount(0)
 })
 
 test('smena: X-hisobot, seyfga pul olish, Z bilan yopish (farq 0)', async ({ page }) => {

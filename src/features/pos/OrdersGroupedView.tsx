@@ -6,7 +6,7 @@ import { ScrollArea } from '@/components/ScrollArea'
 import { IconChevronRight, IconReceipt } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatDate, formatMoney, formatMonth } from '@/lib/format'
 import { toTiyin } from '@/lib/money'
 
 interface TreeNode {
@@ -24,6 +24,7 @@ interface TreeNode {
 function formatGroupLabel(type: string, label: string | null, id: string | null): string {
   if (id === null || !label) return 'Belgilanmagan'
   if (type === 'day') return formatDate(label)
+  if (type === 'month') return formatMonth(label)
   return label
 }
 

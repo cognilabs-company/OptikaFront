@@ -15,7 +15,7 @@ import { useBranchNames, useUrlParam } from '@/features/accounting/helpers'
 import { usePartnerSearch } from '@/features/accounting/usePartnerSearch'
 import { Segmented } from '@/components/Segmented'
 import { FilterCard } from '@/features/reports/Filters'
-import { formatDate, formatMoney, formatPercent, MONTH_NAMES } from '@/lib/format'
+import { formatDate, formatMoney, formatMonth, formatPercent } from '@/lib/format'
 import { fromTiyin, toTiyin } from '@/lib/money'
 import { usePaging } from '@/lib/urlParams'
 
@@ -178,9 +178,7 @@ function buildTree(rows: AccrualSummaryRow[], period: Period): Node[] {
 }
 
 function periodLabel(p: string, period: Period): string {
-  if (period === 'day') return formatDate(p)
-  const [y, m] = p.split('-')
-  return `${MONTH_NAMES[Number(m) - 1] ?? m} ${y}`
+  return period === 'day' ? formatDate(p) : formatMonth(p)
 }
 
 function pctOf(n: Node): string | null {

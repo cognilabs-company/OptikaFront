@@ -105,3 +105,12 @@ test('ombor qiymati (menejer) va sotilmayotgan tovarlar', async ({ page }) => {
   await expect(page.getByText(/30 kundan beri sotilmagan/)).toBeVisible()
   await expect(stat(page, /Mahsulot qatorlari/)).toBeVisible()
 })
+
+test("oy bo'yicha guruhda oy nomi yoziladi: savdo va g'aznachilik hisoboti", async ({ page }) => {
+  await login(page, 'admin')
+  for (const url of ['/reports?by=month', '/treasury/reports?by=month']) {
+    await page.goto(url)
+    await expect(page.getByRole('cell', { name: /^(Yanvar|Fevral|Mart|Aprel|May|Iyun|Iyul|Avgust|Sentabr|Oktabr|Noyabr|Dekabr) \d{4}$/ }).first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(/^\d{4}-\d{2}$/)).toHaveCount(0)
+  }
+})

@@ -10,7 +10,7 @@ import { Alert, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { sumQtys, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam } from '@/lib/urlParams'
-import { formatMoney, formatPercent, formatQty } from '@/lib/format'
+import { formatMoney, formatMonth, formatPercent, formatQty } from '@/lib/format'
 import { ShowMore } from '@/components/ShowMore'
 import { useShowMore } from '@/lib/useShowMore'
 
@@ -178,7 +178,7 @@ export function SalesReport() {
                     {rows.slice(0, limit).map((r, i) => (
                       <tr key={r.key ?? `${r.name}#${i}`}>
                         <td className={TD}>
-                          <span className="font-medium text-ink">{r.name}</span>
+                          <span className="font-medium text-ink">{by === 'month' ? formatMonth(r.name) : r.name}</span>
                           <span className="mt-1.5 block h-1.5 rounded-full bg-line-soft" aria-hidden>
                             <span
                               className="block h-1.5 origin-left animate-grow-x rounded-full bg-coat"

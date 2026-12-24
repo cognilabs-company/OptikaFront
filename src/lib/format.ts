@@ -99,6 +99,12 @@ export function formatDate(iso: string): string {
   return c ? `${c.d} ${MONTHS[c.m]} ${c.y}` : iso
 }
 
+/** A month as the API groups by it: "2026-06" -> "Iyun 2026" */
+export function formatMonth(ym: string): string {
+  const c = calendar(`${ym}-01`)
+  return c ? `${MONTHS[c.m]} ${c.y}` : ym
+}
+
 /** Tight places (table cells, chips): "2026-06-12" -> "12 Iyn 2026" */
 export function formatDateShort(iso: string): string {
   const c = calendar(iso)
@@ -125,6 +131,3 @@ export function formatDateTimeShort(iso: string, now = new Date()): string {
   const year = p.y === tashkent(now).y ? '' : ` ${p.y}`
   return `${p.d} ${MONTHS_SHORT[p.m]}${year}, ${p.hh}:${p.mm}`
 }
-
-/** Calendar header / pickers: month names in one place. */
-export const MONTH_NAMES: readonly string[] = MONTHS

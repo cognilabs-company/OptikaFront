@@ -10,7 +10,7 @@ import { IconChevronRight, IconWallet } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { monthStart, todayIso, weekStart } from '@/lib/dates'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatDate, formatMoney, formatMonth } from '@/lib/format'
 import { toTiyin } from '@/lib/money'
 
 type PeriodKey = 'all' | 'today' | 'week' | 'month'
@@ -44,7 +44,9 @@ function buildTree(rows: PaymentGroup[]): PayNode[] {
             ? 'Belgilanmagan'
             : k.type === 'day'
               ? formatDate(k.label)
-              : k.label
+              : k.type === 'month'
+                ? formatMonth(k.label)
+                : k.label
         node = {
           key: path,
           label,

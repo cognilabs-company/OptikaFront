@@ -6,7 +6,7 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { BranchFilter, FilterCard, PeriodFields, STAT_GRID, Stat } from '@/features/reports/Filters'
 import { usePeriod } from '@/features/reports/usePeriod'
-import { formatMoney } from '@/lib/format'
+import { formatMoney, formatMonth } from '@/lib/format'
 import { useChoiceParam } from '@/lib/urlParams'
 
 import { FLOW_LABEL, FLOW_TONE, SOURCE_LABEL } from './labels'
@@ -95,7 +95,7 @@ export function ReportsPage() {
                   {ie.data.map((r) => (
                     <tr key={`${r.type}-${r.key ?? 'none'}`}>
                       <td className={TD}><Badge tone={FLOW_TONE[r.type]}>{FLOW_LABEL[r.type]}</Badge></td>
-                      <td className={TD}>{r.name ?? r.key ?? '—'}</td>
+                      <td className={TD}>{by === 'month' && r.key ? formatMonth(r.key) : (r.name ?? r.key ?? '—')}</td>
                       <td className={`${TD} ${NUM}`}>{r.count}</td>
                       <td className={`${TD} ${NUM}`}>{formatMoney(r.amount)}</td>
                     </tr>
