@@ -76,6 +76,26 @@ export function useChangeRule() {
   })
 }
 
+/** `valid_to` is the last day the rule works. Refused: the rules are read again, they were not what the user saw. */
+export function useStopRule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, valid_to }: { id: string } & Schemas['RuleStop']) =>
+      (await api.post<Rule>(`/commission/rules/${id}/stop`, { valid_to })).data,
+    // not awaited: the window closes before the list shows the rule as already stopped
+    onSettled: () => void qc.invalidateQueries({ queryKey: commissionKeys.all }),
+  })
+}
+
+/** Only a rule with `can_delete`; the server refuses any other (409). */
+export function useDeleteRule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/commission/rules/${id}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: commissionKeys.all }),
+  })
+}
+
 export const useRuns = (offset: number) =>
   useQuery({
     queryKey: ['commission', 'runs', offset],

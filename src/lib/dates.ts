@@ -15,6 +15,13 @@ export function isIsoDate(v: string): boolean {
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v
 }
 
+/** An ISO date moved by whole days. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
 /** First day of the month of an ISO date. */
 export function monthStart(iso: string): string {
   return `${iso.slice(0, 7)}-01`

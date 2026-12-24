@@ -2387,6 +2387,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/commission/rules/{rid}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Qoidani to'xtatish (ishlatilgan qoida): valid_to dan keyin ishlamaydi */
+        post: operations["stop_rule_api_v1_commission_rules__rid__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commission/rules/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Qoidani o'chirish (faqat ishlatilmagan: can_delete=true) */
+        delete: operations["delete_rule_api_v1_commission_rules__rid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/commission/runs": {
         parameters: {
             query?: never;
@@ -7337,6 +7371,20 @@ export interface components {
             category_name?: string | null;
             /** Doctor Name */
             doctor_name?: string | null;
+            /**
+             * Can Delete
+             * @description true: "O'chirish" (hali ishlatilmagan), false: faqat "To'xtatish"
+             * @default false
+             */
+            can_delete: boolean;
+        };
+        /** RuleStop */
+        RuleStop: {
+            /**
+             * Valid To
+             * @description Oxirgi ishlaydigan kun (berilmasa bugun)
+             */
+            valid_to?: string | null;
         };
         /** RunIn */
         RunIn: {
@@ -14688,6 +14736,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RuleOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_rule_api_v1_commission_rules__rid__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_api_v1_commission_rules__rid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
