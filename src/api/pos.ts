@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
 import { UncertainResult, errorDetails, httpStatus } from '@/api/errors'
@@ -158,6 +158,32 @@ export function useVariantSearch(branchId: string | undefined, q: string) {
   })
 }
 
+const VARIANTS_PAGE = 20
+
+/** The same search page by page, for the lists that grow as they are scrolled. */
+export function useVariantPages(branchId: string, q: string) {
+  return useInfiniteQuery({
+    queryKey: [...posKeys.variants(branchId, q), 'pages'] as const,
+    queryFn: async ({ pageParam, signal }) =>
+      (
+        await api.get<Page<Variant>>('/catalog/variants', {
+          params: { q, branch_id: branchId, limit: VARIANTS_PAGE, offset: pageParam },
+          signal,
+        })
+      ).data,
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    enabled: q.length >= 2,
+    staleTime: 60_000,
+  })
+}
+
+/** Where the next page starts; undefined = that was the last one. */
+function nextOffset(last: Page<unknown>) {
+  const next = last.offset + last.items.length
+  return last.items.length > 0 && next < last.total ? next : undefined
+}
+
 /** Scanner: an exact barcode, or null when unknown (404). */
 export async function variantByBarcode(code: string, branchId: string): Promise<Variant | null> {
   try {
@@ -171,8 +197,23 @@ export async function variantByBarcode(code: string, branchId: string): Promise<
 
 /** On-hand quantity per variant in the branch (sellable internal locations). */
 export function useAvailability(branchId: string | undefined, variantIds: readonly string[], enabled = true) {
-  const ids = [...new Set(variantIds)].sort()
   return useQuery({
+    ...availability(branchId, variantIds),
+    enabled: enabled && Boolean(branchId) && variantIds.length > 0,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Stock of a growing list: one request per page, so what is already known is not asked for again. */
+export function useStockPages(branchId: string, pages: readonly (readonly string[])[], enabled: boolean) {
+  return useQueries({
+    queries: pages.map((ids) => ({ ...availability(branchId, ids), enabled: enabled && ids.length > 0 })),
+  })
+}
+
+function availability(branchId: string | undefined, variantIds: readonly string[]) {
+  const ids = [...new Set(variantIds)].sort()
+  return queryOptions({
     queryKey: posKeys.availability(branchId ?? '', ids),
     queryFn: async () =>
       (
@@ -181,8 +222,6 @@ export function useAvailability(branchId: string | undefined, variantIds: readon
           paramsSerializer: { indexes: null }, // variant_ids=a&variant_ids=b (FastAPI list query)
         })
       ).data,
-    enabled: enabled && Boolean(branchId) && ids.length > 0,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -342,10 +381,7 @@ export function useOrderFeed({ q, ...filter }: OrderFeed) {
         })
       ).data,
     initialPageParam: 0,
-    getNextPageParam: (last) => {
-      const next = last.offset + last.items.length
-      return last.items.length > 0 && next < last.total ? next : undefined
-    },
+    getNextPageParam: nextOffset,
     // a new sale between two page loads shifts the rows: keep the first copy
     select: (data) => [...new Map(data.pages.flatMap((p) => p.items).map((o) => [o.id, o])).values()],
     staleTime: 0,

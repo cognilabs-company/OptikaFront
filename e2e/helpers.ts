@@ -158,3 +158,43 @@ export async function cancelOpenCounts(baseURL: string) {
   }
   await api.dispose()
 }
+
+/**
+ * "Sinov linza 01…" for the till's search: more goods than one page holds (the demo database has a dozen). `stock` by
+ * number, undefined = never in stock; `failOnce`: the page at this offset is refused the first time. Returns the
+ * offsets asked for.
+ */
+export async function manyProducts(
+  page: Page,
+  { count, stock, failOnce }: { count: number; stock: (n: number) => string | undefined; failOnce?: number },
+): Promise<number[]> {
+  const asked: number[] = []
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  let refuse = failOnce
+  await page.route(/\/api\/v1\/catalog\/variants\?/, async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (!p.get('q')?.startsWith('Sinov')) return route.fallback()
+    const limit = Number(p.get('limit'))
+    const offset = Number(p.get('offset') ?? 0)
+    asked.push(offset)
+    if (offset === refuse) {
+      refuse = undefined
+      return route.fulfill({ status: 422, json: { error: { code: 'validation', message: 'Rad etildi' } } })
+    }
+    const sample = (await (await page.request.get('/api/v1/catalog/variants', { params: { q: 'Biotrue' } })).json()) as { items: object[] }
+    const all = Array.from({ length: count }, (_, i) => ({
+      ...sample.items[0],
+      id: id(i + 1),
+      name: `Sinov linza ${String(i + 1).padStart(2, '0')}`,
+      barcode: null,
+    }))
+    return route.fulfill({ json: { items: all.slice(offset, offset + limit), total: count, limit, offset } })
+  })
+  await page.route(/\/api\/v1\/stock\/availability\?/, (route) => {
+    const ids = new URL(route.request().url()).searchParams.getAll('variant_ids')
+    if (!ids[0]?.startsWith(id(0).slice(0, 24))) return route.fallback()
+    const known = ids.map((v) => [v, stock(Number(v.slice(-12)))] as const).filter(([, q]) => q !== undefined)
+    return route.fulfill({ json: Object.fromEntries(known) })
+  })
+  return asked
+}

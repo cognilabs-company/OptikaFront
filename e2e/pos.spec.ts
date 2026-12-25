@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { adminApi, answerConfirm, login, logout, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
+import { adminApi, answerConfirm, login, logout, manyProducts, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
 
 interface Variant {
   id: string
@@ -370,6 +370,30 @@ test("klaviatura: ↓/↑ natijalar bo'ylab yuradi, Enter tanlanganini qo'shadi"
   await page.getByRole('button', { name: 'Sotuvni bekor qilish' }).click()
   await answerConfirm(page)
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
+})
+
+test("qidiruv: 20 tadan chiqadi, pastga tushganda keyingilari o'zi yuklanadi", async ({ page }) => {
+  const asked = await manyProducts(page, { count: 47, stock: (n) => (n === 1 ? undefined : '3'), failOnce: 40 })
+  const box = search(page)
+  await box.fill('Sinov')
+  const options = page.getByRole('listbox', { name: 'Topilgan mahsulotlar' }).getByRole('option')
+  await expect(options).toHaveCount(20)
+  await expect(options.first()).toContainText('qoldiq: 0') // never in stock: still found
+  await page.waitForTimeout(500)
+  expect(asked).toEqual([0]) // nothing more until the list is scrolled
+  await options.last().hover() // hover scrolls it into view
+  await expect(options).toHaveCount(40)
+  await options.last().hover()
+  await page.getByRole('button', { name: 'Qayta urinish' }).click() // the third page was refused
+  await expect(options).toHaveCount(47)
+  await expect(page.getByText('Yuklanmoqda…')).toHaveCount(0)
+  expect(asked).toEqual([0, 20, 40, 40])
+  await expect(box).toBeFocused()
+  await options.last().hover()
+  await expect(options.last()).toHaveAttribute('aria-selected', 'true')
+  await box.press('ArrowDown') // after the very last one the first again
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+  await box.press('Escape')
 })
 
 test("skaner: javobni kutmasdan ketma-ket kelgan kodlar yo'qolmaydi", async ({ page }) => {

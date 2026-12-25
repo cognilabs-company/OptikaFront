@@ -1,10 +1,10 @@
 import { useIsMutating } from '@tanstack/react-query'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '@/api/errors'
 import { useLabServiceIds } from '@/api/lab'
-import { checkoutKey, useAvailability, useVariantSearch } from '@/api/pos'
+import { checkoutKey, useAvailability } from '@/api/pos'
 import type { Register, Variant } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
 import {
@@ -20,6 +20,7 @@ import {
   IconTrash,
   IconUser,
 } from '@/components/icons'
+import { LoadMore } from '@/components/LoadMore'
 import { Modal } from '@/components/Modal'
 import { ScrollArea } from '@/components/ScrollArea'
 import { Alert, Button, FIELD, Spinner, TextAreaField } from '@/components/ui'
@@ -32,6 +33,7 @@ import { lineDiscount, lineGross } from '@/features/pos/discount'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
 import { PrescriptionPanel } from '@/features/pos/PrescriptionPanel'
 import { useCheckout } from '@/features/pos/useCheckout'
+import { useProductSearch } from '@/features/pos/useProductSearch'
 import { formatMoney, formatQty } from '@/lib/format'
 import { addQty, QTY } from '@/lib/money'
 import { useDebounce } from '@/lib/useDebounce'
@@ -269,55 +271,52 @@ function Finder({
 function Results({ register, text, onPicked }: { register: Register; text: string; onPicked: () => void }) {
   const add = useCart((s) => s.add)
   const q = useDebounce(text.trim(), 300)
-  const search = useVariantSearch(register.branch_id, q)
-  const found = q.length >= 2 && q === text.trim() ? (search.data ?? []) : []
-  const stock = useAvailability(
-    register.branch_id,
-    found.map((v) => v.id),
-    register.show_stock_qty || register.hide_out_of_stock,
-  )
-  const results =
-    register.hide_out_of_stock && stock.data
-      ? found.filter((v) => v.type === 'service' || Number(stock.data[v.id] ?? 0) > 0)
-      : found
+  const search = useProductSearch(register, q)
+  const list = useRef<HTMLDivElement>(null)
+  const current = q.length >= 2 && q === text.trim() && search.ready
+  const results = current ? search.items : []
+  const more = current && search.hasMore
   const pick = (v: Variant) => {
     haptic('press')
     add(v)
     onPicked()
   }
-  const waiting = search.isFetching || q !== text.trim()
+  const waiting = search.loading || q !== text.trim()
   return (
-    <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
-      {search.isError && !waiting ? (
+    <ScrollArea viewportRef={list} className="min-h-0 flex-1 overflow-y-auto">
+      {search.error && !waiting ? (
         <div className="px-4">
           <Alert>{errorMessage(search.error)}</Alert>
         </div>
-      ) : results.length > 0 ? (
-        <ul aria-label="Topilgan mahsulotlar" className="divide-y divide-line-soft">
-          {results.map((v) => (
-            <li key={v.id}>
-              <button
-                type="button"
-                onClick={() => pick(v)}
-                className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-coat-soft"
-              >
-                <ProductThumb src={v.thumb_url} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 font-medium text-ink">{v.name}</span>
-                  <span className="block truncate text-xs text-muted tabular-nums">
-                    {v.combination}
-                    {register.show_stock_qty && v.type !== 'service' && stock.data && (
-                      <>
-                        {v.combination && ' · '}omborda {formatQty(stock.data[v.id] ?? '0')} ta
-                      </>
-                    )}
+      ) : results.length > 0 || more ? (
+        <>
+          <ul aria-label="Topilgan mahsulotlar" className="divide-y divide-line-soft">
+            {results.map((v) => (
+              <li key={v.id}>
+                <button
+                  type="button"
+                  onClick={() => pick(v)}
+                  className="flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-coat-soft"
+                >
+                  <ProductThumb src={v.thumb_url} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 font-medium text-ink">{v.name}</span>
+                    <span className="block truncate text-xs text-muted tabular-nums">
+                      {v.combination}
+                      {register.show_stock_qty && v.type !== 'service' && search.onHand[v.id] !== undefined && (
+                        <>
+                          {v.combination && ' · '}omborda {formatQty(search.onHand[v.id] ?? '')} ta
+                        </>
+                      )}
+                    </span>
                   </span>
-                </span>
-                <span className="font-semibold whitespace-nowrap text-ink tabular-nums">{formatMoney(v.price)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+                  <span className="font-semibold whitespace-nowrap text-ink tabular-nums">{formatMoney(v.price)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {more && <LoadMore viewport={list} loading={search.loading} failed={search.moreFailed} onMore={search.loadMore} />}
+        </>
       ) : (
         <p className="flex items-center justify-center gap-2 px-4 py-10 text-center text-sm text-muted">
           {text.trim().length < 2 ? (

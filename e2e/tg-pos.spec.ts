@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 
-import { adminApi, answerConfirm, barcodeOf, setCreditHeadroom, setStock, stockQty, sum, USERS } from './helpers'
+import { adminApi, answerConfirm, barcodeOf, manyProducts, setCreditHeadroom, setStock, stockQty, sum, USERS } from './helpers'
 
 /**
  * The cashier's till inside the staff Mini App, on the real backend. Only what needs Telegram is faked: its script,
@@ -239,6 +239,37 @@ test('an unknown code says so and adds nothing', async ({ page }) => {
   await page.getByRole('button', { name: 'Qidiruvni tozalash' }).click()
   await expect(rows(page)).toHaveCount(0)
 })
+
+for (const negative of [false, true])
+  test(`search with "hide what is out of stock", selling below zero ${negative ? 'allowed' : 'forbidden'}`, async ({ page }) => {
+    await page.route(/\/api\/v1\/pos\/registers(\?|$)/, async (route) => {
+      const r = await route.fetch()
+      const list = (await r.json()) as object[]
+      await route.fulfill({ json: list.map((x) => ({ ...x, hide_out_of_stock: true, allow_negative_stock: negative, show_stock_qty: true })) })
+    })
+    const asked = await manyProducts(page, { count: 47, stock: (n) => (n > 25 ? '3' : n % 2 ? '0' : undefined) })
+    await openTill(page)
+    await finder(page).fill('Sinov')
+    const found = page.getByRole('list', { name: 'Topilgan mahsulotlar' }).getByRole('listitem')
+    if (negative) {
+      // what may be sold is found, in stock or not; the rest comes with scrolling
+      await expect(found).toHaveCount(20)
+      await expect(found.first()).toContainText('omborda 0 ta')
+      expect(asked).toEqual([0])
+      await found.last().scrollIntoViewIfNeeded()
+      await expect(found).toHaveCount(40)
+      await found.last().scrollIntoViewIfNeeded()
+      await expect(found).toHaveCount(47)
+    } else {
+      // the first 25 are out of stock: not "nothing found", the list looks further by itself
+      await expect(found).toHaveCount(15)
+      await expect(found.first()).toContainText('Sinov linza 26')
+      await found.last().scrollIntoViewIfNeeded()
+      await expect(found).toHaveCount(22)
+    }
+    expect(asked).toEqual([0, 20, 40])
+    await expect(page.getByText('Yuklanmoqda…')).toHaveCount(0)
+  })
 
 test("the computer's parked cart and its unfinished sale are finished on the phone", async ({ page }) => {
   await openTill(page)

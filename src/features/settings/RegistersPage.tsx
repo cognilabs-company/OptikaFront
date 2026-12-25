@@ -200,7 +200,7 @@ function RegisterForm({ reg, defaultBranch, onClose }: { reg: RegisterRow | null
           <Checkbox label="Keyinroq topshirishga ruxsat" checked={v.ship_later} onChange={(e) => set('ship_later', e.target.checked)} />
           <Checkbox label="Manfiy qoldiqqa ruxsat" checked={v.allow_negative_stock} onChange={(e) => set('allow_negative_stock', e.target.checked)} />
           <Checkbox label="Qoldiq sonini ko'rsatish" checked={v.show_stock_qty} onChange={(e) => set('show_stock_qty', e.target.checked)} />
-          <Checkbox label="Qoldig'i yo'q tovarni yashirish" checked={v.hide_out_of_stock} onChange={(e) => set('hide_out_of_stock', e.target.checked)} />
+          <Checkbox label={`Qoldig'i yo'q tovarni yashirish${v.allow_negative_stock ? " (manfiy qoldiq o'chirilganda ishlaydi)" : ''}`} checked={v.hide_out_of_stock} onChange={(e) => set('hide_out_of_stock', e.target.checked)} />
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">

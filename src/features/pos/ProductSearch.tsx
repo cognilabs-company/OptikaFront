@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
-import { useAvailability, useVariantSearch, variantByBarcode } from '@/api/pos'
+import { variantByBarcode } from '@/api/pos'
 import type { Register, Variant } from '@/api/types'
 import { IconClose, IconSearch } from '@/components/icons'
+import { LoadMore } from '@/components/LoadMore'
 import { Alert, Card, FIELD, Spinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { playScanError, playScanOk } from '@/features/pos/posSound'
+import { useProductSearch } from '@/features/pos/useProductSearch'
 import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
 import { useUi } from '@/stores/ui'
@@ -24,6 +26,7 @@ export function ProductSearch({ register, active }: { register: Register; active
   const id = useId()
   const wrapRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [text, setText] = useState('')
   const [dismissed, setDismissed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -33,20 +36,11 @@ export function ProductSearch({ register, active }: { register: Register; active
   const add = useCart((s) => s.add)
   const saleNo = useCart((s) => s.saleNo)
   const cartCount = useCart((s) => s.lines.length)
-  const search = useVariantSearch(register.branch_id, q)
+  const search = useProductSearch(register, q)
   // results only for what is typed now (never a previous query's list)
-  const found = q.length >= 2 && q === text.trim() ? (search.data ?? []) : []
-  const needStock = register.show_stock_qty || register.hide_out_of_stock
-  const stock = useAvailability(
-    register.branch_id,
-    found.map((v) => v.id),
-    needStock,
-  )
-  // services have no stock; goods without stock are hidden only if the register says so
-  const results =
-    register.hide_out_of_stock && stock.data
-      ? found.filter((v) => v.type === 'service' || Number(stock.data[v.id] ?? 0) > 0)
-      : found
+  const current = q.length >= 2 && q === text.trim() && search.ready
+  const results = current ? search.items : []
+  const more = current && search.hasMore
   // derived: a highlight that is no longer in the list means none
   const activeIndex = results.findIndex((v) => v.id === activeId)
   const highlighted = activeIndex >= 0 ? results[activeIndex] : undefined
@@ -133,6 +127,7 @@ export function ProductSearch({ register, active }: { register: Register; active
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && results.length > 0) {
       e.preventDefault()
       const step = e.key === 'ArrowDown' ? 1 : -1
+      if (step > 0 && more && activeIndex === results.length - 1) return // the next ones are coming: no jump to the top
       const next =
         activeIndex < 0 ? (step > 0 ? 0 : results.length - 1) : (activeIndex + step + results.length) % results.length
       const v = results[next]
@@ -195,7 +190,8 @@ export function ProductSearch({ register, active }: { register: Register; active
   }, [active])
 
   const posMode = useUi((s) => s.posMode)
-  const showResults = !dismissed && results.length > 0
+  // also when all found so far are hidden (no stock): the list goes on looking further
+  const showResults = !dismissed && (results.length > 0 || more)
   return (
     <Card className={`flex flex-col gap-2 ${posMode ? 'p-3' : 'p-4'}`}>
       <label htmlFor={id} className={posMode ? 'sr-only' : 'text-sm font-medium text-ink'}>
@@ -226,7 +222,7 @@ export function ProductSearch({ register, active }: { register: Register; active
           className={`${FIELD} h-12 pl-11 text-base ${text ? 'pr-16' : 'pr-10'}`}
           placeholder="Skanerlang yoki yozing…"
         />
-        {(scanning || search.isFetching) && (
+        {(scanning || search.loading) && (
           <Spinner
             className={`absolute top-1/2 size-4 -translate-y-1/2 text-muted ${text ? 'right-11' : 'right-3'}`}
           />
@@ -248,14 +244,13 @@ export function ProductSearch({ register, active }: { register: Register; active
           </button>
         )}
         {showResults && (
-          <ScrollArea className="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-y-auto rounded-lg border border-line bg-surface shadow-pop"><ul
-            id={listId}
-            role="listbox"
-            aria-label="Topilgan mahsulotlar"
-            className="py-1"
+          <ScrollArea
+            viewportRef={listRef}
+            className="absolute inset-x-0 top-full z-20 mt-1 max-h-96 overflow-y-auto rounded-lg border border-line bg-surface shadow-pop"
           >
+            <ul id={listId} role="listbox" aria-label="Topilgan mahsulotlar" className="py-1">
             {results.map((v) => {
-              const onHand = stock.data?.[v.id]
+              const onHand = search.onHand[v.id]
               const isActive = v.id === highlighted?.id
               return (
                 <li
@@ -278,7 +273,7 @@ export function ProductSearch({ register, active }: { register: Register; active
                     </span>
                   </span>
                   {register.show_stock_qty && v.type !== 'service' && (
-                    <span className="text-xs text-muted">qoldiq: {onHand ? formatQty(onHand) : '0'}</span>
+                    <span className="text-xs text-muted">qoldiq: {onHand === undefined ? '…' : formatQty(onHand)}</span>
                   )}
                   <span className="text-sm font-semibold whitespace-nowrap text-ink tabular-nums">
                     {formatMoney(v.price)}
@@ -286,18 +281,18 @@ export function ProductSearch({ register, active }: { register: Register; active
                 </li>
               )
             })}
-          </ul></ScrollArea>
+            </ul>
+            {more && <LoadMore viewport={listRef} loading={search.loading} failed={search.moreFailed} onMore={search.loadMore} />}
+          </ScrollArea>
         )}
       </div>
       <p id={`${id}-status`} aria-live="polite" className="min-h-5 text-sm">
         {visibleNotice && <span className="text-ok">{visibleNotice}</span>}
         {scanning && <span className="sr-only">Qidirilmoqda…</span>}
-        {q.length >= 2 && search.isSuccess && found.length > 0 && (
-          <span className="sr-only">{results.length} ta natija</span>
-        )}
+        {results.length > 0 && <span className="sr-only">{search.total} ta natija</span>}
       </p>
-      {search.isError && <Alert>{errorMessage(search.error)}</Alert>}
-      {q.length >= 2 && q === text.trim() && search.isSuccess && results.length === 0 && (
+      {search.error && <Alert>{errorMessage(search.error)}</Alert>}
+      {current && results.length === 0 && !more && (
         <p className="text-sm text-muted">Hech narsa topilmadi</p>
       )}
     </Card>
