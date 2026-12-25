@@ -16,6 +16,7 @@ import { useCart } from '@/features/pos/cartStore'
 import { Checkout } from '@/features/pos/Checkout'
 import { CustomerPicker } from '@/features/pos/CustomerPicker'
 import { PrescriptionPanel } from '@/features/pos/PrescriptionPanel'
+import { examDay, rxText, usePrescriptions } from '@/features/pos/usePrescriptions'
 import { ProductSearch } from '@/features/pos/ProductSearch'
 import { useUi } from '@/stores/ui'
 
@@ -39,6 +40,7 @@ export function SaleView({
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const posMode = useUi((s) => s.posMode)
   const [rxOpen, setRxOpen] = useState(false)
+  const rx = usePrescriptions()
   const { sellerId, doctorId, masterId, examCount, lineIds } = useCart(
     useShallow((s) => ({
       sellerId: s.sellerId,
@@ -137,6 +139,16 @@ export function SaleView({
                       ? badges.join(' · ')
                       : "Ramka o'rnatish xizmati, usta, retsept"}
                 </span>
+                {rx.chosen.map((e) => (
+                  <span key={e.id} className="truncate text-sm font-medium text-ink tabular-nums">
+                    {rxText(e) || e.number}
+                  </span>
+                ))}
+                {rx.offer && (
+                  <span className="truncate text-xs font-medium text-coat-strong">
+                    Retsept bor: {examDay(rx.offer)}
+                  </span>
+                )}
               </span>
             </span>
             {needsMaster ? (
@@ -173,7 +185,14 @@ export function SaleView({
           </>
         }
       >
-        <PrescriptionPanel register={register} bare />
+        <PrescriptionPanel
+          register={register}
+          onPickCustomer={() => {
+            setRxOpen(false)
+            // after the window has given the focus back to the button that opened it
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[name="customer-search"]')?.focus())
+          }}
+        />
       </Modal>
     </>
   )

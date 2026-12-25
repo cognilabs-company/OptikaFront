@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { adminApi, answerConfirm, login, logout, manyProducts, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
+import { adminApi, fakeExams, answerConfirm, login, logout, manyProducts, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
 
 interface Variant {
   id: string
@@ -680,19 +680,28 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
     await expect(panel).toBeHidden()
   }
   await openPanel.click()
-  await expect(panel).toContainText("Retseptni bog'lash uchun mijozni tanlang")
-  await closePanel()
+  // no customer, no prescription: the window is about the services and the people only, and leads to the customer
+  await expect(panel.getByRole('heading', { name: 'Mijozning retsepti' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Mijozni tanlang' }).click()
+  await expect(panel).toBeHidden()
+  await expect(page.getByPlaceholder('Mijoz: ism yoki telefon...')).toBeFocused()
   await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await expect(openPanel).toContainText('Retsept bor')
   await openPanel.click()
   const examBox = panel.getByRole('checkbox', { name: new RegExp(exam) })
   await expect(panel.getByRole('table', { name: new RegExp(exam) })).toContainText('-2,00')
   // a readable date, not the raw "2026-12-22T12:09:16Z"
-  await expect(panel.getByRole('listitem').filter({ hasText: exam })).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2}/)
+  const card = panel.getByRole('listitem').filter({ hasText: exam })
+  await expect(card).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
+  await card.getByRole('button', { name: 'Batafsil' }).click()
+  await expect(card.getByRole('link', { name: `${exam}: chop etish` })).toBeVisible()
+  await expect(examBox).not.toBeChecked() // the details do not link it
   await examBox.check()
   await pick(page, "Yo'llagan shifokor", doctor)
   await expect(panel.getByRole('combobox', { name: "Yo'llanma turi" })).toContainText("Retsept (ko'zoynak)")
   await closePanel()
   await expect(openPanel).toContainText('1 ta retsept')
+  await expect(openPanel).toContainText('OD -2,00/-0,50 · OS -1,75')
 
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
   await page.getByRole('button', { name: /^Naqd/ }).click()
@@ -711,9 +720,48 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   await page.getByRole('tab', { name: 'Sotuv' }).click()
   await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
   await openPanel.click()
-  await expect(panel.getByRole('checkbox', { name: new RegExp(exam) })).toBeDisabled()
-  await expect(panel).toContainText("boshqa buyurtmaga bog'langan")
+  await expect(panel.getByRole('button', { name: /^(Ishlatilgan|Boshqa) retseptlar/ })).toBeVisible()
+  await expect(panel.getByRole('checkbox', { name: new RegExp(exam) })).toHaveCount(0)
   await closePanel()
+  await page.getByRole('button', { name: 'Olib tashlash' }).click()
+})
+
+test("retsept: ishlatilganlari yig'iladi, eskiroq bo'sh retsept topiladi, retsepti yo'q mijozda joy olmaydi", async ({ page }) => {
+  const used = Array.from({ length: 6 }, (_, i) => ({ day: `2026-12-${20 - i}`, sph: '-3.00', order: true }))
+  await fakeExams(page, [...used, { day: '2026-11-02', sph: '-2.25' }])
+  await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  const openPanel = page.getByRole('button', { name: /^Usta, laboratoriya, shifokor/ })
+  await expect(openPanel).toContainText('Retsept bor: 2 Noyabr 2026')
+  await openPanel.click()
+  const panel = page.getByRole('dialog', { name: 'Laboratoriya, usta, shifokor va retsept' })
+  // the places the cashiers know: the people on the left, the lab services on the right, prescription or not
+  const servicesOnTheRight = async () => {
+    const people = await panel.getByRole('combobox', { name: 'Usta (bonus uchun)' }).boundingBox()
+    const services = await panel.getByRole('region', { name: 'Optik laboratoriya xizmatlari' }).boundingBox()
+    expect(services?.x ?? 0).toBeGreaterThan((people?.x ?? 0) + (people?.width ?? 0))
+  }
+  await servicesOnTheRight()
+  // the free one is older than five used ones: it is the only one to tick, the used ones are one line
+  await expect(panel.getByRole('checkbox')).toHaveCount(1)
+  await expect(panel.getByRole('table')).toHaveCount(1)
+  await panel.getByRole('listitem').filter({ has: page.getByRole('table') }).click() // anywhere on the card
+  await expect(panel.getByRole('checkbox')).toBeChecked()
+  await panel.getByRole('button', { name: 'Ishlatilgan retseptlar (6)' }).click()
+  await expect(panel.getByRole('list', { name: "Bog'lab bo'lmaydigan retseptlar" }).getByRole('listitem')).toHaveCount(6)
+  await panel.getByRole('button', { name: 'Tayyor' }).click()
+  await expect(openPanel).toContainText('OD -2,25/-0,50 · OS -1,75')
+  await page.getByRole('button', { name: 'Olib tashlash' }).click()
+
+  await page.unroute('**/api/v1/customers/*/exams')
+  await fakeExams(page, [])
+  await page.reload()
+  await pickCustomer(page, 'Gulnora', /Gulnora Saidova/)
+  await openPanel.click()
+  await servicesOnTheRight()
+  await expect(panel).toContainText("Bu mijozda retsept yo'q.")
+  await expect(panel.getByRole('checkbox')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Tayyor' }).click()
+  await expect(openPanel).not.toContainText('Retsept bor')
   await page.getByRole('button', { name: 'Olib tashlash' }).click()
 })
 

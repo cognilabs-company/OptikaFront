@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { errorMessage } from '@/api/errors'
@@ -5,22 +6,36 @@ import { useLabServices } from '@/api/lab'
 import type { Register } from '@/api/types'
 import { IconMinus, IconPlus, IconWrench } from '@/components/icons'
 import { ScrollArea } from '@/components/ScrollArea'
-import { Alert, LABEL } from '@/components/ui'
+import { Alert, Button, LABEL } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { playScanOk } from '@/features/pos/posSound'
 import { formatMoney, formatQty } from '@/lib/format'
 import { addQty } from '@/lib/money'
 
+const FIRST = 6 // the phone opens a longer list on request, so the fields under it stay in sight
+
 /**
  * One-click optical lab services (lens fitting etc.) in the master modal: a tap adds the service line to the
  * cart (another tap adds one more), "−" takes one off. The master gets a share of these lines (a commission rule).
  */
-export function LabServicesPanel({ register, onAdded }: { register: Register; onAdded?: () => void }) {
+export function LabServicesPanel({
+  register,
+  phone = false,
+  onAdded,
+}: {
+  register: Register
+  phone?: boolean
+  onAdded?: () => void
+}) {
   const services = useLabServices(register.branch_id)
   const inCart = useCart(useShallow((s) => Object.fromEntries(s.lines.map((l) => [l.key, l.qty]))))
   const add = useCart((s) => s.add)
   const setQty = useCart((s) => s.setQty)
   const remove = useCart((s) => s.remove)
+
+  const [all, setAll] = useState(false)
+  const list = services.data ?? []
+  const shown = list.filter((v, i) => !phone || all || i < FIRST || inCart[v.id] !== undefined)
 
   const minus = (id: string, qty: string) => {
     const next = Number(qty) > 1 ? addQty(qty, -1) : null
@@ -42,14 +57,14 @@ export function LabServicesPanel({ register, onAdded }: { register: Register; on
             <div key={i} className="h-14 animate-pulse rounded-lg bg-line-soft" />
           ))}
         </div>
-      ) : (services.data ?? []).length === 0 ? (
+      ) : list.length === 0 ? (
         <p className="text-xs text-muted">
           Laboratoriya xizmati topilmadi (Katalog → Laboratoriya bo'limida qo'shiladi).
         </p>
       ) : (
-        <ScrollArea className="max-h-[60dvh] overflow-y-auto">
+        <ScrollArea className={phone ? '' : 'max-h-[60dvh] overflow-y-auto'}>
         <ul className="grid grid-cols-2 gap-2">
-          {(services.data ?? []).map((v) => {
+          {shown.map((v) => {
             const qty = inCart[v.id]
             const on = qty !== undefined
             return (
@@ -95,6 +110,11 @@ export function LabServicesPanel({ register, onAdded }: { register: Register; on
             )
           })}
         </ul>
+        {shown.length < list.length && (
+          <Button variant="ghost" onClick={() => setAll(true)}>
+            Yana {list.length - shown.length} ta xizmat
+          </Button>
+        )}
         </ScrollArea>
       )}
     </section>

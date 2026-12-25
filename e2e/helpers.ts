@@ -164,6 +164,32 @@ export async function cancelOpenCounts(baseURL: string) {
  * number, undefined = never in stock; `failOnce`: the page at this offset is refused the first time. Returns the
  * offsets asked for.
  */
+/** The customer's exams as the server would list them: two for this sale's eyes, each with its own state. */
+export async function fakeExams(page: Page, exams: { day: string; sph: string; order?: boolean; draft?: boolean }[]) {
+  await page.route('**/api/v1/customers/*/exams', (route) =>
+    route.fulfill({
+      json: exams.map((e, i) => ({
+        id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+        number: `EX-SINOV-${i + 1}`,
+        customer_id: '00000000-0000-4000-8000-0000000000aa',
+        branch_id: '00000000-0000-4000-8000-0000000000bb',
+        order_id: e.order ? '00000000-0000-4000-8000-0000000000cc' : null,
+        exam_at: `${e.day}T06:00:00Z`,
+        diagnosis_type: 'retsept',
+        status: e.draft ? 'draft' : 'confirmed',
+        recommendation: null,
+        optometrist_name: 'Sinov Optometrist',
+        eyes: [
+          { eye: 'OD', sph: e.sph, cyl: '-0.50', axis: 90, add_power: '1.50', pd_far: '31.5', va_far: '1.0', dominant: false },
+          { eye: 'OS', sph: '-1.75', cyl: null, axis: null, add_power: '1.50', pd_far: '31.5', dominant: false },
+        ],
+        contact_lenses: [],
+        created_at: `${e.day}T06:00:00Z`,
+      })),
+    }),
+  )
+}
+
 export async function manyProducts(
   page: Page,
   { count, stock, failOnce }: { count: number; stock: (n: number) => string | undefined; failOnce?: number },

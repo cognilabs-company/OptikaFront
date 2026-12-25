@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
-import { adminApi, answerConfirm, login, setStock } from './helpers'
+import { adminApi, answerConfirm, fakeExams, login, setStock } from './helpers'
 
 /** Money actions of an existing order (Kassa → Buyurtmalar): every one opens in a dialog that fits a low monitor. */
 interface Order {
@@ -246,4 +246,15 @@ test("sotuvdan keyin: P chekni ochadi, boshqa bo'limda ochmaydi; Enter yangi sot
   await page.keyboard.press('Enter')
   await expect(page.getByText("Savat bo'sh")).toBeVisible()
   await expect(search).toBeFocused() // ready for the next scan
+})
+
+test("ma'lumotni o'zgartirish: eskiroq bo'sh retsept ham chiqadi, ishlatilganlari chiqmaydi", async ({ page }) => {
+  const o = await paid([['Biotrue', '1']])
+  const used = Array.from({ length: 6 }, (_, i) => ({ day: `2026-12-${20 - i}`, sph: '-3.00', order: true }))
+  await fakeExams(page, [...used, { day: '2026-11-02', sph: '-2.25' }])
+  const detail = await openOrder(page, o.number)
+  await detail.getByRole('button', { name: "Ma'lumotni o'zgartirish" }).click()
+  const group = page.getByRole('dialog').getByRole('group', { name: 'Retseptlar' })
+  await expect(group.getByRole('checkbox')).toHaveCount(1)
+  await expect(group.getByRole('checkbox', { name: 'EX-SINOV-7 · 2 Noyabr 2026 · OD -2,25/-0,50 · OS -1,75' })).toBeEnabled()
 })

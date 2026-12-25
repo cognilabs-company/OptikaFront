@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 
-import { adminApi, answerConfirm, barcodeOf, manyProducts, setCreditHeadroom, setStock, stockQty, sum, USERS } from './helpers'
+import { adminApi, answerConfirm, barcodeOf, fakeExams, manyProducts, setCreditHeadroom, setStock, stockQty, sum, USERS } from './helpers'
 
 /**
  * The cashier's till inside the staff Mini App, on the real backend. Only what needs Telegram is faked: its script,
@@ -603,4 +603,35 @@ test('the shift: cash in, the closing with its report, a new shift, and the old 
   await tab(page, 'Sotuvlar').click()
   await page.getByLabel('Mijoz, telefon yoki chek raqami').fill(sold.number)
   await expect(page.getByRole('list', { name: 'Barcha smenalardan' }).getByRole('listitem')).toHaveCount(1)
+})
+
+test('a prescription: said on the sale when there is one, linked with a tap, silent when there is none', async ({ page }) => {
+  await fakeExams(page, [
+    { day: '2026-12-20', sph: '-3.00', order: true },
+    { day: '2026-11-02', sph: '-2.25' },
+  ])
+  await openTill(page)
+  await addByCode(page, code)
+  const sheet = page.getByRole('dialog')
+  await page.getByRole('button', { name: 'Usta', exact: true }).click()
+  await expect(sheet.getByRole('checkbox')).toHaveCount(0)
+  // no customer yet: the sheet leads to the customer
+  await sheet.getByRole('button', { name: 'Mijozni tanlang' }).click()
+  await sheet.getByPlaceholder('Mijoz: ism yoki telefon...').fill('Gulnora')
+  await sheet.getByRole('button', { name: /Gulnora Saidova/ }).click()
+  await sheet.getByRole('button', { name: 'Tayyor' }).click()
+
+  const strip = page.getByRole('button', { name: /^Retsept/ })
+  await expect(strip).toHaveText('Retsept bor: OD -2,25/-0,50 · OS -1,75')
+  await strip.click()
+  await expect(sheet.getByRole('checkbox')).toHaveCount(1)
+  await sheet.getByRole('listitem').filter({ has: page.getByRole('table') }).click() // anywhere on the card
+  await expect(sheet.getByRole('checkbox')).toBeChecked()
+  await sheet.getByRole('button', { name: 'Batafsil' }).click()
+  await expect(sheet).toContainText('Sinov Optometrist')
+  await expect(sheet.getByRole('link', { name: /chop etish/ })).toHaveCount(0) // it would open outside the app
+  const table = await sheet.getByRole('table').boundingBox()
+  expect((table?.x ?? 0) + (table?.width ?? 999)).toBeLessThan(375) // five columns fit without scrolling sideways
+  await sheet.getByRole('button', { name: 'Tayyor' }).click()
+  await expect(strip).toHaveText('Retsept: OD -2,25/-0,50 · OS -1,75')
 })

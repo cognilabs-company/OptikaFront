@@ -91,6 +91,7 @@ export function CustomerPicker({
           <input
             id={id}
             ref={inputRef}
+            name="customer-search"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Mijoz: ism yoki telefon..."

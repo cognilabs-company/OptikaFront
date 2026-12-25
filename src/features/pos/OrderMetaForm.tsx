@@ -12,6 +12,7 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { Alert, Button, Checkbox, FIELD, LABEL, TextAreaField } from '@/components/ui'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
+import { examDay, isFree, rxText } from '@/features/pos/usePrescriptions'
 import { formatMoney } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { useDebounce } from '@/lib/useDebounce'
@@ -47,6 +48,7 @@ export function OrderMetaForm({
   const initialExamIds = order.exams.map((e) => e.id)
   const [examIds, setExamIds] = useState<string[]>(initialExamIds)
   const customerExams = useCustomerExams(customerId || null)
+  const linkable = (customerExams.data ?? []).filter((e) => isFree(e, order.id) || examIds.includes(e.id))
   const [custQuery, setCustQuery] = useState('')
   const debouncedCust = useDebounce(custQuery.trim(), 300)
   const custSearch = useCustomerSearch(debouncedCust)
@@ -239,27 +241,21 @@ export function OrderMetaForm({
           )}
         </div>
 
-        {customerId && customerExams.data && customerExams.data.length > 0 && (
+        {customerId && linkable.length > 0 && (
           <fieldset className="flex flex-col gap-2 rounded-md border border-line-soft p-3">
             <legend className={`px-1 ${LABEL}`}>Retseptlar</legend>
-            {customerExams.data.slice(0, 5).map((ex) => {
-              const checked = examIds.includes(ex.id)
-              const elsewhere = ex.order_id !== null && ex.order_id !== order.id
-              const disabled = (elsewhere || ex.status !== 'confirmed') && !checked
-              return (
-                <Checkbox
-                  key={ex.id}
-                  label={`${ex.number}${elsewhere ? ' (boshqa buyurtmada)' : ex.status !== 'confirmed' ? ' (tasdiqlanmagan)' : ''}`}
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={(e) =>
-                    setExamIds((prev) =>
-                      e.target.checked ? [...new Set([...prev, ex.id])] : prev.filter((x) => x !== ex.id),
-                    )
-                  }
-                />
-              )
-            })}
+            {linkable.map((ex) => (
+              <Checkbox
+                key={ex.id}
+                label={[ex.number, examDay(ex), rxText(ex)].filter(Boolean).join(' · ')}
+                checked={examIds.includes(ex.id)}
+                onChange={(e) =>
+                  setExamIds((prev) =>
+                    e.target.checked ? [...new Set([...prev, ex.id])] : prev.filter((x) => x !== ex.id),
+                  )
+                }
+              />
+            ))}
           </fieldset>
         )}
 

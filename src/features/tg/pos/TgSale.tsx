@@ -8,6 +8,7 @@ import { checkoutKey, useAvailability } from '@/api/pos'
 import type { Register, Variant } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
 import {
+  IconChevronRight,
   IconClock,
   IconClose,
   IconEdit,
@@ -33,6 +34,7 @@ import { lineDiscount, lineGross } from '@/features/pos/discount'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
 import { PrescriptionPanel } from '@/features/pos/PrescriptionPanel'
 import { useCheckout } from '@/features/pos/useCheckout'
+import { rxText, usePrescriptions } from '@/features/pos/usePrescriptions'
 import { useProductSearch } from '@/features/pos/useProductSearch'
 import { formatMoney, formatQty } from '@/lib/format'
 import { addQty, QTY } from '@/lib/money'
@@ -54,6 +56,7 @@ export function TgSale() {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const setNote = useCart((s) => s.setNote)
   const canDiscount = useCanDiscount(register)
+  const prescriptions = usePrescriptions()
   const labIds = useLabServiceIds(register.branch_id)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
   const searching = text.trim() !== ''
@@ -102,6 +105,7 @@ export function TgSale() {
           </fieldset>
           {lines.length > 0 && (
             <footer className="flex flex-col gap-2.5 border-t border-line bg-surface px-4 pt-2.5 pb-3">
+              <RxStrip {...prescriptions} disabled={busy} onClick={() => setSheet('rx')} />
               <div className="flex gap-1.5" role="group" aria-label="Sotuv ma'lumotlari">
                 <Tool icon={<IconUser size={19} />} label={customer ? firstWord(customer.full_name) : 'Mijoz'} on={customer !== null} disabled={busy} onClick={() => setSheet('customer')} />
                 {canDiscount && (
@@ -149,8 +153,8 @@ export function TgSale() {
       >
         <ReceiptDiscount touch gross={sale.gross} discount={sale.discount} validCart={sale.allValid} />
       </Modal>
-      <Modal open={sheet === 'rx'} onClose={close} title="Usta, shifokor va retsept" footer={<Done onClick={close} />}>
-        <PrescriptionPanel register={register} bare />
+      <Modal open={sheet === 'rx'} onClose={close} title={prescriptions.free.length > 0 ? 'Retsept, usta va shifokor' : 'Usta, laboratoriya va shifokor'} footer={<Done onClick={close} />}>
+        <PrescriptionPanel register={register} phone onPickCustomer={() => setSheet('customer')} />
       </Modal>
       <Modal open={sheet === 'note'} onClose={close} title="Sotuvga izoh" footer={<Done onClick={close} />}>
         <TextAreaField
@@ -182,6 +186,34 @@ const Done = ({ onClick }: { onClick: () => void }) => (
     Tayyor
   </Button>
 )
+
+/** Only when the customer has a prescription: "there is one" until it is linked, then its numbers. */
+function RxStrip({
+  chosen,
+  offer,
+  disabled,
+  onClick,
+}: Pick<ReturnType<typeof usePrescriptions>, 'chosen' | 'offer'> & { disabled: boolean; onClick: () => void }) {
+  const exam = chosen[0] ?? offer
+  if (!exam) return null
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex min-h-11 w-full touch-manipulation items-center gap-2 rounded-md border px-3 text-left text-sm active:bg-coat-tint disabled:opacity-50 ${
+        offer ? 'border-coat-tint text-coat-strong' : 'border-coat bg-coat-soft text-ink'
+      }`}
+    >
+      <IconGlasses size={17} className="shrink-0 text-coat" />
+      <span className="min-w-0 flex-1 truncate font-medium tabular-nums">
+        {offer ? 'Retsept bor' : 'Retsept'}: {rxText(exam) || exam.number}
+        {chosen.length > 1 && ` +${chosen.length - 1}`}
+      </span>
+      <IconChevronRight size={16} className="shrink-0 text-coat" />
+    </button>
+  )
+}
 
 function Tool({
   icon,
