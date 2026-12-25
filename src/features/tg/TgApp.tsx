@@ -49,7 +49,7 @@ function Gate() {
       <TgMessage
         icon={<IconUser size={24} />}
         title={errorMessage(me.error)}
-        text="Kodni botga yuborgach, shu yerga qaytib tekshiring."
+        text="Botda Start bosib, telefon raqamingizni ulashing yoki menejer bergan kodni yuboring. Keyin shu yerda tekshiring."
         action={
           <Button size="lg" loading={me.isFetching} onClick={() => void me.refetch()}>
             Qayta tekshirish

@@ -208,7 +208,7 @@ export function CustomerForm({
           value={draft.lang}
           onChange={(v) => set('lang', v as Lang)}
           options={Object.entries(LANG_LABEL).map(([value, label]) => ({ value, label }))}
-          hint="Telegram va SMS xabarlari shu tilda ketadi"
+          hint="SMS xabarlari shu tilda ketadi"
         />
         {withCredit && (
           <AmountField

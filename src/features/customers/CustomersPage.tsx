@@ -11,6 +11,7 @@ import { IconPlus, IconSearch, IconUsers } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { isIsoDate } from '@/lib/dates'
+import { CUSTOMER_BOT } from '@/lib/features'
 import { formatMoney } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { toast } from '@/lib/toast'
@@ -105,7 +106,7 @@ export function CustomersPage() {
                 <th className={TH}>Telefon</th>
                 <th className={`${TH} ${NUM}`}>Yoshi</th>
                 <th className={`${TH} ${NUM}`}>Nasiya limiti</th>
-                <th className={TH}>Telegram</th>
+                {CUSTOMER_BOT && <th className={TH}>Telegram</th>}
               </tr>
             </thead>
             <tbody>
@@ -128,9 +129,11 @@ export function CustomersPage() {
                   </td>
                   <td className={`${TD} ${NUM}`}>{c.age ?? '—'}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(c.credit_limit)}</td>
-                  <td className={TD}>
-                    {c.telegram_chat_id != null ? <Badge tone="ok">Ulangan</Badge> : <Badge tone="muted">Ulanmagan</Badge>}
-                  </td>
+                  {CUSTOMER_BOT && (
+                    <td className={TD}>
+                      {c.telegram_chat_id != null ? <Badge tone="ok">Ulangan</Badge> : <Badge tone="muted">Ulanmagan</Badge>}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -60,7 +60,7 @@ export function NotificationsPage() {
         <EmptyState
           icon={<IconInbox size={22} />}
           title="Xabar yo'q"
-          hint="Mijozlarga yuborilgan Telegram va SMS xabarlar shu yerda ko'rinadi."
+          hint="Mijozlarga yuborilgan SMS va xodimlarga yuborilgan Telegram xabarlar shu yerda ko'rinadi."
         />
       )}
       {page && page.items.length > 0 && (

@@ -37,6 +37,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from '@/features/exams/labels'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { CUSTOMER_BOT } from '@/lib/features'
 import { formatDate, formatMoney, formatDateTimeShort } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { isDecimal, normalizeAmount } from '@/lib/money'
@@ -77,7 +78,7 @@ export function CustomerPage() {
           customer.data && (
             <span className="inline-flex flex-wrap items-center gap-2">
               {customer.data.phone && <a href={`tel:${customer.data.phone}`}>{formatPhone(customer.data.phone)}</a>}
-              {customer.data.telegram_chat_id != null && <Badge tone="ok">Telegram ulangan</Badge>}
+              {CUSTOMER_BOT && customer.data.telegram_chat_id != null && <Badge tone="ok">Telegram ulangan</Badge>}
               {!customer.data.is_active && <Badge tone="muted">nofaol</Badge>}
             </span>
           )

@@ -13,7 +13,7 @@ export function CrmLayout() {
   const tabs = TABS.filter((t) => hasAnyPerm(me, t.perms))
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <PageHeader title="Call-center" subtitle="Kontakt linza eslatmalari, xabarlar va bot savol-javoblari" />
+      <PageHeader title="Call-center" subtitle="Kontakt linza eslatmalari va mijozlarga xabarlar" />
       <LinkTabs label="Call-center bo'limlari" tabs={tabs} />
       <Outlet />
     </div>

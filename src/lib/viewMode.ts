@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { useMe } from '@/api/auth'
+import { CUSTOMER_BOT } from '@/lib/features'
 
 /**
  * "To'liq" (full) shows what the client actually works with; "Demo" shows every page.
@@ -14,7 +15,8 @@ export type ViewMode = 'full' | 'demo'
 export const HIDDEN_IN_FULL: readonly { path: string; label: string; why: string }[] = [
   { path: '/purchase/customs', label: 'Xarid → ГТД (bojxona)', why: "Odoo'da 0 ta deklaratsiya: import qilinmaydi" },
   { path: '/catalog/pricelists', label: "Katalog → Narxlar ro'yxati", why: "Odoo'da faqat \"Default\", bitta narx" },
-  { path: '/crm/faq', label: 'Call-center → Savol-javob (FAQ)', why: "Odoo'da FAQ 0 ta" },
+  // without the customers' bot the page is off in both modes
+  ...(CUSTOMER_BOT ? [{ path: '/crm/faq', label: 'Call-center → Savol-javob (FAQ)', why: "Odoo'da FAQ 0 ta" }] : []),
   { path: '/accounting/statement', label: 'Buxgalteriya → Akt sverki', why: "Odoo'da 0 marta ishlatilgan" },
   { path: '/accounting/rates', label: 'Buxgalteriya → Valyuta kurslari', why: "hammasi so'mda, kurs avtomatik keladi" },
   {

@@ -9,6 +9,7 @@ import { Alert, Badge, Button } from '@/components/ui'
 import { copyText } from '@/lib/clipboard'
 import { confirmAction } from '@/lib/confirm'
 import { formatDateTime } from '@/lib/format'
+import { formatPhone } from '@/lib/phone'
 import { toast } from '@/lib/toast'
 
 export function BotBadge({ linked }: { linked: boolean }) {
@@ -16,7 +17,8 @@ export function BotBadge({ linked }: { linked: boolean }) {
 }
 
 /**
- * Links an employee to the Telegram bot: a one-time code (and a link / QR when the server knows the bot's name).
+ * Links an employee to the Telegram bot. Mostly they do it themselves, by sharing the phone number on their card; the
+ * code is for the rest (no number, another Telegram, unlinked by a manager): a one-time code (and a link / QR when the server knows the bot's name).
  * The code lives only in this dialog. The page refetches the employee while it is open, so the dialog itself says
  * when the employee has used the code.
  */
@@ -36,7 +38,7 @@ export function EmployeeBotDialog({ employee, onClose }: { employee: Employee; o
   const disconnect = async () => {
     const ok = await confirmAction({
       title: 'Botdan uzilsinmi?',
-      message: `${employee.full_name} botdan foydalana olmaydi va xabar olmaydi. Keyin yangi kod bilan qayta ulash mumkin.`,
+      message: `${employee.full_name} botdan foydalana olmaydi va xabar olmaydi. Telefon raqami bilan o'zi qayta ulana olmaydi: buning uchun yangi kod kerak bo'ladi.`,
       confirmLabel: 'Botdan uzish',
       tone: 'danger',
     })
@@ -77,14 +79,18 @@ export function EmployeeBotDialog({ employee, onClose }: { employee: Employee; o
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <BotBadge linked={linked} />
-          {!code && !used && (
+          {!code && !used && employee.is_active && (
             <p className="text-sm text-muted">
-              {linked ? "Xodim Telegram akkauntini almashtirgan bo'lsa, yangi kod bering." : 'Kod oling va uni xodimga bering.'}
+              {linked
+                ? "Xodim Telegram akkauntini almashtirgan bo'lsa, yangi kod bering."
+                : employee.phone
+                  ? `Xodim botda Start bosib, ${formatPhone(employee.phone)} raqamini ulashsa, o'zi ulanadi. Bo'lmasa, kod bering.`
+                  : "Kartada telefon raqami yo'q: raqamni yozib qo'ying yoki kod bering."}
             </p>
           )}
         </div>
         {!employee.is_active && <Alert tone="warn">Xodim faol emas: kod berish uchun avval uni faollashtiring.</Alert>}
-        {used && <Alert tone="ok">Xodim kodni ishlatdi va botga ulandi.</Alert>}
+        {used && <Alert tone="ok">Xodim botga ulandi.</Alert>}
         {code && <CodePanel code={code} />}
       </div>
     </Modal>

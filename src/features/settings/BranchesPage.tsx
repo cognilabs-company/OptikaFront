@@ -6,6 +6,7 @@ import { IconBuilding, IconEdit, IconPlus } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, TextField } from '@/components/ui'
+import { CUSTOMER_BOT } from '@/lib/features'
 import { showInvalid, without } from '@/lib/formFeedback'
 import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
@@ -67,7 +68,7 @@ export function BranchesPage() {
                     <span className="flex flex-wrap gap-1">
                       <Badge tone={b.is_active ? 'ok' : 'muted'}>{b.is_active ? 'Faol' : 'Nofaol'}</Badge>
                       {b.is_hub && <Badge tone="coat">Hub</Badge>}
-                      {b.show_in_bot && <Badge>Botda</Badge>}
+                      {CUSTOMER_BOT && b.show_in_bot && <Badge>Botda</Badge>}
                     </span>
                   </td>
                   <td className={`${TD} ${NUM}`}>{b.warehouses?.length ?? 0}</td>
@@ -166,7 +167,9 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
       <TextField label="Ish vaqti" value={v.working_hours} onChange={(e) => set('working_hours', e.target.value)} error={fe.working_hours} hint="Masalan: 09:00–20:00, dushanba–yakshanba" />
       <div className="flex flex-col gap-2">
         <Checkbox label="Hub (markaziy filial)" checked={v.is_hub} onChange={(e) => set('is_hub', e.target.checked)} />
-        <Checkbox label="Telegram botda ko'rsatilsin" checked={v.show_in_bot} onChange={(e) => set('show_in_bot', e.target.checked)} />
+        {CUSTOMER_BOT && (
+          <Checkbox label="Telegram botda ko'rsatilsin" checked={v.show_in_bot} onChange={(e) => set('show_in_bot', e.target.checked)} />
+        )}
         {branch && <Checkbox label="Faol" checked={v.is_active} onChange={(e) => set('is_active', e.target.checked)} />}
       </div>
     </FormModal>

@@ -12,6 +12,7 @@ import { IconPhone, IconSearch } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { CALL_STATUS_LABEL, CALL_STATUS_TONE } from '@/features/customers/labels'
+import { CUSTOMER_BOT } from '@/lib/features'
 import { formatDate, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
@@ -100,7 +101,7 @@ export function LensesPage() {
                 <th className={TH}>Mahsulot</th>
                 <th className={`${TH} ${NUM}`}>Qolgan kun</th>
                 <th className={TH}>Tugaydi</th>
-                <th className={TH}>Telegram</th>
+                {CUSTOMER_BOT && <th className={TH}>Telegram</th>}
                 <th className={TH}>Omborda</th>
                 <th className={TH}>Qo'ng'iroq</th>
                 {canCall && (
@@ -136,7 +137,7 @@ export function LensesPage() {
                   </td>
                   <td className={`${TD} ${NUM} ${daysTone(l.days_left)}`}>{l.days_left}</td>
                   <td className={`${TD} whitespace-nowrap`}>{formatDate(l.expiry_date)}</td>
-                  <td className={TD}>{l.telegram ? <Badge tone="ok">Ulangan</Badge> : <Badge tone="muted">Yo'q</Badge>}</td>
+                  {CUSTOMER_BOT && <td className={TD}>{l.telegram ? <Badge tone="ok">Ulangan</Badge> : <Badge tone="muted">Yo'q</Badge>}</td>}
                   <td className={TD}>
                     {Number(l.in_stock_qty) > 0 ? (
                       <Badge tone="ok">Bor: {formatQty(l.in_stock_qty)}</Badge>

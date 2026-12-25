@@ -49,7 +49,7 @@ async function open(page: Page, init: Partial<Mock> = {}): Promise<Mock> {
     const items = [
       card('1', 'Usta Aliyev', 'master', bot),
       card('2', 'Usta Nofaol', 'master', { ...bot, is_active: false }),
-      card('3', 'Sotuvchi Karimova', 'seller', { telegram_linked: false }),
+      card('3', 'Sotuvchi Karimova', 'seller', { telegram_linked: false, phone: '+998901112233' }),
     ]
     return route.fulfill({ json: { items, total: items.length, limit: 50, offset: 0 } })
   })
@@ -91,7 +91,7 @@ test("ulanmagan xodim: kod, havola va QR; xodim kodni ishlatsa oyna o'zi biladi"
   await expect(dialog.getByTestId('bot-code')).toHaveText('WXYZ-7KLM')
 
   m.linked = true // the employee sends the code to the bot
-  await expect(dialog.getByText('Xodim kodni ishlatdi va botga ulandi.')).toBeVisible({ timeout: 15_000 })
+  await expect(dialog.getByText('Xodim botga ulandi.')).toBeVisible({ timeout: 15_000 })
   await expect(dialog.getByTestId('bot-code')).toHaveCount(0)
   await expect(row.getByText('Botga ulangan')).toBeVisible()
 })
@@ -117,6 +117,16 @@ test("server rad etsa (422) sababi oynada ko'rinadi; nofaol xodimga kod berilmay
   const inactive = await openBot(page, 'Usta Nofaol')
   await expect(inactive.getByText(/Xodim faol emas: kod berish uchun/)).toBeVisible()
   await expect(inactive.getByRole('button', { name: 'Botga ulash' })).toBeDisabled()
+})
+
+test("ulanmagan xodim: raqami bo'lsa o'zi ulanishi aytiladi, bo'lmasa raqam yoki kod so'raladi", async ({ page }) => {
+  await open(page)
+  const seller = await openBot(page, 'Sotuvchi Karimova')
+  await expect(seller.getByText(/Start bosib, .*90\s111\s22\s33 raqamini ulashsa/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(seller).toHaveCount(0)
+  const master = await openBot(page)
+  await expect(master.getByText(/Kartada telefon raqami yo'q/)).toBeVisible()
 })
 
 test("ulangan xodim: yangi kod va botdan uzish so'rab bajariladi", async ({ page }) => {
