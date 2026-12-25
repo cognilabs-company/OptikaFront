@@ -1,5 +1,5 @@
 import { errorMessage } from '@/api/errors'
-import { useTgBalance } from '@/api/tg'
+import { sellCards, useTgBalance } from '@/api/tg'
 import { Card, CardHeader, ErrorState, SkeletonRows } from '@/components/ui'
 import { formatMoney } from '@/lib/format'
 
@@ -22,6 +22,10 @@ export function TgBalancePage() {
           <Card className="p-4">
             <p className="text-sm text-muted">Olishingiz mumkin</p>
             <p className="mt-1 text-3xl font-bold tracking-tight text-ink tabular-nums">{formatMoney(b.balance)}</p>
+            {/* the server counts a seller's share at night, a master's at once */}
+            {sellCards(me).length > 0 && (
+              <p className="mt-2 text-sm text-muted">Sotuvdan ulushingiz har kecha hisoblanadi: bugungi sotuvlar ertaga qo'shiladi.</p>
+            )}
           </Card>
           <Card>
             <dl className="divide-y divide-line-soft text-sm">

@@ -36,11 +36,14 @@ export function SessionView({
   session,
   onPay,
   onGoToSale,
+  phone = false,
 }: {
   register: Register
   session: Session
   onPay: (orderId: string) => void
   onGoToSale: () => void
+  /** The cashier's own phone: the closing comes last, and it says that the shop's computer is closed with it */
+  phone?: boolean
 }) {
   const me = useMe().data
   const summary = useSessionSummary(session.id)
@@ -80,9 +83,9 @@ export function SessionView({
           </div>
         </Card>
       </div>
-      <div className="flex min-w-0 flex-col gap-3 max-md:order-first">
+      <div className={`flex min-w-0 flex-col gap-3 ${phone ? '' : 'max-md:order-first'}`}>
         <DraftList register={register} session={session} onPay={onPay} onGoToSale={onGoToSale} />
-        {canManage && <CloseForm register={register} session={session} />}
+        {canManage && <CloseForm register={register} session={session} phone={phone} />}
       </div>
       <Modal
         open={moving !== null}
@@ -144,7 +147,29 @@ function CashCard({ cash, onMove }: { cash: string | undefined; onMove: (directi
   )
 }
 
-const CELL = 'h-7 border-b border-line-soft px-3 py-0.5 [@media(min-height:800px)]:h-8 [@media(min-height:900px)]:h-10'
+/** The Z report of the shift just closed, until the cashier has read it. */
+export function ClosedShift({ z, onDone }: { z: SessionSummary; onDone: () => void }) {
+  return (
+    <Card className="mx-auto flex w-full max-w-md flex-col gap-4 p-4" aria-labelledby="z-title">
+      <h2 id="z-title" className="text-lg font-semibold text-ink">
+        Smena yopildi: {z.session.number} <span className="whitespace-nowrap">(Z-hisobot)</span>
+      </h2>
+      <SummaryTable s={z} />
+      <Button onClick={onDone} autoFocus>
+        Tushunarli
+      </Button>
+    </Card>
+  )
+}
+
+/**
+ * Each row shares its width by itself (flex), so the longest sum does not squeeze every label: nothing scrolls sideways
+ * on a phone. A flex table loses its meaning for screen readers, hence the roles written out below.
+ */
+const ROW =
+  'flex min-h-7 items-center justify-between gap-3 border-b border-line-soft px-3 py-1 last:border-b-0 [@media(min-height:800px)]:min-h-8 [@media(min-height:900px)]:min-h-10'
+
+const NOTE = 'Farq sababi' // free text: it wraps, a sum never does
 
 const EXPECTED = 'Kutilgan naqd' // the figure the closing is checked against: it stands out
 
@@ -163,7 +188,7 @@ export function SummaryTable({ s }: { s: SessionSummary }) {
   ]
   if (s.session.opening_diff !== null && toTiyin(s.session.opening_diff) !== 0n) {
     rows.push(['Ochilishdagi farq', formatMoney(s.session.opening_diff)])
-    if (s.session.opening_note) rows.push(['Farq sababi', s.session.opening_note])
+    if (s.session.opening_note) rows.push([NOTE, s.session.opening_note])
   }
   rows.push([EXPECTED, formatMoney(s.expected_cash)])
   if (s.session.counted_cash !== null) rows.push(['Sanalgan naqd', formatMoney(s.session.counted_cash)])
@@ -172,14 +197,23 @@ export function SummaryTable({ s }: { s: SessionSummary }) {
   if (s.session.left_cash !== null) rows.push(['Kassada qoldi', formatMoney(s.session.left_cash)])
   return (
     <ScrollArea className={`${WRAP} relative`}>
-      <table className="w-full min-w-64 text-sm tabular-nums">
-        <tbody className="[&>tr:last-child>*]:border-b-0">
+      <table role="table" className="block text-sm tabular-nums">
+        <tbody role="rowgroup" className="block">
           {rows.map(([k, v]) => (
-            <tr key={k} className={k === EXPECTED ? 'bg-coat-soft' : undefined}>
-              <th scope="row" className={`${CELL} text-left font-normal whitespace-pre ${k === EXPECTED ? 'text-coat-strong' : 'text-muted'}`}>
+            <tr key={k} role="row" className={`${ROW} ${k === EXPECTED ? 'bg-coat-soft' : ''}`}>
+              <th
+                scope="row"
+                role="rowheader"
+                className={`min-w-0 text-left font-normal wrap-anywhere whitespace-pre-wrap ${k === EXPECTED ? 'text-coat-strong' : 'text-muted'}`}
+              >
                 {k}
               </th>
-              <td className={`${CELL} ${NUM} ${k === EXPECTED ? 'text-base font-bold text-coat-strong' : 'font-medium text-ink'}`}>{v}</td>
+              <td
+                role="cell"
+                className={`${NUM} ${k === NOTE ? 'min-w-0 wrap-anywhere' : 'shrink-0 whitespace-nowrap'} ${k === EXPECTED ? 'text-base font-bold text-coat-strong' : 'font-medium text-ink'}`}
+              >
+                {v}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -252,7 +286,7 @@ function offBy(counted: bigint, expected: string): string | null {
  * Both sums are ready: the counted cash follows what the shift expects until the cashier types their own count, and
  * nothing stays in the drawer. What is not left there goes to the safe by itself.
  */
-function CloseForm({ register: reg, session }: { register: Register; session: Session }) {
+function CloseForm({ register: reg, session, phone }: { register: Register; session: Session; phone: boolean }) {
   const summary = useSessionSummary(session.id)
   const expected = summary.data?.expected_cash
   const showClosed = usePosUi((s) => s.showClosed)
@@ -289,9 +323,10 @@ function CloseForm({ register: reg, session }: { register: Register; session: Se
     const diff = offBy(toTiyin(cash), now.data.expected_cash)
     const diffText = diff ? ` Naqd kutilganidan ${diff}: ${diff.endsWith('kam') ? 'kamomad' : 'ortiqcha'} bo'lib yoziladi.` : ''
     const unsaved = useCart.getState().lines.length > 0 ? " Savatda to'lanmagan mahsulotlar bor, ular o'chadi." : ''
+    const both = phone ? ' Smena kompyuterdagi kassada ham yopiladi.' : ''
     const ok = await confirmAction({
       title: `${session.number} smenasini yopasizmi?`,
-      message: `Seyfga ${formatMoney(fromTiyin(handed))} topshiriladi, kassada ${formatMoney(v.left_cash)} qoladi.${diffText} Yopilgach, bu smenada sotuv qilib bo'lmaydi.${unsaved}`,
+      message: `Seyfga ${formatMoney(fromTiyin(handed))} topshiriladi, kassada ${formatMoney(v.left_cash)} qoladi.${diffText} Yopilgach, bu smenada sotuv qilib bo'lmaydi.${both}${unsaved}`,
       confirmLabel: 'Ha, yopish',
       tone: 'danger',
     })

@@ -64,7 +64,7 @@ export function CustomerPicker({
             Olib tashlash
           </Button>
         </div>
-        <DebtPanel key={customer.id} customer={customer} register={register} session={session} />
+        <DebtPanel key={customer.id} customerId={customer.id} register={register} session={session} />
         {preorderCount > 0 && (
           <button
             type="button"

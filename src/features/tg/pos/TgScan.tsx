@@ -8,6 +8,7 @@ import { formatMoney, formatQty } from '@/lib/format'
 import { sumQtys } from '@/lib/money'
 
 import { type ReadCode, barcodeReader } from './barcode'
+import { restCamera, takeCamera } from './camera'
 import { useAddByCode } from './useAddByCode'
 import { useBack, useTgPos } from './useTgPos'
 
@@ -17,7 +18,7 @@ const SAME_CODE_MS = 1_500
 
 function cameraProblem(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
-  if (name === 'NotAllowedError') return "Kameraga ruxsat berilmagan. Telefon sozlamalarida Telegram'ga kamera ruxsatini bering."
+  if (name === 'NotAllowedError') return "Kameraga ruxsat berilmagan. Qayta urinib, ruxsat bering. So'ralmasa, kamerani bot profilida yoki telefon sozlamalarida Telegram uchun yoqing."
   if (name === 'NotFoundError' || !('mediaDevices' in navigator)) return 'Bu qurilmada kamera topilmadi.'
   return "Kamerani ochib bo'lmadi. Qayta urinib ko'ring yoki mahsulotni nomi bilan qidiring."
 }
@@ -29,7 +30,7 @@ export function TgScan() {
   const leave = () => void navigate('/tg-staff/pos', { replace: true })
   useBack(true, leave)
   const video = useRef<HTMLVideoElement>(null)
-  const seen = useRef<{ code: string; at: number } | null>(null)
+  const seen = useRef(new Map<string, number>()) // code → when it was last in the picture
   const [state, setState] = useState<'starting' | 'on' | { problem: string }>('starting')
   const [tries, setTries] = useState(0)
   const add = useAddByCode(register)
@@ -38,14 +39,14 @@ export function TgScan() {
 
   const onCode = useEffectEvent((code: string) => {
     const now = Date.now()
-    const again = seen.current?.code === code && now - seen.current.at < SAME_CODE_MS
-    seen.current = { code, at: now }
-    if (!again && !add.isPending) add.mutate(code)
+    const last = seen.current.get(code)
+    seen.current.set(code, now)
+    // not held back by the product before it: on slow internet its answer may still be on the way
+    if (last === undefined || now - last >= SAME_CODE_MS) add.mutate(code)
   })
 
   useEffect(() => {
     let stopped = false
-    let stream: MediaStream | null = null
     let timer = 0
     const look = async (read: ReadCode) => {
       if (stopped) return
@@ -58,19 +59,9 @@ export function TgScan() {
     }
     const start = async () => {
       try {
-        const [media, read] = await Promise.all([
-          navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          }),
-          barcodeReader(),
-        ])
-        stream = media
+        const [media, read] = await Promise.all([takeCamera(), barcodeReader()])
         const v = video.current
-        if (stopped || !v) {
-          media.getTracks().forEach((t) => t.stop())
-          return
-        }
+        if (stopped || !v) return
         v.srcObject = media
         await v.play()
         setState('on')
@@ -83,7 +74,7 @@ export function TgScan() {
     return () => {
       stopped = true
       window.clearTimeout(timer)
-      stream?.getTracks().forEach((t) => t.stop())
+      restCamera()
     }
   }, [tries])
 

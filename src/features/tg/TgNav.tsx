@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 
 import { sellCards, type TgMe } from '@/api/tg'
-import { IconCart, IconClock, IconReceipt, IconWallet, IconWrench } from '@/components/icons'
+import { IconCart, IconClock, IconReceipt, IconRegister, IconWallet, IconWrench } from '@/components/icons'
 
 /** The fixed bar at the bottom: only what this employee does. One place to go = no bar. */
 export function TgNav({ me, waiting = 0 }: { me: TgMe; waiting?: number }) {
@@ -12,6 +12,7 @@ export function TgNav({ me, waiting = 0 }: { me: TgMe; waiting?: number }) {
           { to: '/tg-staff/pos', label: 'Sotuv', icon: IconCart, count: 0 },
           { to: '/tg-staff/pos/held', label: 'Kutishda', icon: IconClock, count: waiting },
           { to: '/tg-staff/pos/sales', label: 'Sotuvlar', icon: IconReceipt, count: 0 },
+          { to: '/tg-staff/pos/shift', label: 'Smena', icon: IconRegister, count: 0 },
         ]
       : []),
     { to: '/tg-staff/balance', label: 'Balans', icon: IconWallet, count: 0 },

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { errorMessage, uncertainMessage } from '@/api/errors'
 import { useOrder, usePayOrder } from '@/api/pos'
@@ -83,7 +83,7 @@ export function TgPay() {
   )
 }
 
-/** Pays an unfinished sale from the list (it may have been started on the till). */
+/** Pays an unfinished sale or the rest of a pre-order (it may have been started on the till). */
 export function TgPayOrder() {
   const { id = '' } = useParams()
   const { register, session } = useTgPos()
@@ -91,7 +91,8 @@ export function TgPayOrder() {
   const order = useOrder(id)
   const pay = usePayOrder(session.id)
   const [paid, setPaid] = useState<Order | null>(null)
-  const toList = () => void navigate('/tg-staff/pos/held', { replace: true })
+  const from = (useLocation().state as { back?: string } | null)?.back ?? '/tg-staff/pos/held'
+  const toList = () => void navigate(from, { replace: true })
   const o = order.data
 
   if (paid) return <TgPaid order={paid} onNext={() => void navigate('/tg-staff/pos', { replace: true })} />
@@ -102,7 +103,8 @@ export function TgPayOrder() {
       </PayScreen>
     )
   // paid or cancelled on the till meanwhile: never take the money again
-  if (o.status !== 'draft' && !pay.isPending)
+  const unpaid = o.status === 'draft' || o.status === 'preorder_open' || o.status === 'preorder_ready'
+  if (!unpaid && !pay.isPending)
     return (
       <PayScreen busy={false} onBack={toList}>
         <ErrorState message={o.status === 'paid' ? "Bu sotuv allaqachon to'langan" : 'Bu sotuv bekor qilingan'} />
@@ -177,6 +179,9 @@ function TgPaid({ order, onNext }: { order: Order; onNext: () => void }) {
           <p className="text-sm text-muted">
             Olib ketishda to'lanadi: {formatMoney(toTiyin(order.amount_total) - toTiyin(order.deposit_total))}
           </p>
+        )}
+        {!pre && toTiyin(order.deposit_total) > 0n && (
+          <p className="text-sm text-muted">Shundan oldin olingan depozit: {formatMoney(order.deposit_total)}</p>
         )}
         {!pre && toTiyin(order.due_amount) > 0n && <p className="text-sm font-semibold text-warn">Nasiya: {formatMoney(order.due_amount)}</p>}
         <p className="mt-2 text-sm text-muted">

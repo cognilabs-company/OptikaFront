@@ -15,6 +15,7 @@ import {
   TgSale,
   TgSales,
   TgScan,
+  TgShift,
 } from './lazy'
 import { TgLoadError } from './TgLoadError'
 
@@ -41,6 +42,7 @@ export const tgRoutes: RouteObject = {
         { path: 'pay/:id', element: <TgPayOrder /> },
         { path: 'held', element: <TgHeld /> },
         { path: 'sales', element: <TgSales /> },
+        { path: 'shift', element: <TgShift /> },
       ],
     },
     { path: '*', element: <Navigate to="/tg-staff" replace /> },

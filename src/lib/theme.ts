@@ -23,6 +23,19 @@ export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, current, () => 'light')
 }
 
+/** The theme the person picked here themselves; null = never picked. */
+export function savedTheme(): Theme | null {
+  try {
+    const t = localStorage.getItem(KEY)
+    return t === 'dark' || t === 'light' ? t : null
+  } catch {
+    return null
+  }
+}
+
+/** Runs `onChange` at every switch of the theme, whoever made it. Returns the clean-up. */
+export const watchTheme = subscribe
+
 function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme
   try {

@@ -274,6 +274,7 @@ test("ustaning ikki filiali bo'lsa, ish qatorida filial ko'rinadi; Balans pastki
   await expect(page.getByRole('link', { name: /WJ-1/ })).toContainText('Chilonzor')
   await page.getByRole('navigation', { name: "Bo'limlar" }).getByRole('link', { name: 'Balans' }).click()
   await expect(page.getByText('Olishingiz mumkin')).toBeVisible()
+  await expect(page.getByText("ertaga qo'shiladi")).toHaveCount(0) // a master's share is written at once
 })
 
 test('401 va 403: nima qilish kerakligi yoziladi; ilova ochiq turganda ham', async ({ page }) => {
@@ -317,6 +318,23 @@ test("mavzu Telegram'dan olinadi; barmoq uchun joy yetarli, yonga surilmaydi", a
   await page.getByRole('link', { name: /WJ-1/ }).click()
   await expect(page.getByRole('row', { name: /^OD/ })).toBeVisible()
   await check()
+})
+
+test("mavzu tugmasi: tanlangani saqlanadi, Telegram'niki uni almashtirmaydi", async ({ page }) => {
+  await open(page, { scheme: 'dark' })
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
+  const header = () => page.evaluate('window.__tg.header')
+  const light = page.getByRole('button', { name: "Yorug' mavzuga o'tish" })
+  await expect(light).toBeVisible()
+  const night = await header()
+  await light.click()
+  await expect.poll(theme).toBe('light')
+  await expect.poll(header).not.toBe(night) // Telegram's own bar changes with it
+  await page.evaluate("window.__tg.theme('dark')")
+  expect(await theme()).toBe('light')
+  await page.reload()
+  await expect(page.getByRole('button', { name: "Qorong'i mavzuga o'tish" })).toBeVisible()
+  expect(await theme()).toBe('light')
 })
 
 test('Telegram skripti yuklanmasa: tushunarli xabar', async ({ page }) => {

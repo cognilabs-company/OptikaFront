@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { type ReactNode, useEffect, useState } from 'react'
-import { Navigate, Outlet, useMatch } from 'react-router-dom'
+import { type ReactNode, useEffect } from 'react'
+import { Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
 import { errorMessage } from '@/api/errors'
@@ -13,11 +13,14 @@ import { Select } from '@/components/Select'
 import { EmptyState, ErrorState, PageSpinner } from '@/components/ui'
 import { useCart } from '@/features/pos/cartStore'
 import { OpenSessionForm } from '@/features/pos/OpenSessionForm'
+import { usePosUi } from '@/features/pos/posUi'
+import { ClosedShift } from '@/features/pos/SessionView'
 import { hasPerm } from '@/lib/permissions'
 
 import { guardClose, lockSwipes } from '../telegram'
 import { TgNav } from '../TgNav'
 import { useTgPerson } from '../useTgPerson'
+import { useOpenedTill } from './tillStore'
 import { TgPin } from './TgPin'
 import type { TgPosContext } from './useTgPos'
 
@@ -33,17 +36,19 @@ export function TgPos() {
   )
 }
 
-/** Asked every time the app is opened (kept in memory only): the phone may be in someone else's hands. */
+/** The PIN is asked once each time the app is opened, see `useOpenedTill`. */
 function Lock() {
   const person = useTgPerson()
   const cards = sellCards(person)
-  const [card, setCard] = useState<TgCard | null>(null)
+  const employeeId = useOpenedTill((s) => s.employeeId)
+  const unlock = useOpenedTill((s) => s.unlock)
+  const card = cards.find((c) => c.employee_id === employeeId)
   useEffect(lockSwipes, [])
   if (cards.length === 0) return <Navigate to="/tg-staff" replace />
   if (!card)
     return (
       <Framed>
-        <TgPin cards={cards} onUnlocked={setCard} />
+        <TgPin cards={cards} onUnlocked={(c) => unlock(c.employee_id)} />
       </Framed>
     )
   return <Till card={card} />
@@ -52,10 +57,14 @@ function Lock() {
 function Till({ card }: { card: TgCard }) {
   const me = useMe()
   const registers = useRegisters(me.data ? card.branch_id : undefined)
-  const [chosenId, setChosenId] = useState<string | null>(null)
+  const chosenId = useOpenedTill((s) => s.registerId)
+  const chooseRegister = useOpenedTill((s) => s.chooseRegister)
   const list = registers.data ?? []
   const register = list.find((r) => r.id === chosenId) ?? list[0]
   const session = useOpenSession(register?.id)
+  const closed = usePosUi((s) => s.closed)
+  const dismissClosed = usePosUi((s) => s.dismissClosed)
+  const navigate = useNavigate()
   const failed = [me, registers, session].find((q) => q.isLoadingError)
 
   if (me.data === null)
@@ -86,6 +95,18 @@ function Till({ card }: { card: TgCard }) {
         <PageSpinner />
       </Framed>
     )
+  if (closed?.registerId === register.id)
+    return (
+      <Framed>
+        <ClosedShift
+          z={closed.z}
+          onDone={() => {
+            dismissClosed()
+            void navigate('/tg-staff/pos', { replace: true }) // the next shift starts with a sale
+          }}
+        />
+      </Framed>
+    )
   if (session.data === null)
     return (
       <Framed>
@@ -94,7 +115,7 @@ function Till({ card }: { card: TgCard }) {
             label="Kassa"
             icon={<IconRegister size={16} />}
             value={register.id}
-            onChange={setChosenId}
+            onChange={chooseRegister}
             options={list.map((r) => ({ value: r.id, label: r.name }))}
           />
         )}

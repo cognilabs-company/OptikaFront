@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { UncertainResult, errorMessage } from '@/api/errors'
 import { useCustomerDebt, usePayDebt } from '@/api/pos'
-import type { Customer, Register, Session } from '@/api/types'
+import type { Register, Session } from '@/api/types'
 import { Select } from '@/components/Select'
 import { Alert, Button } from '@/components/ui'
 import { MoneyField } from '@/features/pos/MoneyField'
@@ -12,16 +12,19 @@ import { fromTiyin, isDecimal, normalizeAmount, toInputDecimal, toTiyin } from '
 
 /** The chosen customer's nasiya debt; they can pay it off here, at any till (not tied to one order). */
 export function DebtPanel({
-  customer,
+  customerId,
   register,
   session,
+  startOpen = false,
 }: {
-  customer: Customer
+  customerId: string
   register: Register
   session: Session
+  /** The customer was picked in order to pay: the form is up at once */
+  startOpen?: boolean
 }) {
-  const debt = useCustomerDebt(customer.id)
-  const [open, setOpen] = useState(false)
+  const debt = useCustomerDebt(customerId)
+  const [open, setOpen] = useState(startOpen)
   const [paid, setPaid] = useState<string | null>(null)
   if (debt.isError) return <Alert>{errorMessage(debt.error)}</Alert>
   if (!debt.data) return null
@@ -61,7 +64,7 @@ export function DebtPanel({
           owed={owed}
           register={register}
           session={session}
-          customerId={customer.id}
+          customerId={customerId}
           onDone={(amount) => {
             setOpen(false)
             setPaid(formatMoney(amount))

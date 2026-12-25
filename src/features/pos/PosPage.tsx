@@ -9,7 +9,6 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
   EmptyState,
   PageHeader,
   PageSpinner,
@@ -18,7 +17,7 @@ import { useCart } from "@/features/pos/cartStore";
 import { OpenSessionForm } from "@/features/pos/OpenSessionForm";
 import { usePosUi } from "@/features/pos/posUi";
 import { PosWorkspace } from "@/features/pos/PosWorkspace";
-import { SummaryTable } from "@/features/pos/SessionView";
+import { ClosedShift } from "@/features/pos/SessionView";
 import { confirmAction } from "@/lib/confirm";
 import { useCurrentBranch } from "@/lib/currentBranch";
 import { hasPerm } from "@/lib/permissions";
@@ -169,18 +168,7 @@ export function PosPage() {
         />
       )}
       {closed?.registerId === register.id ? (
-        <Card
-          className="mx-auto flex w-full max-w-md flex-col gap-4 p-4"
-          aria-labelledby="z-title"
-        >
-          <h2 id="z-title" className="text-lg font-semibold text-ink">
-            Smena yopildi: {closed.z.session.number} (Z-hisobot)
-          </h2>
-          <SummaryTable s={closed.z} />
-          <Button onClick={dismissClosed} autoFocus>
-            Tushunarli
-          </Button>
-        </Card>
+        <ClosedShift z={closed.z} onDone={dismissClosed} />
       ) : session.isPending ? (
         <PageSpinner />
       ) : session.isLoadingError ? (

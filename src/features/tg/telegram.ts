@@ -1,5 +1,6 @@
 /** The part of Telegram's WebApp object we use (core.telegram.org/bots/webapps). Loaded only for `/tg-staff`. */
 import { confirmAction } from '@/lib/confirm'
+import { savedTheme, watchTheme } from '@/lib/theme'
 
 interface TelegramWebApp {
   initData: string
@@ -65,12 +66,15 @@ export function loadTelegram(): Promise<void> {
   })
 }
 
-/** Our light/dark tokens follow Telegram's theme (not saved: the ERP keeps its own choice). */
+/** The theme picked with our own button; until one is picked, Telegram's (that one is not saved). */
 function syncTheme() {
+  document.documentElement.dataset.theme = savedTheme() ?? (app()?.colorScheme === 'dark' ? 'dark' : 'light')
+}
+
+/** Telegram's own bar above the app takes the page's colour. */
+function paintHeader() {
   const tg = app()
-  if (!tg) return
-  document.documentElement.dataset.theme = tg.colorScheme === 'dark' ? 'dark' : 'light'
-  if (!supports('6.1')) return
+  if (!tg || !supports('6.1')) return
   const paper = getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim()
   tg.setHeaderColor(paper)
   tg.setBackgroundColor(paper)
@@ -81,10 +85,15 @@ export function startTelegram(): () => void {
   const tg = app()
   if (!tg) return () => undefined
   syncTheme()
+  paintHeader()
   tg.ready()
   tg.expand()
   tg.onEvent('themeChanged', syncTheme)
-  return () => tg.offEvent('themeChanged', syncTheme)
+  const unwatch = watchTheme(paintHeader)
+  return () => {
+    unwatch()
+    tg.offEvent('themeChanged', syncTheme)
+  }
 }
 
 export const closeApp = () => app()?.close()

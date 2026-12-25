@@ -322,14 +322,22 @@ export function useSessionDrafts(sessionId: string) {
   })
 }
 
-/** The shift's orders, newest first, from every device it is open on: was that sale paid before the net went down? */
-export function useSessionOrders(sessionId: string) {
+export interface OrderFeed {
+  session_id?: string
+  branch_id?: string
+  status?: Order['status']
+  q?: string
+}
+
+/** Orders as one growing list, newest first, from every device: the lists on the phone. */
+export function useOrderFeed({ q, ...filter }: OrderFeed) {
+  const params = { ...filter, q: q ? searchText(q) : undefined }
   return useInfiniteQuery({
-    queryKey: [...posKeys.orders, 'session', sessionId] as const,
+    queryKey: [...posKeys.orders, 'feed', params] as const,
     queryFn: async ({ pageParam, signal }) =>
       (
         await api.get<Page<Order>>('/pos/orders', {
-          params: { session_id: sessionId, limit: ORDERS_PAGE, offset: pageParam },
+          params: { ...params, limit: ORDERS_PAGE, offset: pageParam },
           signal,
         })
       ).data,
@@ -621,6 +629,7 @@ export function usePayDebt(sessionId: string, customerId: string) {
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: posKeys.debt(customerId) }),
+        qc.invalidateQueries({ queryKey: ['pos', 'customers-summary'] }), // the list of debtors
         qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
       ]),
   })
