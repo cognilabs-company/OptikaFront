@@ -31,7 +31,7 @@ import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { CancelOrderForm } from '@/features/pos/CancelOrderForm'
 import { DepositForm } from '@/features/pos/DepositForm'
-import { ExamPrintLink } from '@/features/pos/ExamCard'
+import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
 import { PAYMENT_KIND, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
@@ -222,7 +222,7 @@ export function OrderDetail({
       'Retsept',
       <span className="flex flex-wrap gap-x-3">
         {o.exams.map((e) => (
-          <ExamPrintLink key={e.id} exam={e} />
+          <ExamPrintButton key={e.id} exam={e} look="link" />
         ))}
       </span>,
     ])

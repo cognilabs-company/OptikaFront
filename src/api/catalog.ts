@@ -1,7 +1,7 @@
-import { isAxiosError } from 'axios'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
+import { fetchPrintable } from '@/api/printable'
 import type { Page, Schemas } from '@/api/types'
 
 export type ProductFull = Schemas['ProductOut']
@@ -277,20 +277,7 @@ export type LabelFormat = '40x30' | '55x20'
 /** Renders the price labels as an HTML page (the POST only renders, it changes nothing). */
 export function useRenderLabels() {
   return useMutation({
-    mutationFn: async (body: { format: LabelFormat; branch_id: string | null; items: { variant_id: string; copies: number }[] }) => {
-      try {
-        return (await api.post<string>('/catalog/labels', body, { responseType: 'text', transformResponse: (d: string) => d })).data
-      } catch (err) {
-        // the body was kept as text: an error reply is JSON, put it back so errorMessage() can read it
-        if (isAxiosError(err) && typeof err.response?.data === 'string') {
-          try {
-            err.response.data = JSON.parse(err.response.data) as unknown
-          } catch {
-            /* not JSON: leave the generic message */
-          }
-        }
-        throw err
-      }
-    },
+    mutationFn: async (body: { format: LabelFormat; branch_id: string | null; items: { variant_id: string; copies: number }[] }) =>
+      fetchPrintable({ method: 'post', url: '/catalog/labels', data: body }),
   })
 }

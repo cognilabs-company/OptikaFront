@@ -14,11 +14,11 @@ import {
   useUpdateCustomer,
 } from '@/api/customers'
 import { errorMessage } from '@/api/errors'
-import { examPrintUrl, useCustomerDebt } from '@/api/pos'
+import { useCustomerDebt } from '@/api/pos'
 import { AmountField } from '@/components/AmountInput'
 import { Pager } from '@/components/Pager'
 import { TabButton, TAB_BAR } from '@/components/Tabs'
-import { IconCart, IconEye, IconLens, IconPrinter, IconUser, IconWallet } from '@/components/icons'
+import { IconCart, IconEye, IconLens, IconUser, IconWallet } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import {
   Alert,
@@ -35,6 +35,7 @@ import {
   StatCard,
 } from '@/components/ui'
 import { useQueryClient } from '@tanstack/react-query'
+import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from '@/features/exams/labels'
 import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { CUSTOMER_BOT } from '@/lib/features'
@@ -301,15 +302,7 @@ function ExamsTab({ customerId }: { customerId: string }) {
                       <Link to={`/exams/${e.id}`} className="inline-flex h-8 items-center rounded-md border border-line px-3 text-xs font-medium text-ink hover:bg-paper">
                         Ochish
                       </Link>
-                      <a
-                        href={examPrintUrl(e.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-xs font-medium text-ink hover:bg-paper"
-                      >
-                        <IconPrinter size={14} />
-                        Chop etish
-                      </a>
+                      <ExamPrintButton exam={e} look="sm" />
                     </span>
                   </td>
                 </tr>

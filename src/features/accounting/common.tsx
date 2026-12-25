@@ -1,15 +1,20 @@
 /**
  * Small pieces shared by the finance screens (purchase, accounting, treasury, commission): the section layout,
- * form helpers and "open in a new tab" links.
+ * form helpers and the print button.
  */
-import { Suspense, type ReactNode } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
+import { errorMessage } from '@/api/errors'
+import { fetchPrintable } from '@/api/printable'
 import { LinkTabs } from '@/components/Tabs'
 import { Button, PageHeader, PageSpinner } from '@/components/ui'
 import { IconPrinter } from '@/components/icons'
 import { hasAnyPerm } from '@/lib/permissions'
+import { printHtml } from '@/lib/printHtml'
+import { toast } from '@/lib/toast'
 import type { ComponentType } from 'react'
 
 export interface SectionTab {
@@ -51,17 +56,15 @@ export function FormFooter({ onCancel, loading, formId, label = 'Saqlash', disab
   )
 }
 
-/** A plain link to an HTML print page of the API (GET, the session cookie goes along). */
-export function PrintLink({ href, children = 'Chop etish' }: { href: string; children?: ReactNode }) {
+/** Prints a document the server renders (`href`: its address): the print dialog opens here, no other window. */
+export function PrintButton({ href }: { href: string }) {
+  const print = useMutation({
+    mutationFn: async () => printHtml(await fetchPrintable({ url: href, baseURL: '' })),
+    onError: (e) => toast.error(errorMessage(e)),
+  })
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
-    >
-      <IconPrinter size={16} />
-      {children}
-    </a>
+    <Button variant="secondary" icon={<IconPrinter size={16} />} loading={print.isPending} onClick={() => print.mutate()}>
+      Chop etish
+    </Button>
   )
 }

@@ -4,10 +4,12 @@ import { errorMessage } from '@/api/errors'
 import type { Exam } from '@/api/types'
 import { IconChevronDown } from '@/components/icons'
 import { Alert, Badge, LABEL } from '@/components/ui'
+import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
+import { examFacts } from '@/features/exams/examSheet'
 import { useCart } from '@/features/pos/cartStore'
-import { ExamPrintLink, PrescriptionTable } from '@/features/pos/ExamCard'
+import { PrescriptionTable } from '@/features/pos/ExamCard'
 import { examDay, rxText, usePrescriptions } from '@/features/pos/usePrescriptions'
-import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 
 const FIRST = 2 // more free prescriptions than this are rare: the rest wait behind a button
 
@@ -152,31 +154,16 @@ function ExamBody({ exam, open, phone }: { exam: Exam; open: boolean; phone: boo
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
             <Fact label="Raqami">{exam.number}</Fact>
             <Fact label="Ko'rik vaqti">{formatDateTime(exam.exam_at)}</Fact>
-            <Fact label="Tekshirgan">{exam.optometrist_name}</Fact>
-            <Fact label="Shifokor">{exam.doctor_name}</Fact>
-            <Fact label="PD yaqin">{perEye(exam, (e) => e.pd_near && formatQty(e.pd_near))}</Fact>
-            <Fact label="Ko'rish, uzoq">{perEye(exam, (e) => e.va_far)}</Fact>
-            <Fact label="Ko'rish, yaqin">{perEye(exam, (e) => e.va_near)}</Fact>
-            <Fact label="Segment">{exam.segment_height && `${formatQty(exam.segment_height)} mm`}</Fact>
-            <Fact label="Verteks">{exam.vertex_distance && `${formatQty(exam.vertex_distance)} mm`}</Fact>
-            {exam.contact_lenses.map((c) => (
-              <Fact key={c.eye} label={`Linza ${c.eye}`}>
-                {[
-                  formatDiopter(c.sph),
-                  c.cyl && `CYL ${formatDiopter(c.cyl)}`,
-                  c.axis != null && `${c.axis}°`,
-                  c.bc && `BC ${formatQty(c.bc)}`,
-                  c.dia && `DIA ${formatQty(c.dia)}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+            {examFacts(exam).map(([label, value]) => (
+              <Fact key={label} label={label}>
+                {value}
               </Fact>
             ))}
           </dl>
-          {/* the print page opens in a browser of its own, where the phone app is not signed in */}
+          {/* Telegram's browser on a phone has nothing to print with */}
           {!phone && (
             <div className="relative z-10 mt-2 w-fit">
-              <ExamPrintLink exam={exam} />
+              <ExamPrintButton exam={exam} look="link" />
             </div>
           )}
         </div>
@@ -185,16 +172,7 @@ function ExamBody({ exam, open, phone }: { exam: Exam; open: boolean; phone: boo
   )
 }
 
-function perEye(exam: Exam, value: (e: Exam['eyes'][number]) => string | null | undefined): string {
-  return exam.eyes
-    .map((e) => [e.eye, value(e)] as const)
-    .filter(([, v]) => v)
-    .map(([eye, v]) => `${eye} ${v}`)
-    .join(' · ')
-}
-
 function Fact({ label, children }: { label: string; children: ReactNode }) {
-  if (!children) return null
   return (
     <>
       <dt className="text-muted">{label}</dt>

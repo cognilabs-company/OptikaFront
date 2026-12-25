@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { type LabelFormat, type VariantRow, useRenderLabels } from '@/api/catalog'
 import { Select } from '@/components/Select'
 import { IconPrinter, IconTag } from '@/components/icons'
-import { Alert, Button, Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
+import { Button, Card, CardHeader, EmptyState, DeleteButton } from '@/components/ui'
 import { useCurrentBranch } from '@/lib/currentBranch'
+import { printHtml } from '@/lib/printHtml'
 
 import { VariantFinder } from './VariantFinder'
 
@@ -14,8 +15,8 @@ interface Pick {
 }
 
 /**
- * Price labels: pick variants and how many labels of each, choose the size, print. The server renders an HTML
- * page; it opens in a new window (a blob URL), where the browser's print dialog takes over.
+ * Price labels: pick variants and how many labels of each, choose the size, print. The server renders
+ * them, the browser's print dialog opens on this page.
  */
 export function LabelsPage() {
   const { branch, branches } = useCurrentBranch()
@@ -23,34 +24,21 @@ export function LabelsPage() {
   const [format, setFormat] = useState<LabelFormat>('40x30')
   const [branchChoice, setBranchChoice] = useState('')
   const render = useRenderLabels()
-  const [popupBlocked, setPopupBlocked] = useState(false)
   const branchId = branchChoice || branch?.id || ''
 
   const valid = picks.every((p) => /^\d+$/.test(p.copies) && Number(p.copies) >= 1 && Number(p.copies) <= 500)
   const add = (v: VariantRow) =>
     setPicks((cur) => (cur.some((p) => p.variant.id === v.id) ? cur : [...cur, { variant: v, copies: '1' }]))
 
-  const print = () => {
-    // open the window now (inside the click) so the popup blocker allows it, fill it when the page is ready
-    const win = window.open('', '_blank')
-    setPopupBlocked(win === null)
+  const print = () =>
     render.mutate(
       {
         format,
         branch_id: branchId || null,
         items: picks.map((p) => ({ variant_id: p.variant.id, copies: Number(p.copies) })),
       },
-      {
-        onSuccess: (html) => {
-          const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
-          if (win) win.location.href = url
-          else window.open(url, '_blank')
-          setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        },
-        onError: () => win?.close(),
-      },
+      { onSuccess: (html) => void printHtml(html) },
     )
-  }
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
@@ -110,7 +98,6 @@ export function LabelsPage() {
             </ul>
           )}
           {!valid && <p className="text-xs text-danger">Yorliq soni 1 dan 500 gacha bo'lishi kerak.</p>}
-          {popupBlocked && <Alert tone="warn">Brauzer yangi oynani to'sdi. Shu sayt uchun oynalarga ruxsat bering.</Alert>}
           <div className="flex justify-end">
             <Button icon={<IconPrinter size={16} />} loading={render.isPending} disabled={picks.length === 0 || !valid} onClick={print}>
               Chop etish

@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-import { login, logout, menu, pick, selectOptions } from './helpers'
+import { catchPrints, login, logout, menu, pick, selectOptions } from './helpers'
 
 test("optometrist: yangi mijoz, ko'rik qiymatlari tekshiriladi, saqlab tasdiqlanadi", async ({ page }) => {
   const run = Date.now().toString().slice(-7)
   const name = `E2E Mijoz ${run}`
+  const sheets = await catchPrints(page)
   await login(page, 'optometrist')
   await menu(page).getByRole('link', { name: "Ko'riklar" }).click()
   await expect(page.getByRole('heading', { name: "Ko'riklar" })).toBeVisible()
@@ -42,6 +43,12 @@ test("optometrist: yangi mijoz, ko'rik qiymatlari tekshiriladi, saqlab tasdiqlan
   await expect(od).toContainText('90°')
   await expect(page.getByRole('row', { name: /^OS/ })).toContainText('31,5')
   await expect(page.getByRole('button', { name: 'Qoralamaga qaytarish' })).toBeVisible()
+
+  // printed from here: the customer, the values and the advice, no other window
+  await page.getByRole('button', { name: 'Chop etish' }).click()
+  await expect.poll(() => sheets.length).toBe(1)
+  for (const text of [name, number, '-1,50', '31,5', "Uzoq masofa uchun ko'zoynak"]) expect(sheets[0]).toContain(text)
+  expect(page.context().pages()).toHaveLength(1)
 
   // found in the list by the customer's name
   await page.getByRole('navigation', { name: "Sahifa yo'li" }).getByRole('link', { name: "Ko'riklar" }).click()

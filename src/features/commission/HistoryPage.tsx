@@ -4,7 +4,7 @@ import { IconBook } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
 import { PartnerPicker } from '@/features/accounting/PartnerPicker'
-import { PrintLink } from '@/features/accounting/common'
+import { PrintButton } from '@/features/accounting/common'
 import { apiUrl, useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard, PeriodFields } from '@/features/reports/Filters'
 import { usePeriod } from '@/features/reports/usePeriod'
@@ -29,7 +29,7 @@ export function HistoryPage() {
         <PeriodFields period={period} onChange={setPeriod} />
         {ready && (
           <span className="sm:ml-auto">
-            <PrintLink href={apiUrl('/commission/history', { ...historyApiParams(params), format: 'html' })} />
+            <PrintButton href={apiUrl('/commission/history', { ...historyApiParams(params), format: 'html' })} />
           </span>
         )}
       </FilterCard>

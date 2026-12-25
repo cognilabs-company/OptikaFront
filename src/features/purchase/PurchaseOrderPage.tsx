@@ -40,7 +40,7 @@ import {
   PageSpinner,
   TextAreaField,
   TextField, DeleteButton } from '@/components/ui'
-import { FormFooter, PrintLink } from '@/features/accounting/common'
+import { FormFooter, PrintButton } from '@/features/accounting/common'
 import { apiUrl, moneyIn, useBranchNames } from '@/features/accounting/helpers'
 import { CELL_INPUT } from '@/features/stock/styles'
 import { VariantPicker } from '@/features/stock/VariantPicker'
@@ -495,7 +495,7 @@ function PoActions({ po }: { po: PurchaseOrder }) {
           </Button>
         )}
         <span className="sm:ml-auto">
-          <PrintLink href={apiUrl(`/purchase-orders/${po.id}/print`, {})} />
+          <PrintButton href={apiUrl(`/purchase-orders/${po.id}/print`, {})} />
         </span>
       </div>
       {receiving && <ReceiveModal po={po} onClose={() => setReceiving(false)} />}

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { adminApi, fakeExams, answerConfirm, login, logout, manyProducts, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
+import { adminApi, answerConfirm, catchPrints, fakeExams, login, logout, manyProducts, menu, pick, setCreditHeadroom, setStock, stockQty, sum } from './helpers'
 
 interface Variant {
   id: string
@@ -669,6 +669,7 @@ async function examAndDoctor(url: string, customerQ: string): Promise<{ exam: st
 
 test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, baseURL }) => {
   const { exam, doctor } = await examAndDoctor(baseURL ?? '', 'Gulnora')
+  const sheets = await catchPrints(page)
   await page.reload() // the till loaded its doctor list before this test added one
   await expect(page.getByRole('tab', { name: 'Sotuv' })).toBeVisible()
   await addByName(page, 'Kids', /Kids-01/)
@@ -694,7 +695,12 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   const card = panel.getByRole('listitem').filter({ hasText: exam })
   await expect(card).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
   await card.getByRole('button', { name: 'Batafsil' }).click()
-  await expect(card.getByRole('link', { name: `${exam}: chop etish` })).toBeVisible()
+  await card.getByRole('button', { name: `${exam}: chop etish` }).click()
+  await expect.poll(() => sheets.length).toBe(1)
+  for (const text of [exam, 'Gulnora Saidova', 'Chilonzor', '-2,00', '-0,50', '90°', '-1,75']) expect(sheets[0]).toContain(text)
+  expect(sheets[0]).not.toContain('>ADD<') // nothing measured, no empty column
+  await expect(page.locator('iframe')).toHaveCount(0) // nothing is left behind
+  expect(page.context().pages()).toHaveLength(1) // and no other window
   await expect(examBox).not.toBeChecked() // the details do not link it
   await examBox.check()
   await pick(page, "Yo'llagan shifokor", doctor)
@@ -714,7 +720,8 @@ test("retsept: mijoz ko'rigi va shifokor buyurtmaga bog'lanadi", async ({ page, 
   const detail = page.getByRole('article')
   await expect(detail).toContainText(doctor)
   await expect(detail).toContainText("Retsept (ko'zoynak)")
-  await expect(detail.getByRole('link', { name: `${exam}: chop etish` })).toBeVisible()
+  await detail.getByRole('button', { name: `${exam}: chop etish` }).click()
+  await expect.poll(() => sheets.length).toBe(2)
 
   // the exam is taken now: another sale for the same customer cannot link it again
   await page.getByRole('tab', { name: 'Sotuv' }).click()

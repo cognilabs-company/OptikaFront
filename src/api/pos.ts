@@ -692,10 +692,6 @@ export function useCustomerExams(customerId: string | null) {
   })
 }
 
-export function examPrintUrl(examId: string): string {
-  return `/api/v1/exams/${examId}/print`
-}
-
 // ---- admin: change doctor / seller / diagnosis type of a finished order (commission is recalculated by the backend)
 
 export type OrderMetaIn = Schemas['OrderMetaIn']

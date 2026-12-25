@@ -7,14 +7,15 @@ import { errorMessage } from '@/api/errors'
 import { useBranchEmployees } from '@/api/branches'
 import { useExam, useExamAction, useSaveExam } from '@/api/exams'
 import type { ExamAction } from '@/api/exams'
-import { examPrintUrl, useDoctors } from '@/api/pos'
+import { useDoctors } from '@/api/pos'
 import type { Customer, DiagnosisType, Exam } from '@/api/types'
 import { FieldError } from '@/components/FieldError'
 import { Select } from '@/components/Select'
-import { IconPrinter, IconUser } from '@/components/icons'
+import { IconUser } from '@/components/icons'
 import { NUM, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Card, ErrorState, FIELD, LABEL, PageHeader, PageSpinner } from '@/components/ui'
 import { CustomerChoice } from '@/features/exams/CustomerChoice'
+import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
 import { DIAGNOSIS } from '@/features/pos/clinicLabels'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
@@ -645,15 +646,7 @@ function ExamActions({ exam, disabled = false }: { exam: Exam; disabled?: boolea
             Bekor qilish
           </Button>
         )}
-        <a
-          href={examPrintUrl(exam.id)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-field hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat"
-        >
-          <IconPrinter size={16} />
-          Chop etish<span className="sr-only"> (yangi oynada)</span>
-        </a>
+        <ExamPrintButton exam={exam} />
       </div>
       {disabled && !act.isPending && <p className="text-xs text-muted">Avval o'zgarishlarni saqlang.</p>}
       {linked && (

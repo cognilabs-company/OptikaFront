@@ -1,6 +1,4 @@
-import { examPrintUrl } from '@/api/pos'
 import type { Exam } from '@/api/types'
-import { IconPrinter } from '@/components/icons'
 import { formatDateTime, formatDiopter, formatQty } from '@/lib/format'
 
 /** One prescription, written the way opticians read it: a row per eye (OD right, OS left). */
@@ -55,19 +53,5 @@ export function PrescriptionTable({ exam, large = false }: { exam: Exam; large?:
         ))}
       </tbody>
     </table>
-  )
-}
-
-export function ExamPrintLink({ exam }: { exam: Pick<Exam, 'id' | 'number'> }) {
-  return (
-    <a
-      href={examPrintUrl(exam.id)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-xs font-medium text-coat hover:underline"
-    >
-      <IconPrinter size={14} />
-      {exam.number}: chop etish<span className="sr-only"> (yangi oynada)</span>
-    </a>
   )
 }

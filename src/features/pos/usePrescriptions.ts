@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useMe } from '@/api/auth'
 import { useCustomerExams } from '@/api/pos'
 import type { Exam } from '@/api/types'
+import { isZero } from '@/features/exams/examSheet'
 import { useCart } from '@/features/pos/cartStore'
 import { formatDateTime, formatDiopter } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
@@ -10,8 +11,6 @@ import { hasPerm } from '@/lib/permissions'
 /** Can this exam be linked to the order: confirmed, and not taken by another order (the server refuses the rest). */
 export const isFree = (e: Exam, orderId: string | null) =>
   e.status === 'confirmed' && (e.order_id === null || e.order_id === orderId)
-
-const isZero = (v: string | null | undefined) => v === null || v === undefined || Number(v) === 0
 
 /** The powers on one line, enough to pick a lens by: "OD -2,00/-0,50 · OS -1,75". */
 export function rxText(e: Exam): string {

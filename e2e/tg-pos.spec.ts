@@ -629,7 +629,7 @@ test('a prescription: said on the sale when there is one, linked with a tap, sil
   await expect(sheet.getByRole('checkbox')).toBeChecked()
   await sheet.getByRole('button', { name: 'Batafsil' }).click()
   await expect(sheet).toContainText('Sinov Optometrist')
-  await expect(sheet.getByRole('link', { name: /chop etish/ })).toHaveCount(0) // it would open outside the app
+  await expect(sheet.getByRole('button', { name: /chop etish/ })).toHaveCount(0) // nothing to print with on a phone
   const table = await sheet.getByRole('table').boundingBox()
   expect((table?.x ?? 0) + (table?.width ?? 999)).toBeLessThan(375) // five columns fit without scrolling sideways
   await sheet.getByRole('button', { name: 'Tayyor' }).click()

@@ -9,7 +9,7 @@ import { BranchFilter, FilterCard, PeriodFields } from '@/features/reports/Filte
 import { usePeriod } from '@/features/reports/usePeriod'
 import { formatDate, formatMoney } from '@/lib/format'
 
-import { PrintLink } from './common'
+import { PrintButton } from './common'
 import { apiUrl, useUrlParam } from './helpers'
 import { PARTNER_ACCOUNTS } from './labels'
 import { PartnerPicker } from './PartnerPicker'
@@ -53,7 +53,7 @@ export function StatementPage() {
         <BranchFilter value={period.branchId} onChange={(branch) => setPeriod({ branch })} />
         {ready && (
           <span className="sm:ml-auto">
-            <PrintLink href={apiUrl('/accounting/partner-statement', { ...statementApiParams(params), format: 'html' })} />
+            <PrintButton href={apiUrl('/accounting/partner-statement', { ...statementApiParams(params), format: 'html' })} />
           </span>
         )}
       </FilterCard>

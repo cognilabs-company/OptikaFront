@@ -164,6 +164,19 @@ export async function cancelOpenCounts(baseURL: string) {
  * number, undefined = never in stock; `failOnce`: the page at this offset is refused the first time. Returns the
  * offsets asked for.
  */
+/** Printing in a test: no dialog, the printed document is kept (what the page tried to print, in order). */
+export async function catchPrints(page: Page): Promise<string[]> {
+  const sheets: string[] = []
+  await page.exposeFunction('keepPrint', (html: string) => sheets.push(html))
+  await page.addInitScript(() => {
+    window.print = () => {
+      void (window as unknown as { keepPrint: (s: string) => void }).keepPrint(document.documentElement.outerHTML)
+      window.dispatchEvent(new Event('afterprint'))
+    }
+  })
+  return sheets
+}
+
 /** The customer's exams as the server would list them: two for this sale's eyes, each with its own state. */
 export async function fakeExams(page: Page, exams: { day: string; sph: string; order?: boolean; draft?: boolean }[]) {
   await page.route('**/api/v1/customers/*/exams', (route) =>
