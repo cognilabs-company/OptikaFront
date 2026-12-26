@@ -7,7 +7,7 @@ import { Pager } from '@/components/Pager'
 import { ScrollArea } from '@/components/ScrollArea'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
-import { PAYMENT_KIND } from '@/features/pos/orderLabels'
+import { PAYMENT_KIND, paymentTitle } from '@/features/pos/orderLabels'
 import { BranchFilter, FilterCard, FilterSelect, PeriodFields, STAT_GRID, Stat } from '@/features/reports/Filters'
 import { usePeriod } from '@/features/reports/usePeriod'
 import { formatDateTime, formatMoney } from '@/lib/format'
@@ -118,7 +118,7 @@ export function PaymentsPage() {
                         <span className="block text-xs text-muted">{METHOD_TYPE[p.method_type]}</span>
                       )}
                     </td>
-                    <td className={`${TD} whitespace-nowrap`}>{PAYMENT_KIND[p.kind]}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{paymentTitle(p.kind, p.method_type)}</td>
                     <td className={`${TD} font-mono whitespace-nowrap`}>{p.order_number ?? '—'}</td>
                     <td className={`${TD} whitespace-nowrap`}>{p.customer_name ?? '—'}</td>
                     <td className={`${TD} whitespace-nowrap`}>{p.cashier_name ?? '—'}</td>

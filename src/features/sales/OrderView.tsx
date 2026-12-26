@@ -7,7 +7,7 @@ import { ScrollArea } from '@/components/ScrollArea'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, DefinitionList, ErrorState, PageSpinner } from '@/components/ui'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
-import { PAYMENT_KIND, allPayments, debtLeft, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { allPayments, debtLeft, hasReceipt, orderStateLabel, orderStateTone, paymentTitle } from '@/features/pos/orderLabels'
 import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { toMilli, toTiyin } from '@/lib/money'
@@ -34,7 +34,7 @@ export function OrderView({
   const branches = useBranches().data ?? []
   const returns = useReturnsOf(orderId, o?.order_type === 'sale')
   const original = useOrder(o?.return_of_id ?? null)
-  const method = (id: string) => methods.find((m) => m.id === id)?.name ?? '—'
+  const method = (id: string) => methods.find((m) => m.id === id)
 
   return (
     <Modal open onClose={onClose} size="xl" title={o ? `Buyurtma ${o.number}` : 'Buyurtma'}>
@@ -130,8 +130,8 @@ export function OrderView({
               <ul className="divide-y divide-line-soft rounded-lg border border-line">
                 {allPayments(o).map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
-                    <span className="font-medium text-ink">{method(p.method_id)}</span>
-                    <span className="text-muted">{PAYMENT_KIND[p.kind]}</span>
+                    <span className="font-medium text-ink">{method(p.method_id)?.name ?? '—'}</span>
+                    <span className="text-muted">{paymentTitle(p.kind, method(p.method_id)?.type)}</span>
                     <span className="text-muted">{formatDateTime(p.paid_at)}</span>
                     <span className={`ml-auto tabular-nums ${toTiyin(p.amount) < 0n ? 'text-danger' : 'text-ink'}`}>
                       {formatMoney(p.amount)}

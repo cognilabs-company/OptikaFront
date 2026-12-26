@@ -75,8 +75,10 @@ export function RefundForm({
   const sold = toTiyin(order.due_amount)
   const debt = useCustomerDebt(sold > 0n ? order.customer_id : null).data
   const owes = debt === undefined ? sold : toTiyin(debt.debt)
-  const toDebt = owes < sold ? owes : sold
-  const short = drawerShort(drawer, method, total > toDebt ? total - toDebt : 0n)
+  const most = owes < sold ? owes : sold
+  const toDebt = most <= 0n ? 0n : total < most ? total : most
+  const given = total - toDebt // what really leaves the till
+  const short = drawerShort(drawer, method, given)
   const everything = rows.every((r) => r.milli === r.max)
   let problem: string | null = null
   if (rows.some((r) => !r.ok)) problem = "Soni noto'g'ri yoki sotilganidan ko'p"
@@ -97,7 +99,9 @@ export function RefundForm({
     asking.current = true
     const ok = await confirmAction({
       title: 'Qaytarish tasdiqlansinmi?',
-      message: `${order.number} bo'yicha ~${formatMoney(total)} qaytarilsinmi? Usul: ${method?.name ?? ''}.${short > 0n ? ` ${shortNote(drawer, short)}` : ''}`,
+      message: `${order.number} bo'yicha ~${formatMoney(total)} qaytarilsinmi? ${
+        toDebt > 0n ? `Qarzdan ayiriladi: ~${formatMoney(toDebt)}, ${given > 0n ? `mijozga beriladi: ~${formatMoney(given)} (${method?.name ?? ''})` : 'mijozga pul berilmaydi'}.` : `Usul: ${method?.name ?? ''}.`
+      }${short > 0n ? ` ${shortNote(drawer, short)}` : ''}`,
       confirmLabel: 'Qaytarish',
       tone: 'danger',
     })
@@ -181,7 +185,7 @@ export function RefundForm({
         <section className="flex flex-col gap-2">
           <h3 className={LABEL}>2. Pul qaysi usulda qaytariladi</h3>
           <MethodPicker label="Pulni qaytarish usuli" methods={payout} value={methodId} onChange={setMethodId} />
-          {toDebt > 0n && (
+          {most > 0n && (
             <p className="text-xs text-muted">Qarzga sotilgan: avval mijozning qarzi kamayadi, ortgani qaytariladi.</p>
           )}
           {short > 0n && <Alert tone="warn">{shortNote(drawer, short)}</Alert>}
@@ -228,11 +232,16 @@ export function RefundForm({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 basis-full sm:basis-0">
             <p className="flex items-baseline justify-between gap-2 whitespace-nowrap sm:justify-start">
-              <span className="text-sm text-muted">Taxminan qaytariladi</span>
+              <span className="text-sm text-muted">{toDebt > 0n ? 'Mijozga beriladi' : 'Taxminan qaytariladi'}</span>
               <output aria-live="polite" className="text-xl font-semibold text-ink tabular-nums">
-                {formatMoney(total)}
+                {formatMoney(given)}
               </output>
             </p>
+            {toDebt > 0n && (
+              <p className="text-sm text-ink tabular-nums">
+                Qarzdan ayiriladi: <strong className="font-semibold">{formatMoney(toDebt)}</strong>
+              </p>
+            )}
             <p id={`${id}-p`} className="min-h-4 text-xs text-muted" aria-live="polite">
               {problem}
             </p>

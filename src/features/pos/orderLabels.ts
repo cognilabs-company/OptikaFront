@@ -1,5 +1,7 @@
 import type { Order, PayMethod, Payment } from '@/api/types'
 import type { BadgeTone } from '@/components/ui'
+import { formatMoney } from '@/lib/format'
+import { toTiyin } from '@/lib/money'
 
 /** What the cashier calls the order's state; a return is its own kind of document. */
 export function orderStateLabel(o: Order): string {
@@ -42,6 +44,22 @@ export const PAYMENT_KIND: Record<Payment['kind'], string> = {
   deposit: 'Depozit',
   refund: 'Qaytarildi',
   debt_payment: "Qarz to'lovi",
+}
+
+/** What a payment was. The part put on credit is no money taken, and a refund of it is none given back. */
+export function paymentTitle(kind: Payment['kind'], method: PayMethod['type'] | undefined): string {
+  if (method !== 'credit') return PAYMENT_KIND[kind]
+  return kind === 'refund' ? 'Qarzdan ayirildi' : 'Qarzga yozildi'
+}
+
+/** Said after a refund: when a part of it went to the customer's debt, how much is really handed over. */
+export function refundNotice(r: Order): string {
+  const title = `Qaytarish rasmiylashtirildi: ${r.number}`
+  const given = -toTiyin(r.paid_total)
+  const toDebt = toTiyin(r.amount_total) - given
+  if (toDebt <= 0n) return title
+  const money = given > 0n ? `mijozga beriladi: ${formatMoney(given)}` : 'mijozga pul berilmaydi'
+  return `${title}. Qarzdan ayirildi: ${formatMoney(toDebt)}, ${money}`
 }
 
 /** The sale's own payments, then the ones that paid off its debt later. */

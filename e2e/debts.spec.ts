@@ -53,7 +53,7 @@ async function creditSale(page: Page, baseURL: string, same?: { name: string; cu
     payments: [{ method_id: method('credit'), amount: order.amount_total }],
   })
   const payDebt = (amount: string) =>
-    post(api, `/pos/customers/${customer.id}/pay-debt`, { session_id: session, method_id: method('cash'), amount })
+    post(api, `/pos/customers/${customer.id}/pay-debt`, { session_id: session, method_id: method('cash'), amount, order_id: order.id })
   return { name, customer: customer.id, order, payDebt }
 }
 
@@ -122,6 +122,39 @@ test('what is left of the debt goes down on the order itself, and a paid debt is
   const form = detail.getByRole('form', { name: 'Qaytarish' })
   await expect(form).toBeVisible()
   await expect(form.getByText('Qarzga sotilgan:')).toHaveCount(0) // nothing is owed any more: all of it is paid out
+  await form.getByRole('button', { name: 'Hammasini qaytarish' }).or(form.getByRole('button', { name: 'Tozalash' })).waitFor()
+  await expect(form.getByText('Taxminan qaytariladi').locator('..')).toContainText(new RegExp(digits(total)))
+})
+
+test('a refund while the customer owes for another order: what goes to the debt and what is handed over', async ({ page, baseURL }) => {
+  await login(page, 'manager')
+  await openPos(page)
+  const first = await creditSale(page, baseURL ?? '')
+  const second = await creditSale(page, baseURL ?? '', first)
+  const total = Number(second.order.amount_total)
+  await second.payDebt(String(total))
+  await first.payDebt(String(total - 30_000)) // 30 000 is still owed for the first one
+
+  await page.getByRole('tab', { name: 'Buyurtmalar' }).click()
+  await page.getByLabel('Qidirish: raqam, mijoz yoki telefon').fill(second.order.number)
+  await page.getByRole('list', { name: 'Buyurtmalar' }).getByRole('button', { name: new RegExp(second.order.number) }).click()
+  const detail = page.getByRole('article')
+  await detail.getByText(/^To'lovlar \(2\)/).click()
+  await expect(detail.getByText(/^Qarzga yozildi · /)).toBeVisible() // not "a payment"
+  await detail.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  const form = detail.getByRole('form', { name: 'Qaytarish' })
+  await expect(form.getByText('Mijozga beriladi').locator('..')).toContainText(new RegExp(`${digits(total - 30_000)}\\s`))
+  await expect(form.getByText('Qarzdan ayiriladi:')).toContainText(/30\s000/)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debts-9.png` })
+  await form.getByLabel('Sabab').fill("O'lcham mos kelmadi")
+  await form.getByRole('button', { name: 'Qaytarish', exact: true }).click()
+  await expect(page.getByRole('alertdialog')).toContainText(/Qarzdan ayiriladi: ~30\s000/)
+  await answerConfirm(page)
+  // the server's own figures: the same as was promised
+  await expect(detail.getByRole('status').filter({ hasText: 'Qaytarish rasmiylashtirildi' })).toContainText(
+    new RegExp(`Qarzdan ayirildi: 30\\s000\\sso'm, mijozga beriladi: ${digits(total - 30_000)}\\sso'm`),
+  )
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debts-10.png` })
 })
 
 test('two orders on credit: the money goes to the one that was picked, and stays in its history', async ({ page, baseURL }) => {

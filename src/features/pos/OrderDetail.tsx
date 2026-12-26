@@ -32,7 +32,7 @@ import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { CancelOrderForm } from '@/features/pos/CancelOrderForm'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
-import { PAYMENT_KIND, allPayments, debtLeft, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { allPayments, debtLeft, hasReceipt, orderStateLabel, orderStateTone, paymentTitle, refundNotice } from '@/features/pos/orderLabels'
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { useResell } from '@/features/pos/useResell'
@@ -101,7 +101,7 @@ export function OrderDetail({
     o.lines.some((l) => toMilli(l.qty) > toMilli(l.qty_returned))
   const canDeliver = o.order_type === 'sale' && o.status === 'paid' && o.delivery_status !== 'delivered'
   const who = `${o.number} · ${o.customer_name ?? 'Mijozsiz'}`
-  const methodName = (mid: string) => register.methods.find((m) => m.id === mid)?.name ?? '—'
+  const paidBy = (mid: string) => register.methods.find((m) => m.id === mid)
 
   const onCancelDraft = async () => {
     const ok = await confirmAction({
@@ -394,7 +394,8 @@ export function OrderDetail({
             {allPayments(o).map((p) => (
               <li key={p.id} className="flex justify-between gap-3 px-3 py-2 tabular-nums">
                 <span className="text-muted">
-                  {PAYMENT_KIND[p.kind]}, {methodName(p.method_id)} · {formatDateTime(p.paid_at)}
+                  {paymentTitle(p.kind, paidBy(p.method_id)?.type)}
+                  {paidBy(p.method_id)?.type !== 'credit' && `, ${paidBy(p.method_id)?.name ?? '—'}`} · {formatDateTime(p.paid_at)}
                 </span>
                 <span className="font-medium whitespace-nowrap text-ink">{formatMoney(p.amount)}</span>
               </li>
@@ -468,7 +469,7 @@ export function OrderDetail({
           onCancel={closeModal}
           onSubmit={(v, told) => {
             if (panel !== 'resell') {
-              run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`, safe.fromSafe(told))
+              run({ kind: 'refund', ...v }, refundNotice, safe.fromSafe(told))
               return
             }
             const oldDraft = useCart.getState().draft

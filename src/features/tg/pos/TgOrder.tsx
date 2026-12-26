@@ -10,7 +10,7 @@ import { IconCheck, IconChevronLeft, IconCoins, IconRefresh, IconWallet } from '
 import { Modal } from '@/components/Modal'
 import { Alert, Badge, Button, Card, ErrorState, SkeletonRows } from '@/components/ui'
 import { DepositForm } from '@/features/pos/DepositForm'
-import { allPayments, debtLeft, orderStateLabel, orderStateTone, PAYMENT_KIND } from '@/features/pos/orderLabels'
+import { allPayments, debtLeft, orderStateLabel, orderStateTone, paymentTitle, refundNotice } from '@/features/pos/orderLabels'
 import { useCart } from '@/features/pos/cartStore'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { useResell } from '@/features/pos/useResell'
@@ -107,6 +107,10 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
   const left = o ? toTiyin(o.amount_total) - deposit : 0n
   const uncertain = uncertainMessage(action.error)
   const methods = register.methods.filter((m) => m.is_active)
+  const paidAs = (p: Order['payments'][number]) => {
+    const m = register.methods.find((x) => x.id === p.method_id)
+    return m?.type === 'credit' ? paymentTitle(p.kind, m.type) : `${paymentTitle(p.kind, m?.type)}: ${m?.name ?? '—'}`
+  }
   const canRefund =
     o?.order_type === 'sale' &&
     o.status === 'paid' &&
@@ -235,7 +239,7 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
                 {allPayments(o).map((p) => (
                   <Line
                     key={p.id}
-                    label={`${PAYMENT_KIND[p.kind]}: ${register.methods.find((m) => m.id === p.method_id)?.name ?? '—'}`}
+                    label={paidAs(p)}
                     value={formatMoney(p.amount)}
                     strong
                   />
@@ -275,7 +279,7 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
               onCancel={back}
               onSubmit={(v, told) => {
                 if (form === 'resell') refundAndSell(v, safe.fromSafe(told))
-                else run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`, safe.fromSafe(told))
+                else run({ kind: 'refund', ...v }, refundNotice, safe.fromSafe(told))
               }}
             />
           </Modal>
