@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { IconCalendar, IconChevronLeft, IconChevronRight } from '@/components/icons'
+import { IconCalendar, IconChevronDown, IconChevronLeft, IconChevronRight } from '@/components/icons'
 import { Popover } from '@/components/Popover'
 import { FIELD, LABEL } from '@/components/ui'
 import { formatDate } from '@/lib/format'
@@ -8,6 +8,15 @@ import { isIsoDate, todayIso } from '@/lib/dates'
 
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr']
 const WEEKDAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
+const YEARS = 20 // years on one page
+const FIRST_YEAR = 1900
+
+type View = 'days' | 'months' | 'years'
+/** The page of years around one: mostly past years, a few to come. */
+const yearsAround = (year: number) => Math.max(FIRST_YEAR, year - 14)
+
+const NAV = 'flex size-8 shrink-0 items-center justify-center rounded-md text-ink hover:bg-line-soft disabled:opacity-40'
+const TITLE = 'flex h-8 items-center gap-1 rounded-md px-2 text-sm font-semibold text-ink hover:bg-coat-soft hover:text-coat-strong'
 
 /** "14.12.2026" or "2026-12-14" (typed or pasted) -> ISO; anything else -> null. */
 function parseTyped(text: string): string | null {
@@ -34,7 +43,8 @@ function addMonths(iso: string, n: number): string {
 
 /**
  * Our own date field: shows "12 Iyun 2026" (the browser's one follows the OS locale: 12/14/2026 on one PC,
- * 14.12.2026 on another); while focused it switches to "12.06.2026" for quick typing. Type the date, or pick it from the calendar (keyboard: arrows, PageUp/PageDown, Enter).
+ * 14.12.2026 on another); while focused it switches to "12.06.2026" for quick typing. Type the date, or pick it from the calendar (keyboard: arrows, PageUp/PageDown, with Shift a year, Enter).
+ * The month and the year above the days open their own lists: year -> month -> day, any date in a few clicks.
  * The value stays ISO "YYYY-MM-DD" ('' = empty), exactly what the API takes.
  */
 export function DateField({
@@ -70,10 +80,16 @@ export function DateField({
   const [draft, setDraft] = useState<string | null>(null) // text being typed; null = show the value
   const [open, setOpen] = useState(false)
   const [focusDay, setFocusDay] = useState(value || todayIso())
+  const [view, setView] = useState<View>('days')
+  const [yearFrom, setYearFrom] = useState(0) // first year of the page of years
   const [typedBad, setTypedBad] = useState(false)
 
   const shown = draft ?? (isIsoDate(value) ? formatDate(value) : value)
   const outOfRange = (iso: string) => Boolean((min && iso < min) || (max && iso > max))
+  const noDayIn = (first: string, last: string) => Boolean((min && last < min) || (max && first > max))
+  const monthOff = (ym: string) => noDayIn(`${ym}-01`, `${ym}-31`)
+  const yearOff = (y: number) => noDayIn(`${y}-01-01`, `${y}-12-31`)
+  const inRange = (iso: string) => (min && iso < min ? min : max && iso > max ? max : iso)
 
   const commit = (text: string) => {
     if (text.trim() === '') {
@@ -88,6 +104,7 @@ export function DateField({
 
   const openCalendar = () => {
     setFocusDay(isIsoDate(value) ? value : todayIso())
+    setView('days')
     setOpen(true)
   }
   const close = (refocus = true) => {
@@ -102,40 +119,71 @@ export function DateField({
     close()
   }
 
+  const openYears = () => {
+    setYearFrom(yearsAround(year))
+    setView('years')
+  }
+  /** Moves the marked month or year (arrow keys); the page of years follows. */
+  const moveTo = (iso: string) => {
+    const y = Number(iso.slice(0, 4))
+    if (y < FIRST_YEAR) return
+    setFocusDay(iso)
+    if (y < yearFrom) setYearFrom(Math.max(FIRST_YEAR, yearFrom - YEARS))
+    else if (y >= yearFrom + YEARS) setYearFrom(yearFrom + YEARS)
+  }
+  const pickMonth = (iso: string) => {
+    if (monthOff(iso.slice(0, 7))) return
+    setFocusDay(inRange(iso))
+    setView('days')
+  }
+  const pickYear = (iso: string) => {
+    if (yearOff(Number(iso.slice(0, 4)))) return
+    setFocusDay(inRange(iso))
+    setView('months')
+  }
+
   useEffect(() => {
     if (!open) return
     const raf = requestAnimationFrame(() => grid.current?.focus()) // the popover mounts a frame later
+    return () => cancelAnimationFrame(raf)
+  }, [open, view])
+
+  useEffect(() => {
+    if (!open) return
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node
       if (!box.current?.contains(t) && !panel.current?.contains(t)) setOpen(false)
     }
     document.addEventListener('pointerdown', onDown)
-    return () => {
-      cancelAnimationFrame(raf)
-      document.removeEventListener('pointerdown', onDown)
-    }
+    return () => document.removeEventListener('pointerdown', onDown)
   }, [open])
 
   const onGridKey = (e: React.KeyboardEvent) => {
+    // steps of the four arrows and of PageUp / PageDown, in days or in months
+    const [side, row, page] = view === 'days' ? [1, 7, e.shiftKey ? 12 : 1] : view === 'months' ? [1, 3, 12] : [12, 48, 12 * YEARS]
+    const move = view === 'days' ? addDays : addMonths
     const step: Record<string, () => string> = {
-      ArrowLeft: () => addDays(focusDay, -1),
-      ArrowRight: () => addDays(focusDay, 1),
-      ArrowUp: () => addDays(focusDay, -7),
-      ArrowDown: () => addDays(focusDay, 7),
-      PageUp: () => addMonths(focusDay, -1),
-      PageDown: () => addMonths(focusDay, 1),
+      ArrowLeft: () => move(focusDay, -side),
+      ArrowRight: () => move(focusDay, side),
+      ArrowUp: () => move(focusDay, -row),
+      ArrowDown: () => move(focusDay, row),
+      PageUp: () => addMonths(focusDay, -page),
+      PageDown: () => addMonths(focusDay, page),
     }
     const f = step[e.key]
     if (f) {
       e.preventDefault()
-      setFocusDay(f())
+      moveTo(f())
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      choose(focusDay)
+      if (view === 'days') choose(focusDay)
+      else if (view === 'months') pickMonth(focusDay)
+      else pickYear(focusDay)
     } else if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      close()
+      if (view === 'days') close()
+      else setView('days')
     } else if (e.key === 'Tab') {
       close() // continue the tab order from the field, not from the portal at the end of <body>
     }
@@ -148,6 +196,24 @@ export function DateField({
   const days = Array.from({ length: 42 }, (_, i) => addDays(start, i))
   const today = todayIso()
   const monthIdx = Number(focusDay.slice(5, 7)) - 1
+  const year = Number(focusDay.slice(0, 4))
+  const back = view === 'days' ? 'Oldingi oy' : view === 'months' ? 'Oldingi yil' : 'Oldingi yillar'
+  const forward = view === 'days' ? 'Keyingi oy' : view === 'months' ? 'Keyingi yil' : 'Keyingi yillar'
+  const turn = (n: 1 | -1) => {
+    if (view === 'years') setYearFrom(Math.max(FIRST_YEAR, yearFrom + n * YEARS))
+    else setFocusDay(addMonths(focusDay, view === 'days' ? n : n * 12))
+  }
+  /** The months of the year, or a page of years: what is on, what is chosen, what a click does. */
+  const cells =
+    view === 'months'
+      ? MONTHS.map((name, i) => {
+          const ym = `${focusDay.slice(0, 4)}-${String(i + 1).padStart(2, '0')}`
+          return { key: ym, text: name, on: i === monthIdx, now: ym === today.slice(0, 7), off: monthOff(ym), pick: () => pickMonth(addMonths(focusDay, i - monthIdx)) }
+        })
+      : Array.from({ length: YEARS }, (_, i) => {
+          const y = yearFrom + i
+          return { key: String(y), text: String(y), on: y === year, now: String(y) === today.slice(0, 4), off: yearOff(y), pick: () => pickYear(addMonths(focusDay, (y - year) * 12)) }
+        })
   const invalid = error ?? (typedBad ? 'Sana kun.oy.yil ko\'rinishida bo\'lsin' : undefined)
   const pad = size === 'sm' ? 'h-8 text-xs' : ''
 
@@ -213,70 +279,105 @@ export function DateField({
       )}
       <Popover anchor={box} open={open} panelRef={panel} minWidth={288} className="p-3">
         <div className="mb-2 flex items-center justify-between">
-          <button
-            type="button"
-            aria-label="Oldingi oy"
-            onClick={() => setFocusDay(addMonths(focusDay, -1))}
-            className="flex size-8 items-center justify-center rounded-md text-ink hover:bg-line-soft"
-          >
+          <button type="button" aria-label={back} disabled={view === 'years' && yearFrom <= FIRST_YEAR} onClick={() => turn(-1)} className={NAV}>
             <IconChevronLeft size={16} />
           </button>
-          <p className="text-sm font-semibold text-ink" aria-live="polite">
-            {MONTHS[monthIdx]} {focusDay.slice(0, 4)}
-          </p>
-          <button
-            type="button"
-            aria-label="Keyingi oy"
-            onClick={() => setFocusDay(addMonths(focusDay, 1))}
-            className="flex size-8 items-center justify-center rounded-md text-ink hover:bg-line-soft"
-          >
+          <div className="flex items-center" aria-live="polite">
+            {view === 'days' && (
+              <button type="button" aria-label={`${MONTHS[monthIdx]}: oyni tanlash`} onClick={() => setView('months')} className={TITLE}>
+                {MONTHS[monthIdx]}
+                <IconChevronDown size={14} className="text-muted" />
+              </button>
+            )}
+            {view === 'years' ? (
+              <p className="px-2 text-sm font-semibold text-ink tabular-nums">
+                {yearFrom} – {yearFrom + YEARS - 1}
+              </p>
+            ) : (
+              <button type="button" aria-label={`${year}: yilni tanlash`} onClick={openYears} className={`${TITLE} tabular-nums`}>
+                {year}
+                <IconChevronDown size={14} className="text-muted" />
+              </button>
+            )}
+          </div>
+          <button type="button" aria-label={forward} onClick={() => turn(1)} className={NAV}>
             <IconChevronRight size={16} />
           </button>
         </div>
-        <div
-          ref={grid}
-          id={gridId}
-          role="grid"
-          tabIndex={0}
-          aria-label={`${label}: ${MONTHS[monthIdx]} ${focusDay.slice(0, 4)}`}
-          aria-activedescendant={`${gridId}-${focusDay}`}
-          onKeyDown={onGridKey}
-          className="grid grid-cols-7 gap-0.5 rounded-md outline-offset-2"
-        >
-          {WEEKDAYS.map((w) => (
-            <div key={w} role="columnheader" className="pb-1 text-center text-xs font-medium text-muted">
-              {w}
-            </div>
-          ))}
-          {days.map((d) => {
-            const inMonth = d.slice(0, 7) === focusDay.slice(0, 7)
-            const sel = d === value
-            const isFocus = d === focusDay
-            const disabled = outOfRange(d)
-            return (
+        {view !== 'days' && (
+          <div
+            ref={grid}
+            id={gridId}
+            role="listbox"
+            tabIndex={0}
+            aria-label={view === 'months' ? `${label}: ${year}, oylar` : `${label}: yillar`}
+            aria-activedescendant={cells.some((c) => c.on) ? `${gridId}-on` : undefined}
+            onKeyDown={onGridKey}
+            className={`grid h-62 gap-1 rounded-md outline-offset-2 ${view === 'months' ? 'grid-cols-3' : 'grid-cols-4'}`}
+          >
+            {cells.map((c) => (
               <div
-                key={d}
-                id={`${gridId}-${d}`}
-                role="gridcell"
-                aria-selected={sel}
-                aria-disabled={disabled || undefined}
-                aria-label={formatDate(d)}
-                onClick={() => choose(d)}
-                className={`flex h-9 items-center justify-center rounded-sm text-sm tabular-nums ${
-                  sel
-                    ? 'bg-coat font-semibold text-on-coat'
-                    : disabled
-                      ? 'text-line'
-                      : inMonth
-                        ? 'text-ink hover:bg-coat-soft'
-                        : 'text-muted hover:bg-line-soft'
-                } ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${isFocus && !sel ? 'ring-2 ring-coat ring-inset' : ''} ${d === today && !sel ? 'font-semibold text-coat' : ''}`}
+                key={c.key}
+                id={c.on ? `${gridId}-on` : undefined}
+                role="option"
+                aria-selected={c.on}
+                aria-disabled={c.off || undefined}
+                onClick={c.pick}
+                className={`flex items-center justify-center rounded-md text-sm tabular-nums ${
+                  c.on ? 'bg-coat font-semibold text-on-coat' : c.off ? 'text-line' : c.now ? 'font-semibold text-coat hover:bg-coat-soft' : 'text-ink hover:bg-coat-soft'
+                } ${c.off ? 'cursor-not-allowed' : 'cursor-pointer'}`}
               >
-                {Number(d.slice(8, 10))}
+                {c.text}
               </div>
-            )
-          })}
-        </div>
+            ))}
+          </div>
+        )}
+        {view === 'days' && (
+          <div
+            ref={grid}
+            id={gridId}
+            role="grid"
+            tabIndex={0}
+            aria-label={`${label}: ${MONTHS[monthIdx]} ${focusDay.slice(0, 4)}`}
+            aria-activedescendant={`${gridId}-${focusDay}`}
+            onKeyDown={onGridKey}
+            className="grid grid-cols-7 gap-0.5 rounded-md outline-offset-2"
+          >
+            {WEEKDAYS.map((w) => (
+              <div key={w} role="columnheader" className="pb-1 text-center text-xs font-medium text-muted">
+                {w}
+              </div>
+            ))}
+            {days.map((d) => {
+              const inMonth = d.slice(0, 7) === focusDay.slice(0, 7)
+              const sel = d === value
+              const isFocus = d === focusDay
+              const disabled = outOfRange(d)
+              return (
+                <div
+                  key={d}
+                  id={`${gridId}-${d}`}
+                  role="gridcell"
+                  aria-selected={sel}
+                  aria-disabled={disabled || undefined}
+                  aria-label={formatDate(d)}
+                  onClick={() => choose(d)}
+                  className={`flex h-9 items-center justify-center rounded-sm text-sm tabular-nums ${
+                    sel
+                      ? 'bg-coat font-semibold text-on-coat'
+                      : disabled
+                        ? 'text-line'
+                        : inMonth
+                          ? 'text-ink hover:bg-coat-soft'
+                          : 'text-muted hover:bg-line-soft'
+                  } ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${isFocus && !sel ? 'ring-2 ring-coat ring-inset' : ''} ${d === today && !sel ? 'font-semibold text-coat' : ''}`}
+                >
+                  {Number(d.slice(8, 10))}
+                </div>
+              )
+            })}
+          </div>
+        )}
         <div className="mt-2 flex justify-between border-t border-line-soft pt-2">
           <button
             type="button"
