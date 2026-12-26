@@ -181,7 +181,7 @@ export function SummaryTable({ s }: { s: SessionSummary }) {
     ['Qaytarishlar', `${s.returns} · ${formatMoney(s.returns_total)}`],
     ...Object.entries(s.by_method).map(([k, v]): [string, string] => [`  ${k}`, formatMoney(v)]),
     ['Depozitlar', formatMoney(s.deposits)],
-    ["Nasiya to'lovlari", formatMoney(s.debt_payments)],
+    ["Qarz to'lovlari", formatMoney(s.debt_payments)],
     ['Kassaga kiritildi', formatMoney(s.cash_in)],
     ['Kassadan olindi', formatMoney(s.cash_out)],
     ["Boshlang'ich naqd", formatMoney(s.session.opening_cash)],

@@ -7,7 +7,7 @@ import { ScrollArea } from '@/components/ScrollArea'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, DefinitionList, ErrorState, PageSpinner } from '@/components/ui'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
-import { PAYMENT_KIND, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { PAYMENT_KIND, allPayments, debtLeft, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
 import { toMilli, toTiyin } from '@/lib/money'
@@ -44,7 +44,7 @@ export function OrderView({
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={orderStateTone(o)}>{orderStateLabel(o)}</Badge>
-            {toTiyin(o.due_amount) > 0n && <Badge tone="warn">Nasiyaga yozilgan: {formatMoney(o.due_amount)}</Badge>}
+            {toTiyin(o.due_amount) > 0n && <Badge tone="warn">Qarzga yozilgan: {formatMoney(o.due_amount)}</Badge>}
             {hasReceipt(o) && <ReceiptButton order={o} printer={printer} size="sm" className="ml-auto" />}
           </div>
           {printer.blockedUrl && <BlockedReceiptLink url={printer.blockedUrl} />}
@@ -114,19 +114,21 @@ export function OrderView({
             <dd className="text-right tabular-nums">{formatMoney(o.paid_total)}</dd>
             {toTiyin(o.due_amount) > 0n && (
               <>
-                <dt className="text-warn">Nasiyaga yozilgan</dt>
-                <dd className="text-right font-medium text-warn tabular-nums">{formatMoney(o.due_amount)}</dd>
+                <dt className="text-muted">Qarzga yozilgan</dt>
+                <dd className="text-right tabular-nums">{formatMoney(o.due_amount)}</dd>
+                <dt className="text-warn">Qarz qoldig'i</dt>
+                <dd className="text-right font-medium text-warn tabular-nums">{formatMoney(debtLeft(o))}</dd>
               </>
             )}
           </dl>
 
           <section aria-label="To'lovlar" className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold text-ink">To'lovlar</h3>
-            {o.payments.length === 0 ? (
+            {allPayments(o).length === 0 ? (
               <p className="text-sm text-muted">To'lov yo'q.</p>
             ) : (
               <ul className="divide-y divide-line-soft rounded-lg border border-line">
-                {o.payments.map((p) => (
+                {allPayments(o).map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
                     <span className="font-medium text-ink">{method(p.method_id)}</span>
                     <span className="text-muted">{PAYMENT_KIND[p.kind]}</span>

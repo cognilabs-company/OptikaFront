@@ -1,14 +1,13 @@
 import { useState } from 'react'
 
 import { errorMessage } from '@/api/errors'
-import { CUSTOMERS_SUMMARY_PAGE, useCustomerDebt, useCustomerSearch, useCustomerTotals } from '@/api/pos'
+import { CUSTOMERS_SUMMARY_PAGE, useCustomerSearch, useCustomerTotals } from '@/api/pos'
 import { IconChevronRight, IconUsers } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Pager } from '@/components/Pager'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
-import { DebtPanel } from '@/features/pos/DebtPanel'
+import { DebtPay } from '@/features/pos/DebtPanel'
 import { formatMoney } from '@/lib/format'
-import { toTiyin } from '@/lib/money'
 import { formatPhone } from '@/lib/phone'
 
 import { useBack, useTgPos } from './useTgPos'
@@ -32,7 +31,10 @@ export function TgDebts({ q }: { q: string }) {
   const people: Person[] | undefined = typed
     ? found.data?.map((c) => ({ id: c.id, name: c.full_name, phone: c.phone ?? null }))
     : debtors.data?.items.map((c) => ({ id: c.customer_id, name: c.full_name, phone: c.phone, debt: c.debt }))
-  const close = () => setChosen(null)
+  const [busy, setBusy] = useState(false)
+  const close = () => {
+    if (!busy) setChosen(null) // not while the money is on its way
+  }
   useBack(chosen !== null, close)
 
   return (
@@ -76,20 +78,8 @@ export function TgDebts({ q }: { q: string }) {
         title={chosen?.name ?? ''}
         description={chosen?.phone ? formatPhone(chosen.phone) : undefined}
       >
-        {chosen && (
-          <div className="flex flex-col gap-3">
-            <DebtPanel key={chosen.id} customerId={chosen.id} register={register} session={session} startOpen />
-            <NoDebt customerId={chosen.id} />
-          </div>
-        )}
+        {chosen && <DebtPay key={chosen.id} customerId={chosen.id} register={register} session={session} touch onBusy={setBusy} onClose={() => setChosen(null)} />}
       </Modal>
     </>
   )
-}
-
-function NoDebt({ customerId }: { customerId: string }) {
-  const debt = useCustomerDebt(customerId)
-  if (debt.isPending) return <SkeletonRows rows={2} />
-  if (!debt.data || toTiyin(debt.data.debt) > 0n) return null
-  return <p className="text-sm text-muted">Mijozning nasiya qarzi yo'q.</p>
 }

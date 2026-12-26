@@ -3,13 +3,14 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { uncertainMessage } from '@/api/errors'
 import type { Order, PayMethod, Register, Session } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
-import { IconCheck, IconClock, IconClose, IconPlus, IconWallet } from '@/components/icons'
+import { IconCheck, IconClock, IconPlus, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Button, Card, FIELD, TextAreaField } from '@/components/ui'
 import { useCanDiscount } from '@/features/pos/cartRules'
 import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { HoldLabelModal } from '@/features/pos/HeldCarts'
+import { MethodAmountRow } from '@/features/pos/MethodAmountRow'
 import { Segmented } from '@/components/Segmented'
 import { outOfReach, useMoneyHotkeys } from '@/features/pos/moneyHotkeys'
 import { ReceiptButton } from '@/features/pos/ReceiptButton'
@@ -357,7 +358,7 @@ export function PaymentForm({
   if (parsed.some((p) => !p.ok)) problem = "Summa noto'g'ri kiritilgan"
   else if (remaining > 0n) problem = `Yana ${formatMoney(remaining)} to'lanishi kerak`
   else if (change > cashPaid) problem = "Ortiqcha to'lov faqat naqd puldan qaytim bo'lishi mumkin"
-  else if (creditUsed && !hasCustomer) problem = 'Nasiya uchun mijoz tanlang'
+  else if (creditUsed && !hasCustomer) problem = 'Qarzga sotish uchun mijoz tanlang'
 
   const addOrFillMethod = (m: PayMethod) => {
     const alreadyActive = selectedIds.includes(m.id)
@@ -444,7 +445,7 @@ export function PaymentForm({
               data-autofocus={idx === 0 || undefined} // in a dialog the keyboard starts here
               aria-pressed={isSelected}
               disabled={disabledCredit}
-              title={disabledCredit ? 'Nasiya uchun mijoz tanlang' : m.name}
+              title={disabledCredit ? 'Qarzga sotish uchun mijoz tanlang' : m.name}
               onClick={() => addOrFillMethod(m)}
               className={`flex ${touch ? 'min-h-15 text-base' : 'min-h-11 text-sm'} touch-manipulation items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left font-medium transition-[transform,background-color,border-color,color] select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coat disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected
@@ -479,41 +480,16 @@ export function PaymentForm({
           {activeRows.map(({ m, ok }) => {
             const inputId = `${problemId}-${m.id}`
             return (
-              <div
+              <MethodAmountRow
                 key={m.id}
-                className="flex flex-col gap-1.5 rounded-md border border-coat-tint bg-surface px-2.5 py-2 shadow-card"
+                id={inputId}
+                name={m.name}
+                value={amounts[m.id] ?? ''}
+                invalid={!ok}
+                onChange={(v) => setAmount(m.id, v)}
+                onRest={remaining > 0n ? () => fillRest(m.id) : undefined}
+                onRemove={() => removeMethod(m.id)}
               >
-                <div className="flex items-center gap-2">
-                  <label htmlFor={inputId} className="min-w-0 max-w-28 shrink-0 truncate text-sm font-semibold text-ink">
-                    {m.name}
-                  </label>
-                  <AmountInput
-                    decimals={2}
-                    id={inputId}
-                    value={amounts[m.id] ?? ''}
-                    onChange={(e) => setAmount(m.id, e.target.value)}
-                    aria-invalid={!ok || undefined}
-                    onFocus={(e) => e.target.select()}
-                    className={`${FIELD} h-10 min-w-0 flex-1 text-right text-base font-semibold tabular-nums`}
-                  />
-                  {remaining > 0n && (
-                    <button
-                      type="button"
-                      onClick={() => fillRest(m.id)}
-                      className="shrink-0 rounded-sm bg-coat-soft px-2 py-1 text-xs font-medium text-coat-strong hover:bg-coat-tint"
-                    >
-                      Qolgani
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`${m.name}: olib tashlash`}
-                    onClick={() => removeMethod(m.id)}
-                    className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-danger-soft hover:text-danger"
-                  >
-                    <IconClose size={15} />
-                  </button>
-                </div>
                 {(posMode || touch) && m.type === 'cash' && (
                   <div className="flex flex-wrap gap-1">
                     <button
@@ -542,7 +518,7 @@ export function PaymentForm({
                     ))}
                   </div>
                 )}
-              </div>
+              </MethodAmountRow>
             )
           })}
         </div>
@@ -628,7 +604,7 @@ function Done({ order, onNext }: { order: Order; onNext: () => void }) {
             />
           </>
         )}
-        {toTiyin(order.due_amount) > 0n && <Row label="Nasiya" value={formatMoney(order.due_amount)} />}
+        {toTiyin(order.due_amount) > 0n && <Row label="Qarzga" value={formatMoney(order.due_amount)} />}
       </div>
       {order.change && toTiyin(order.change) > 0n && (
         <div className="flex items-baseline justify-between gap-3 rounded-md bg-surface px-3 py-2 font-semibold text-ok">

@@ -10,7 +10,7 @@ import { IconCheck, IconChevronLeft, IconCoins, IconRefresh, IconWallet } from '
 import { Modal } from '@/components/Modal'
 import { Alert, Badge, Button, Card, ErrorState, SkeletonRows } from '@/components/ui'
 import { DepositForm } from '@/features/pos/DepositForm'
-import { orderStateLabel, orderStateTone, PAYMENT_KIND } from '@/features/pos/orderLabels'
+import { allPayments, debtLeft, orderStateLabel, orderStateTone, PAYMENT_KIND } from '@/features/pos/orderLabels'
 import { useCart } from '@/features/pos/cartStore'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { useResell } from '@/features/pos/useResell'
@@ -148,7 +148,8 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
               <Line label="Jami" value={formatMoney(o.amount_total)} strong={!pre} />
               {deposit > 0n && <Line label="Olingan depozit" value={formatMoney(deposit)} />}
               {pre && <Line label="Olib ketishda to'lanadi" value={formatMoney(left)} strong />}
-              {toTiyin(o.due_amount) > 0n && <Line label="Nasiyaga" value={formatMoney(o.due_amount)} strong />}
+              {toTiyin(o.due_amount) > 0n && <Line label="Qarzga" value={formatMoney(o.due_amount)} />}
+              {toTiyin(o.due_amount) > 0n && <Line label="Qarz qoldig'i" value={formatMoney(debtLeft(o))} strong />}
               {o.expected_date && <Line label="Tayyor bo'lish sanasi" value={formatDate(o.expected_date)} />}
               {o.master_name && <Line label="Usta" value={o.master_name} />}
               {o.note && <Line label="Izoh" value={o.note} />}
@@ -229,9 +230,9 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
                 <Line key={l.id} label={`${l.variant_name ?? ''}\u00a0×\u00a0${formatQty(l.qty)}`} value={formatMoney(l.subtotal)} />
               ))}
             </dl>
-            {o.payments.length > 0 && (
+            {allPayments(o).length > 0 && (
               <dl className="flex flex-col gap-2 border-t border-line-soft p-4 text-sm tabular-nums" aria-label="To'lovlar">
-                {o.payments.map((p) => (
+                {allPayments(o).map((p) => (
                   <Line
                     key={p.id}
                     label={`${PAYMENT_KIND[p.kind]}: ${register.methods.find((m) => m.id === p.method_id)?.name ?? '—'}`}

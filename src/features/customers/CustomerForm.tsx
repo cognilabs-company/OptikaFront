@@ -112,7 +112,7 @@ export function CustomerForm({
     if (badPhone) errs.phone = badPhone
     const badPhone2 = phoneError(draft.phone2)
     if (badPhone2) errs.phone2 = badPhone2
-    if (!creditValid) errs.credit_limit = "Nasiya limiti noto'g'ri"
+    if (!creditValid) errs.credit_limit = "Qarz limiti noto'g'ri"
     setLocal(errs)
     if (showInvalid(errs)) return
     onSubmit({
@@ -212,7 +212,7 @@ export function CustomerForm({
         />
         {withCredit && (
           <AmountField
-            label="Nasiya limiti (so'm)"
+            label="Qarz limiti (so'm)"
             placeholder="Bo'sh = standart limit"
             value={draft.credit_limit}
             onChange={(e) => set('credit_limit', e.target.value)}

@@ -183,7 +183,7 @@ function TgPaid({ order, onNext }: { order: Order; onNext: () => void }) {
         {!pre && toTiyin(order.deposit_total) > 0n && (
           <p className="text-sm text-muted">Shundan oldin olingan depozit: {formatMoney(order.deposit_total)}</p>
         )}
-        {!pre && toTiyin(order.due_amount) > 0n && <p className="text-sm font-semibold text-warn">Nasiya: {formatMoney(order.due_amount)}</p>}
+        {!pre && toTiyin(order.due_amount) > 0n && <p className="text-sm font-semibold text-warn">Qarzga: {formatMoney(order.due_amount)}</p>}
         <p className="mt-2 text-sm text-muted">
           {order.number}
           <span className="block">Chek kerak bo'lsa, kompyuterdagi kassadan chiqariladi</span>

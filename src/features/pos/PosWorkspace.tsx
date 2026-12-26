@@ -186,7 +186,7 @@ export function PosWorkspace({
         hidden={tab !== 'customers'}
         className={posMode ? 'md:min-h-0 md:flex-1 md:overflow-y-auto' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'}
       >
-        {tab === 'customers' && <PosCustomersTab register={register} onSelectCustomer={openCustomerOrders} />}
+        {tab === 'customers' && <PosCustomersTab register={register} session={session} onSelectCustomer={openCustomerOrders} />}
       </div>
     </div>
   )

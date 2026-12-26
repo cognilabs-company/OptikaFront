@@ -167,7 +167,7 @@ export function PosPaymentsTab({ register }: { register: Register }) {
                 <th scope="col" className={TH}>Sana / Usul</th>
                 <th scope="col" className={`${TH} ${NUM}`}>Soni</th>
                 <th scope="col" className={`${TH} ${NUM}`}>Tushum</th>
-                <th scope="col" className={`${TH} ${NUM}`}>Nasiya</th>
+                <th scope="col" className={`${TH} ${NUM}`}>Qarzga</th>
               </tr>
             </thead>
             {tree.map((n) => renderNode(n, 0))}

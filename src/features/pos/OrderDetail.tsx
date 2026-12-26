@@ -32,7 +32,7 @@ import { BlockedReceiptLink } from '@/features/pos/BlockedReceiptLink'
 import { CancelOrderForm } from '@/features/pos/CancelOrderForm'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
-import { PAYMENT_KIND, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { PAYMENT_KIND, allPayments, debtLeft, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
 import { useResell } from '@/features/pos/useResell'
@@ -250,7 +250,8 @@ export function OrderDetail({
           <Sum label="Jami" value={formatMoney(o.amount_total)} main={!pre} />
           {deposit > 0n && <Sum label="Depozit" value={formatMoney(o.deposit_total)} />}
           {pre && <Sum label="Olib ketishda to'lanadi" value={formatMoney(left)} main />}
-          {owed > 0n && <Sum label="Nasiyaga" value={formatMoney(o.due_amount)} warn />}
+          {owed > 0n && <Sum label="Qarzga" value={formatMoney(o.due_amount)} />}
+          {owed > 0n && <Sum label="Qarz qoldig'i" value={formatMoney(debtLeft(o))} warn={toTiyin(debtLeft(o)) > 0n} />}
         </dl>
         {isDraft && <p className="text-sm text-warn">Qoralama: sotuv hali yakunlanmagan. To'lang yoki bekor qiling.</p>}
         <div className="flex flex-wrap gap-2 empty:hidden">
@@ -384,13 +385,13 @@ export function OrderDetail({
         </dl>
       )}
 
-      {o.payments.length > 0 && (
+      {allPayments(o).length > 0 && (
         <details className="group rounded-md border border-line text-sm">
           <summary className="cursor-pointer px-3 py-2 font-medium text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coat">
-            To'lovlar ({o.payments.length})
+            To'lovlar ({allPayments(o).length})
           </summary>
           <ul className="flex flex-col divide-y divide-line-soft border-t border-line-soft">
-            {o.payments.map((p) => (
+            {allPayments(o).map((p) => (
               <li key={p.id} className="flex justify-between gap-3 px-3 py-2 tabular-nums">
                 <span className="text-muted">
                   {PAYMENT_KIND[p.kind]}, {methodName(p.method_id)} · {formatDateTime(p.paid_at)}

@@ -618,24 +618,31 @@ export function useCustomerDebt(customerId: string | null) {
   })
 }
 
-/** The customer pays off their nasiya debt (not tied to one order). A lost answer is settled by re-reading the debt. */
+/** What is owed for one order of the customer, or (no order) in all. */
+export function owedFor(debt: Debt, orderId: string | null): bigint {
+  if (orderId === null) return toTiyin(debt.debt)
+  return toTiyin(debt.orders?.find((o) => o.order_id === orderId)?.debt_left ?? '0')
+}
+
+/** The customer pays off the debt of one order (or one that belongs to no order). A lost answer is settled by re-reading it. */
 export function usePayDebt(sessionId: string, customerId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { method_id: string; amount: string; owedBefore: bigint }) => {
+    mutationFn: async (v: { method_id: string; amount: string; order_id: string | null; owedBefore: bigint }) => {
       try {
         return (
           await api.post<Payment>(`/pos/customers/${customerId}/pay-debt`, {
             session_id: sessionId,
             method_id: v.method_id,
             amount: v.amount,
+            ...(v.order_id === null ? {} : { order_id: v.order_id }),
           })
         ).data
       } catch (err) {
         if (!ambiguous(httpStatus(err))) throw err
         const now = await getDebt(customerId).catch(() => null)
         if (now === null) throw new UncertainResult()
-        if (toTiyin(now.debt) <= v.owedBefore - toTiyin(v.amount)) return null // it did go through
+        if (owedFor(now, v.order_id) <= v.owedBefore - toTiyin(v.amount)) return null // it did go through
         throw err
       }
     },
@@ -643,6 +650,9 @@ export function usePayDebt(sessionId: string, customerId: string) {
       Promise.all([
         qc.invalidateQueries({ queryKey: posKeys.debt(customerId) }),
         qc.invalidateQueries({ queryKey: ['pos', 'customers-summary'] }), // the list of debtors
+        qc.invalidateQueries({ queryKey: posKeys.orders }), // the order shows what is left and the payment
+        qc.invalidateQueries({ queryKey: ['sales'] }),
+        qc.invalidateQueries({ queryKey: ['customers'] }),
         qc.invalidateQueries({ queryKey: posKeys.summary(sessionId) }),
       ]),
   })
@@ -760,6 +770,8 @@ export function useCustomerTotals(
           params: {
             branch_id: f.branchId,
             q: searchText(f.q) || undefined,
+            // a typed name also finds a customer of another branch (from 3 characters), so their debt can be taken here
+            everywhere: f.q ? true : undefined,
             in_debt: f.inDebt ? true : undefined,
             limit: CUSTOMERS_SUMMARY_PAGE,
             offset: f.offset,

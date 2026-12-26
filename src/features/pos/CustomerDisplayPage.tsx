@@ -504,7 +504,7 @@ function PaidScreen({
           {hasDue && (
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-warn">
-                {paid.isPreorder ? 'Qolgan summa' : 'Nasiyaga yozilgan'}
+                {paid.isPreorder ? 'Qolgan summa' : 'Qarzga yozilgan'}
               </span>
               <span className="font-bold text-warn">{formatMoney(paid.due)}</span>
             </div>

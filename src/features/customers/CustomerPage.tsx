@@ -14,7 +14,7 @@ import {
   useUpdateCustomer,
 } from '@/api/customers'
 import { errorMessage } from '@/api/errors'
-import { useCustomerDebt } from '@/api/pos'
+import { useCustomerDebt, useOpenSession, useRegisters } from '@/api/pos'
 import { AmountField } from '@/components/AmountInput'
 import { Pager } from '@/components/Pager'
 import { TabButton, TAB_BAR } from '@/components/Tabs'
@@ -37,11 +37,13 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
 import { EXAM_STATUS, EXAM_STATUS_TONE } from '@/features/exams/labels'
-import { orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
+import { DebtPayModal } from '@/features/pos/DebtPanel'
+import { debtLeft, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { CUSTOMER_BOT } from '@/lib/features'
 import { formatDate, formatMoney, formatDateTimeShort } from '@/lib/format'
+import { useCurrentBranch } from '@/lib/currentBranch'
 import { toast } from '@/lib/toast'
-import { isDecimal, normalizeAmount } from '@/lib/money'
+import { isDecimal, normalizeAmount, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { useUnsavedGuard } from '@/lib/unsaved'
 import { useChoiceParam } from '@/lib/urlParams'
@@ -60,7 +62,7 @@ export function CustomerPage() {
   const customer = useCustomerOne(id)
   const tabs = [
     { id: 'info' as const, label: "Ma'lumot", icon: IconUser, show: true },
-    { id: 'credit' as const, label: 'Nasiya', icon: IconWallet, show: true },
+    { id: 'credit' as const, label: 'Qarz', icon: IconWallet, show: true },
     { id: 'orders' as const, label: 'Xaridlar', icon: IconCart, show: hasPerm(me, 'pos.sell') },
     { id: 'exams' as const, label: "Ko'riklar", icon: IconEye, show: hasPerm(me, 'exam.read') },
     { id: 'lenses' as const, label: "Linzalar va qo'ng'iroqlar", icon: IconLens, show: hasPerm(me, 'crm.reminder.read') },
@@ -161,6 +163,14 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
   const canDebt = hasPerm(me, 'pos.sell')
   const canEdit = hasPerm(me, 'customer.credit') && hasPerm(me, 'customer.manage')
   const debt = useCustomerDebt(canDebt ? customer.id : null)
+  const owes = debt.data !== undefined && toTiyin(debt.data.debt) > 0n
+  const unpaid = debt.data?.orders?.filter((o) => toTiyin(o.debt_left) > 0n)
+  // money is taken into an open shift: with one till in the branch it is clear which, otherwise it is done at the till
+  const { branch } = useCurrentBranch()
+  const tills = useRegisters(owes ? branch?.id : undefined).data
+  const register = tills?.length === 1 ? tills[0] : undefined
+  const session = useOpenSession(register?.id).data
+  const [paying, setPaying] = useState(false)
   const update = useUpdateCustomer(customer.id)
   const [limit, setLimit] = useState<string | null>(null)
   const value = limit ?? customer.credit_limit
@@ -170,15 +180,67 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard label="Nasiya limiti" value={formatMoney(customer.credit_limit)} />
+        <StatCard label="Qarz limiti" value={formatMoney(customer.credit_limit)} />
         {canDebt && (
           <StatCard
             label="Joriy qarz"
             value={debt.data ? formatMoney(debt.data.debt) : debt.isError ? '—' : '…'}
-            hint={debt.isError ? errorMessage(debt.error) : "Qarzni to'lash kassada bajariladi (ochiq smena kerak)"}
+            hint={debt.isError ? errorMessage(debt.error) : owes && !session ? "Qarzni to'lash kassada bajariladi (ochiq smena kerak)" : undefined}
           />
         )}
       </div>
+      {unpaid && (
+        <section aria-label="Qarzga olingan buyurtmalar" className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">Qarzga olingan buyurtmalar</h2>
+            {owes && register && session && (
+              <Button icon={<IconWallet size={16} />} onClick={() => setPaying(true)}>
+                Qarz to'lovini qabul qilish
+              </Button>
+            )}
+          </div>
+          {unpaid.length === 0 ? (
+            <EmptyState
+              icon={<IconWallet size={22} />}
+              title={owes ? "Buyurtmaga bog'langan qarz yo'q" : "Qarz yo'q"}
+              hint={owes ? 'Bu qarz buyurtmasiz yozilgan.' : 'Qarzga olingan buyurtmalar shu yerda chiqadi.'}
+            />
+          ) : (
+            <ScrollArea className={WRAP}>
+              <table className={TABLE}>
+                <thead>
+                  <tr>
+                    <th className={TH}>Buyurtma</th>
+                    <th className={TH}>Sana</th>
+                    <th className={TH}>Filial</th>
+                    <th className={`${TH} ${NUM}`}>Qarzga</th>
+                    <th className={`${TH} ${NUM}`}>Qarz qoldig'i</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {unpaid.map((o) => (
+                    <tr key={o.order_id}>
+                      <td className={`${TD} font-medium`}>{o.number}</td>
+                      <td className={`${TD} whitespace-nowrap`}>{o.completed_at ? formatDateTimeShort(o.completed_at) : '—'}</td>
+                      <td className={TD}>{o.branch_name ?? '—'}</td>
+                      <td className={`${TD} ${NUM}`}>{formatMoney(o.due_amount)}</td>
+                      <td className={`${TD} ${NUM} font-semibold text-warn`}>{formatMoney(o.debt_left)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollArea>
+          )}
+        </section>
+      )}
+      {register && session && (
+        <DebtPayModal
+          customer={paying ? { id: customer.id, name: customer.full_name } : null}
+          register={register}
+          session={session}
+          onClose={() => setPaying(false)}
+        />
+      )}
       {canEdit && (
         <Card
           as="form"
@@ -190,7 +252,7 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
               {
                 onSuccess: () => {
                   setLimit(null)
-                  toast.success('Nasiya limiti yangilandi')
+                  toast.success('Qarz limiti yangilandi')
                   void qc.invalidateQueries({ queryKey: customerKeys.all })
                 },
               },
@@ -201,7 +263,7 @@ function CreditTab({ customer }: { customer: CustomerFull }) {
           <div className="flex flex-wrap items-end gap-3 p-4">
             <div className="w-full sm:w-64">
               <AmountField
-                label="Nasiya limiti (so'm)"
+                label="Qarz limiti (so'm)"
                 value={value}
                 onChange={(e) => setLimit(e.target.value)}
                 error={invalid ? "Summa noto'g'ri" : undefined}
@@ -237,8 +299,9 @@ function OrdersTab({ customerId }: { customerId: string }) {
                 <th className={TH}>Sana</th>
                 <th className={TH}>Holat</th>
                 <th className={`${TH} ${NUM}`}>Summa</th>
-                <th className={`${TH} ${NUM}`}>To'langan</th>
-                <th className={`${TH} ${NUM}`}>Qoldiq</th>
+                <th className={`${TH} ${NUM}`}>Sotuvda to'langan</th>
+                <th className={`${TH} ${NUM}`}>Qarzga</th>
+                <th className={`${TH} ${NUM}`}>Qarz qoldig'i</th>
               </tr>
             </thead>
             <tbody>
@@ -252,6 +315,7 @@ function OrdersTab({ customerId }: { customerId: string }) {
                   <td className={`${TD} ${NUM}`}>{formatMoney(o.amount_total)}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(o.paid_total)}</td>
                   <td className={`${TD} ${NUM}`}>{formatMoney(o.due_amount)}</td>
+                  <td className={`${TD} ${NUM} ${toTiyin(debtLeft(o)) > 0n ? 'font-semibold text-warn' : ''}`}>{formatMoney(debtLeft(o))}</td>
                 </tr>
               ))}
             </tbody>

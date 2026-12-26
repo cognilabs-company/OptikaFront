@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui'
 import { isPosSoundEnabled, playScanOk, setPosSoundEnabled } from '@/features/pos/posSound'
 
 const SHORTCUTS: readonly { keys: string; desc: string }[] = [
-  { keys: 'F1 – F4', desc: "To'lov usulini tanlash (Naqd, Karta, Click/Payme, Nasiya)" },
+  { keys: 'F1 – F4', desc: "To'lov usulini tanlash (Naqd, Karta, Click/Payme, Qarz)" },
   { keys: 'F9', desc: "To'lovga o'tish" },
   { keys: 'F10', desc: "To'lash (tasdiqlash)" },
   { keys: 'P', desc: "To'langach: chekni chop etish" },

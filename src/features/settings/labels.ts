@@ -15,7 +15,7 @@ export const POSITION_LABEL: Record<string, string> = {
 export const METHOD_TYPE_LABEL: Record<string, string> = {
   cash: 'Naqd',
   card: 'Karta',
-  credit: 'Nasiya',
+  credit: 'Qarz',
   other: 'Boshqa',
 }
 

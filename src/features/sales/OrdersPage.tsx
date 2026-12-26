@@ -23,7 +23,7 @@ import { formatPhone } from '@/lib/phone'
 const KINDS: readonly { value: OrderKind; label: string }[] = [
   { value: '', label: 'Hammasi' },
   { value: 'paid', label: "To'langan" },
-  { value: 'debt', label: 'Nasiyaga yozilgan' },
+  { value: 'debt', label: 'Qarzga yozilgan' },
   { value: 'return', label: 'Qaytarish' },
   { value: 'preorder', label: 'Oldindan buyurtma' },
   { value: 'cancelled', label: 'Bekor qilingan' },
@@ -105,8 +105,8 @@ export function OrdersPage() {
                   <th className={TH}>Mijoz</th>
                   <th className={TH}>Holat</th>
                   <th className={`${TH} ${NUM}`}>Jami</th>
-                  <th className={`${TH} ${NUM}`} title="Sotuvda nasiyaga yozilgan qism (keyingi qarz to'lovlari Mijozlar bo'limida)">
-                    Nasiyaga
+                  <th className={`${TH} ${NUM}`} title="Sotuvda qarzga yozilgan qism (keyingi qarz to'lovlari Mijozlar bo'limida)">
+                    Qarzga
                   </th>
                 </tr>
               </thead>

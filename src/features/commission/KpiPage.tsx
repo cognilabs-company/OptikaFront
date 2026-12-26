@@ -231,7 +231,7 @@ export function KpiPage() {
                   <th className={`${TH} ${NUM}`}>Sof tushum</th>
                   <th className={`${TH} ${NUM}`}>Naqd</th>
                   <th className={`${TH} ${NUM}`}>Karta</th>
-                  <th className={`${TH} ${NUM}`}>Nasiya</th>
+                  <th className={`${TH} ${NUM}`}>Qarzga</th>
                   <th className={`${TH} ${NUM}`}>Boshqa</th>
                   {showMargin && <th className={`${TH} ${NUM}`}>Marja</th>}
                 </tr>

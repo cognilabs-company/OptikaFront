@@ -9,7 +9,7 @@ import { cashFirst } from '@/features/pos/orderLabels'
 import { formatMoney } from '@/lib/format'
 import { fromTiyin, isDecimal, normalizeAmount, toInputDecimal, toTiyin } from '@/lib/money'
 
-/** Money for a pre-order: a real payment method (never nasiya), any amount above zero up to what is left. */
+/** Money for a pre-order: a real payment method (never credit), any amount above zero up to what is left. */
 export function DepositForm({
   order,
   methods,

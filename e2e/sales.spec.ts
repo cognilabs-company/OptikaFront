@@ -9,14 +9,14 @@ test("Savdo nuqtasi: umumiy ko'rinish, buyurtmalar (filtr va tafsilot), smenalar
   await menu(page).getByRole('link', { name: 'Savdo nuqtasi' }).click()
   await expect(page.getByRole('heading', { name: 'Savdo nuqtasi' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Bugun' }).getByText('Sof savdo')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Shu oy' }).getByText('Nasiyaga')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Shu oy' }).getByText('Qarzga')).toBeVisible()
 
   const tabs = page.getByRole('navigation', { name: "Savdo nuqtasi bo'limlari" })
   await tabs.getByRole('link', { name: 'Buyurtmalar' }).click()
   const rows = page.locator('main tbody tr')
   await expect(rows.first()).toBeVisible()
-  // nasiya only: every row has a debt
-  await pick(page, 'Holat', 'Nasiyaga yozilgan')
+  // sold on credit only: every row has a debt
+  await pick(page, 'Holat', 'Qarzga yozilgan')
   await expect(page).toHaveURL(/kind=debt/)
   await expect(rows.first()).toBeVisible()
   // waits: the previous rows stay on screen until the filtered ones arrive
@@ -26,7 +26,7 @@ test("Savdo nuqtasi: umumiy ko'rinish, buyurtmalar (filtr va tafsilot), smenalar
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: /Buyurtma S-/ })).toBeVisible()
   await expect(dialog.getByRole('region', { name: "To'lovlar" })).toBeVisible()
-  await expect(dialog.getByText('Nasiyaga yozilgan:').first()).toBeVisible()
+  await expect(dialog.getByText('Qarzga yozilgan:').first()).toBeVisible()
   await page.keyboard.press('Escape')
 
   await tabs.getByRole('link', { name: 'Sessiyalar' }).click()

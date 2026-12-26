@@ -519,14 +519,17 @@ test('a debt is taken without a cart, and the debt goes down by exactly that', a
   const before = await debt()
 
   await tab(page, 'Sotuvlar').click()
-  await page.getByText('Nasiya', { exact: true }).click()
+  await page.getByText('Qarz', { exact: true }).click()
   const row = page.getByRole('list', { name: 'Mijozlar' }).getByRole('button', { name: /Gulnora/ })
   await expect(row).toContainText("so'm") // among the debtors, with the sum
   await page.getByLabel('Mijoz ismi yoki telefoni').fill('Gulnora')
   await row.first().click()
   const sheet = page.getByRole('dialog')
-  await sheet.getByLabel("Summa (so'm)").fill('1 000')
-  await sheet.getByRole('button', { name: 'Qabul qilish' }).click()
+  await sheet.getByRole('button', { name: new RegExp(o.number) }).click() // the order it is paid for
+  await sheet.getByRole('button', { name: /^Naqd/ }).click()
+  await sheet.getByRole('textbox', { name: /^Naqd/ }).fill('1 000')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debt-tg.png` })
+  await sheet.getByRole('button', { name: /qabul qilish/i }).click()
   await expect(sheet.getByText("Qarz to'lovi qabul qilindi")).toBeVisible()
   expect(await debt()).toBe(before - 1_000)
 })

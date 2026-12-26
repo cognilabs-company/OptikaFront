@@ -44,9 +44,20 @@ export const PAYMENT_KIND: Record<Payment['kind'], string> = {
   debt_payment: "Qarz to'lovi",
 }
 
+/** The sale's own payments, then the ones that paid off its debt later. */
+export function allPayments(o: Order): Payment[] {
+  return [...o.payments, ...(o.debt_payments ?? [])]
+}
+
 /** Money goes out or comes in mostly as cash: it is the first choice everywhere. */
 export function cashFirst(methods: PayMethod[]): PayMethod[] {
   return [...methods].sort((a, b) => Number(a.type !== 'cash') - Number(b.type !== 'cash'))
+}
+
+/** What is still unpaid of the part sold on credit (due_amount stays what it was at the sale). A server older than
+ *  step 56 does not send it yet: then the sum written at the sale is shown, as before. */
+export function debtLeft(o: Pick<Order, 'due_amount'> & { debt_left?: string }): string {
+  return o.debt_left ?? o.due_amount
 }
 
 /** A receipt is proof of money taken or given back: a draft has none yet, a cancelled order must not look paid. */

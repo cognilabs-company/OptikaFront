@@ -2026,6 +2026,8 @@ export interface paths {
         /**
          * Mijozlar: cheklar soni, jami xarid, qarzi
          * @description in_debt: the customer owes money now (has_debt is about the order: part of it was sold on credit).
+         *     everywhere: with a search (q, 3+ characters) the customer is found whichever branch they bought in, so the
+         *     till can take their debt; only name, phone, debt and branch names come from elsewhere.
          */
         get: operations["customers_summary_api_v1_pos_customers_summary_get"];
         put?: never;
@@ -2291,7 +2293,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mijozning nasiya qarzi */
+        /** Mijozning qarzi va ochiq buyurtmalari */
         get: operations["debt_api_v1_pos_customers__cid__debt_get"];
         put?: never;
         post?: never;
@@ -2310,7 +2312,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Nasiya qarzini to'lash */
+        /** Qarzni to'lash */
         post: operations["pay_debt_api_v1_pos_customers__cid__pay_debt_post"];
         delete?: never;
         options?: never;
@@ -3054,7 +3056,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tushgan pul va nasiya (to'lov usullari bo'yicha) */
+        /** Tushgan pul va qarz (to'lov usullari bo'yicha) */
         get: operations["payments_api_v1_reports_payments_get"];
         put?: never;
         post?: never;
@@ -4170,6 +4172,11 @@ export interface components {
              * @description Hozirgi umumiy qarzi (filtrga bog'liq emas)
              */
             debt: string;
+            /**
+             * Branches
+             * @description everywhere=true qidiruvida: mijoz xarid qilgan filiallar nomlari
+             */
+            branches?: string[];
         };
         /** CustomerUpdate */
         CustomerUpdate: {
@@ -4227,6 +4234,35 @@ export interface components {
             /** Idle Days */
             idle_days: number | null;
         };
+        /** DebtOrder */
+        DebtOrder: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Number */
+            number: string;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /**
+             * Due Amount
+             * @description Sotuvda qarzga yozilgan
+             */
+            due_amount: string;
+            /**
+             * Debt Left
+             * @description Hozir to'lanmay qolgani
+             */
+            debt_left: string;
+        };
         /** DebtOut */
         DebtOut: {
             /**
@@ -4238,6 +4274,11 @@ export interface components {
             debt: string;
             /** Credit Limit */
             credit_limit: string;
+            /**
+             * Orders
+             * @description Qarzi yopilmagan buyurtmalar, eng eskisi birinchi (hamma filialdan)
+             */
+            orders?: components["schemas"]["DebtOrder"][];
         };
         /** DebtPayIn */
         DebtPayIn: {
@@ -4253,6 +4294,11 @@ export interface components {
             method_id: string;
             /** Amount */
             amount: number | string;
+            /**
+             * Order Id
+             * @description Shu buyurtmaning qarzini yopadi (summa uning qoldig'idan oshmaydi); bo'sh = eng eskisidan
+             */
+            order_id?: string | null;
         };
         /** DeclIn */
         DeclIn: {
@@ -5663,7 +5709,7 @@ export interface components {
             discount: string | null;
             /**
              * Debt
-             * @description Sotuvda nasiyaga yozilgan; usul bo'yicha guruhda null
+             * @description Sotuvda qarzga yozilgan; usul bo'yicha guruhda null
              */
             debt: string | null;
         };
@@ -5760,7 +5806,7 @@ export interface components {
             note?: string | null;
             /**
              * Customer Id
-             * @description Almashsa, nasiya qarzi ham yangi mijozga o'tadi
+             * @description Almashsa, qarz qarzi ham yangi mijozga o'tadi
              */
             customer_id?: string | null;
             /** Expected Date */
@@ -5836,8 +5882,17 @@ export interface components {
             paid_total: string;
             /** Deposit Total */
             deposit_total: string;
-            /** Due Amount */
+            /**
+             * Due Amount
+             * @description Sotuvda qarzga yozilgan summa (o'zgarmaydi)
+             */
             due_amount: string;
+            /**
+             * Debt Left
+             * @description Shu buyurtmadan hozir to'lanmay qolgan qarz: mijozning hozirgi qarzi eng yangi qarzli buyurtmalarga taqsimlanadi (buyurtmaga atalgan qarz to'lovi shu buyurtmani, qolgani eng eskisini yopadi)
+             * @default 0.00
+             */
+            debt_left: string;
             /** Cost Total */
             cost_total?: string | null;
             /** Margin */
@@ -5859,6 +5914,11 @@ export interface components {
             lines: components["schemas"]["OrderLineOut"][];
             /** Payments */
             payments: components["schemas"]["PaymentOut"][];
+            /**
+             * Debt Payments
+             * @description Shu buyurtmaning qarzini yopgan to'lovlar (pay-debt order_id bilan)
+             */
+            debt_payments?: components["schemas"]["PaymentOut"][];
             /** Change */
             change?: string | null;
         };
@@ -6437,7 +6497,7 @@ export interface components {
             count: number;
             /**
              * Received
-             * @description Kassaga tushgan pul (nasiyasiz, qaytarishlar ayirilgan)
+             * @description Kassaga tushgan pul (qarzsiz, qaytarishlar ayirilgan)
              */
             received: string;
             /** Credit */
@@ -6549,12 +6609,12 @@ export interface components {
             count: number;
             /**
              * Received
-             * @description Kassaga tushgan pul: nasiyadan tashqari hammasi (qaytarishlar manfiy)
+             * @description Kassaga tushgan pul: qarzdan tashqari hammasi (qaytarishlar manfiy)
              */
             received: string;
             /**
              * Credit
-             * @description Nasiyaga yozilgan qism
+             * @description Qarzga yozilgan qism
              */
             credit: string;
             /** Debt Payments */
@@ -6585,7 +6645,7 @@ export interface components {
             received: string;
             /**
              * Credit
-             * @description Nasiyaga sotilgan summa (pul tushmagan)
+             * @description Qarzga sotilgan summa (pul tushmagan)
              */
             credit: string;
             /**
@@ -6595,7 +6655,7 @@ export interface components {
             deposits: string;
             /**
              * Debt Payments
-             * @description Shundan nasiya qarzini to'lash
+             * @description Shundan qarz qarzini to'lash
              */
             debt_payments: string;
             /**
@@ -13982,6 +14042,7 @@ export interface operations {
         parameters: {
             query?: {
                 in_debt?: boolean | null;
+                everywhere?: boolean;
                 limit?: number;
                 offset?: number;
                 /** @description Filial(lar), bir nechta bo'lishi mumkin */

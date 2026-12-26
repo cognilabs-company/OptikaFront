@@ -29,7 +29,7 @@ const DEFS: Def[] = [
   { key: 'commission.lock_date', title: 'Komissiya qulf sanasi', hint: 'Shu sanagacha komissiya qayta hisoblanmaydi. Bo‘sh = qulf yo‘q.', kind: 'date', fallback: null },
   { key: 'commission.auto_lock_months', title: 'Avtomatik qulf (oy)', hint: 'Necha oy ochiq qoladi. 0 = o‘chiq.', kind: 'int', fallback: 2 },
   { key: 'crm.lens_reminder_days', title: 'Linza eslatmasi (kun)', hint: 'Linza muddati tugashiga necha kun qolganda mijozga eslatiladi.', kind: 'int', fallback: 3 },
-  { key: 'customer.default_credit_limit', title: 'Standart nasiya limiti', hint: 'Yangi mijozga avtomatik beriladigan nasiya limiti (so‘m).', kind: 'money', fallback: 0 },
+  { key: 'customer.default_credit_limit', title: 'Standart qarz limiti', hint: 'Yangi mijozga avtomatik beriladigan qarz limiti (so‘m).', kind: 'money', fallback: 0 },
   { key: 'report.daily_revenue_chat_id', title: 'Kunlik tushum chati', hint: 'Kunlik tushum hisoboti yuboriladigan Telegram chat ID. Bo‘sh = yuborilmaydi.', kind: 'text', fallback: null },
 ]
 

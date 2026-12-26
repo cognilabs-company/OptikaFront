@@ -43,7 +43,7 @@ export function OverviewPage() {
                     <th className={`${TH} ${NUM}`}>O'rtacha chek</th>
                     <th className={`${TH} ${NUM}`}>Naqd</th>
                     <th className={`${TH} ${NUM}`}>Tushgan pul</th>
-                    <th className={`${TH} ${NUM}`}>Nasiya</th>
+                    <th className={`${TH} ${NUM}`}>Qarzga</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -79,7 +79,7 @@ function Figures({ title, p }: { title: string; p: OverviewPeriod }) {
         <Stat label="Sof savdo" value={formatMoney(p.sales)} hint={`${p.checks} ta chek${p.returns ? `, ${p.returns} qaytarish` : ''}`} icon={<IconChart size={18} />} />
         <Stat label="O'rtacha chek" value={formatMoney(p.avg_check)} icon={<IconReceipt size={18} />} />
         <Stat label="Tushgan pul" value={formatMoney(p.received)} hint={`shundan naqd ${formatMoney(p.cash)}`} icon={<IconWallet size={18} />} tone="ok" />
-        <Stat label="Nasiyaga" value={formatMoney(p.credit)} hint="Pul tushmagan, mijoz qarziga" icon={<IconCoins size={18} />} tone="warn" />
+        <Stat label="Qarzga" value={formatMoney(p.credit)} hint="Pul tushmagan, mijoz qarziga" icon={<IconCoins size={18} />} tone="warn" />
       </div>
     </section>
   )

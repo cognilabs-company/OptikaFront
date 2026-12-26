@@ -117,10 +117,10 @@ test('naqd sotuv: nom va skaner bilan qo\'shish, soni, chegirma, qaytim, chek', 
   await expect(search(page)).toBeFocused() // ready for the next scan
 })
 
-test('nasiya mijozsiz bo\'lmaydi; aralash to\'lov: karta + nasiya', async ({ page }) => {
+test('qarz mijozsiz bo\'lmaydi; aralash to\'lov: karta + qarz', async ({ page }) => {
   await addByName(page, 'Kids', /Kids-01/)
   await page.getByRole('button', { name: "To'lovga o'tish" }).click()
-  await expect(page.getByRole('button', { name: /^Nasiya/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Qarz(?! to)/ })).toBeDisabled()
   await expect(page.getByText('Mijoz kerak')).toBeVisible()
   await expect(page.getByRole('button', { name: "To'lash" })).toBeDisabled()
 
@@ -132,11 +132,11 @@ test('nasiya mijozsiz bo\'lmaydi; aralash to\'lov: karta + nasiya', async ({ pag
 
   await page.getByRole('button', { name: /^Karta/ }).click()
   await page.getByLabel('Karta (Uzcard/Humo)', { exact: true }).fill('150000')
-  await page.getByRole('button', { name: /^Nasiya/ }).click()
-  await expect(page.getByLabel('Nasiya', { exact: true })).toHaveValue('200 000')
+  await page.getByRole('button', { name: /^Qarz(?! to)/ }).click()
+  await expect(page.getByLabel('Qarz', { exact: true })).toHaveValue('200 000')
   await page.getByRole('button', { name: "To'lash" }).click()
   const done = page.getByRole('status').filter({ hasText: "To'landi" })
-  await expect(done.getByText('Nasiya').locator('..')).toContainText("200 000 so'm")
+  await expect(done.getByText('Qarzga', { exact: true }).locator('..')).toContainText("200 000 so'm")
   await page.getByRole('button', { name: 'Yangi sotuv' }).click()
 })
 
@@ -453,19 +453,86 @@ test("oldindan buyurtma: depozit, tayyor, olib ketishda qolganini to'lash", asyn
   await expect(detail).toContainText('Yakunlangan')
 })
 
-test("nasiya qarzini to'lash: mijoz tanlanganda qarz ko'rinadi va kamayadi", async ({ page }) => {
+test("qarzni to'lash: mijoz tanlanganda qarz ko'rinadi va kamayadi", async ({ page }) => {
   await pickCustomer(page, 'Timur', /Timur Rasulov/)
-  const debtLine = page.getByText(/^Nasiya qarzi:/)
+  const debtLine = page.getByText(/^Mijozning qarzi:/)
   await expect(debtLine).toBeVisible() // the earlier credit sale left a debt
   const before = sum(await debtLine.locator('strong').textContent())
   await page.getByRole('button', { name: "Qarz to'lovi" }).click()
-  const form = page.getByRole('form', { name: "Qarz to'lovi" })
-  await form.getByLabel("Summa (so'm)").fill(String(before + 1))
+  const box = page.getByRole('dialog', { name: "Qarz to'lovi" })
+  const form = box.getByRole('form', { name: "Qarz to'lovi" })
+  const take = form.getByRole('button', { name: /qabul qilish/i })
+  await expect(form.getByRole('button', { pressed: true })).toHaveCount(0) // never cash by itself
+  await expect(take).toBeDisabled()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debt-1.png` })
+  const cash = form.getByRole('textbox', { name: /^Naqd/ })
+  const card = form.getByRole('textbox', { name: /^Karta/ })
+  // several unpaid orders: the money is for the one that is picked (the newest here)
+  const orders = form.getByRole('group', { name: 'Qaysi buyurtma uchun?' }).getByRole('button', { name: /^S-/ })
+  const owes = sum(await orders.last().locator('> span').last().textContent())
+  await orders.last().click()
+  await page.keyboard.press('F1') // as in a sale: the method takes all that is owed for it
+  expect(sum(await cash.inputValue())).toBe(owes)
+  await expect(take).toBeEnabled()
+  await cash.fill(String(owes + 1))
   await expect(form.getByText("undan ko'p olib bo'lmaydi")).toBeVisible()
-  await form.getByLabel("Summa (so'm)").fill('50 000')
-  await form.getByRole('button', { name: 'Qabul qilish' }).click()
-  await expect(page.getByRole('status').filter({ hasText: "Qarz to'lovi qabul qilindi" })).toContainText('50 000')
-  await expect.poll(async () => sum(await debtLine.locator('strong').textContent())).toBe(before - 50000)
+  await expect(take).toBeDisabled()
+
+  // everybody pays in their own way: some cash and some by card, taken together
+  const posts: { method_id: string; amount: string }[] = []
+  page.on('request', (r) => r.url().endsWith('/pay-debt') && posts.push(r.postDataJSON() as (typeof posts)[number]))
+  await cash.fill('50 000')
+  await form.getByRole('button', { name: /^Karta/ }).first().click()
+  expect(sum(await card.inputValue())).toBe(owes - 50000) // the rest
+  await card.fill('1 000')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debt-2.png` })
+  await page.keyboard.press('F10')
+  await expect(box.getByText("Qarz to'lovi qabul qilindi")).toBeVisible()
+  await expect(box.getByRole('status')).toContainText(/Naqd.*50\s000.*Karta.*1\s000/)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debt-3.png` })
+  const registers = (await (await page.request.get('/api/v1/pos/registers')).json()) as { methods: { id: string; type: string }[] }[]
+  const typeOf = (id: string) => registers.flatMap((r) => r.methods).find((m) => m.id === id)?.type
+  expect(posts.map((p) => [typeOf(p.method_id), Number(p.amount)])).toEqual([['cash', 50000], ['card', 1000]])
+  await expect.poll(async () => sum(await debtLine.locator('strong').textContent())).toBe(before - 51000)
+
+  // the second one is refused: the first stays taken, and only the refused one is asked for again
+  await box.getByRole('button', { name: "Yana to'lov" }).click()
+  let refuse = true
+  await page.route('**/pay-debt', (route) => {
+    const cardOne = typeOf((route.request().postDataJSON() as { method_id: string }).method_id) === 'card'
+    if (cardOne && refuse) return route.fulfill({ status: 422, json: { detail: 'Terminal rad etdi' } })
+    return route.continue()
+  })
+  await orders.last().click()
+  await page.keyboard.press('F1')
+  await cash.fill('2 000')
+  await form.getByRole('button', { name: /^Karta/ }).first().click()
+  await card.fill('3 000')
+  await take.click()
+  await expect(form.getByText("bo'yicha to'lov qabul qilinmadi")).toBeVisible()
+  await expect(form.getByRole('status')).toContainText(/Naqd.*2\s000/)
+  await expect(cash).toHaveCount(0)
+  await expect(card).toHaveValue(/^3\s000$/)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debt-5.png` })
+  refuse = false
+  posts.length = 0
+  await take.click()
+  await expect(box.getByRole('status')).toContainText(/Naqd.*2\s000.*Karta.*3\s000/)
+  expect(posts).toHaveLength(1)
+  await page.unroute('**/pay-debt')
+  await box.getByRole('button', { name: 'Tayyor' }).click()
+  await expect(box).toHaveCount(0)
+  await expect.poll(async () => sum(await debtLine.locator('strong').textContent())).toBe(before - 56000)
+
+  // the same window from the list of debtors
+  await page.getByRole('tab', { name: 'Mijozlar' }).click()
+  await page.getByLabel('Faqat qarzi borlar').check()
+  await page.getByRole('button', { name: "Timur Rasulov: qarzni to'lash" }).click()
+  await expect(box).toContainText('Timur Rasulov')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/debt-4.png` })
+  await page.keyboard.press('Escape')
+  await expect(box).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Sotuv' }).click()
   await page.getByRole('button', { name: 'Olib tashlash' }).click()
 })
 

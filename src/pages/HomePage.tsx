@@ -46,7 +46,7 @@ import { NAV, navVisible } from '@/layout/nav'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { monthStart, todayIso } from '@/lib/dates'
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
-import { toTiyin } from '@/lib/money'
+import { fromTiyin, toTiyin } from '@/lib/money'
 import { canReadKpi, hasAnyPerm, hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
 import { formatPhone } from '@/lib/phone'
@@ -180,7 +180,7 @@ function SalesStats({ branchIds, today, showMargin }: { branchIds: string[]; tod
           label="Bugungi savdo"
           to={`/reports?from=${today}&to=${today}`}
           value={loading ? dash : formatMoney(net)}
-          hint={loading ? undefined : `${orders(d)} ta chek (nasiya bilan)`}
+          hint={loading ? undefined : `${orders(d)} ta chek (qarzga sotuv bilan)`}
         />
         <StatCard
           icon={<IconCoins size={18} />}
@@ -204,7 +204,7 @@ function SalesStats({ branchIds, today, showMargin }: { branchIds: string[]; tod
         <StatCard
           icon={<IconClock size={18} />}
           tone="warn"
-          label="Bugun nasiyaga"
+          label="Bugun qarzga"
           to="/customers"
           value={paid ? formatMoney(paid.credit) : moneyDash}
           hint={paid ? 'Pul tushmagan, mijoz qarziga yozilgan' : money.isError ? "Ma'lumot olinmadi" : undefined}
@@ -402,7 +402,7 @@ function ReadyOrdersCard({ branchIds }: { branchIds: string[] }) {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-ink tabular-nums">{formatMoney(o.due_amount)}</p>
+                  <p className="text-sm text-ink tabular-nums">{formatMoney(fromTiyin(toTiyin(o.amount_total) - toTiyin(o.deposit_total)))}</p>
                   <p className="text-xs text-muted">qoldiq</p>
                 </div>
               </li>
@@ -568,7 +568,7 @@ function CallCenterCard({ branchIds }: { branchIds: string[] }) {
 const PAY_COLUMNS = [
   { key: 'cash', label: 'Naqd' },
   { key: 'card', label: 'Karta' },
-  { key: 'credit', label: 'Nasiya' },
+  { key: 'credit', label: 'Qarzga' },
   { key: 'other', label: 'Boshqa' },
 ] as const
 

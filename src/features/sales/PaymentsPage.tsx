@@ -66,8 +66,8 @@ export function PaymentsPage() {
       {t && (
         <div className={STAT_GRID}>
           <Stat label="Kassaga tushgan pul" value={formatMoney(t.received)} hint={`${t.count} ta to'lov`} icon={<IconWallet size={18} />} tone="ok" />
-          <Stat label="Nasiyaga" value={formatMoney(t.credit)} hint="Pul tushmagan, mijoz qarziga" icon={<IconReceipt size={18} />} tone="warn" />
-          <Stat label="Qarz to'lovlari" value={formatMoney(t.debt_payments)} hint="Nasiya qaytarildi" icon={<IconCoins size={18} />} />
+          <Stat label="Qarzga" value={formatMoney(t.credit)} hint="Pul tushmagan, mijoz qarziga" icon={<IconReceipt size={18} />} tone="warn" />
+          <Stat label="Qarz to'lovlari" value={formatMoney(t.debt_payments)} hint="Mijozlar qarzini to'ladi" icon={<IconCoins size={18} />} />
           <Stat label="Qaytarilgan pul" value={formatMoney(t.refunds)} hint={`Depozitlar: ${formatMoney(t.deposits)}`} icon={<IconCoins size={18} />} tone="danger" />
         </div>
       )}

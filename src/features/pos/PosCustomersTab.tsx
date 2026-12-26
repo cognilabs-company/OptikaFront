@@ -3,12 +3,13 @@ import { useId, useState } from 'react'
 import { errorMessage } from '@/api/errors'
 import { CUSTOMERS_SUMMARY_PAGE, useCustomerTotals } from '@/api/pos'
 import type { OrderFilter } from '@/api/pos'
-import type { Register } from '@/api/types'
+import type { Register, Session } from '@/api/types'
 import { Pager } from '@/components/Pager'
 import { ScrollArea } from '@/components/ScrollArea'
 import { IconSearch, IconUsers } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Checkbox, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
+import { Button, Checkbox, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
+import { DebtPayModal } from '@/features/pos/DebtPanel'
 import { formatDateTimeShort, formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
 import { formatPhone } from '@/lib/phone'
@@ -16,9 +17,11 @@ import { formatPhone } from '@/lib/phone'
 /** In-POS Customers summary: order count, total spent, current debt; clicking opens that customer's orders. */
 export function PosCustomersTab({
   register,
+  session,
   onSelectCustomer,
 }: {
   register: Register
+  session: Session
   onSelectCustomer: (customer: { id: string; name: string; view?: OrderFilter['view'] }) => void
 }) {
   const id = useId()
@@ -26,6 +29,7 @@ export function PosCustomersTab({
   const q = useDebounce(text.trim(), 300)
   const [inDebt, setInDebt] = useState(false)
   const [offset, setOffset] = useState(0)
+  const [paying, setPaying] = useState<{ id: string; name: string } | null>(null)
   const list = useCustomerTotals({ branchId: register.branch_id, q, inDebt, offset })
 
   return (
@@ -85,19 +89,40 @@ export function PosCustomersTab({
               {list.data.items.map((c) => (
                 <tr key={c.customer_id}>
                   <td className={`${TD} font-medium`}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectCustomer({ id: c.customer_id, name: c.full_name })}
-                      className="text-left text-coat hover:underline focus-visible:outline-2 focus-visible:outline-coat"
-                    >
-                      {c.full_name}
-                    </button>
+                    {c.orders === 0 && c.returns === 0 ? (
+                      c.full_name // nothing bought here: another branch's orders are not opened at this till
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSelectCustomer({ id: c.customer_id, name: c.full_name })}
+                        className="text-left text-coat hover:underline focus-visible:outline-2 focus-visible:outline-coat"
+                      >
+                        {c.full_name}
+                      </button>
+                    )}
+                    {c.branches && c.branches.length > (c.orders === 0 ? 0 : 1) && (
+                      <span className="block text-xs font-normal text-muted">Xarid qilgan: {c.branches.join(', ')}</span>
+                    )}
                   </td>
                   <td className={`${TD} whitespace-nowrap text-muted tabular-nums`}>{c.phone ? formatPhone(c.phone) : '—'}</td>
                   <td className={`${TD} ${NUM}`}>{c.orders}</td>
                   <td className={`${TD} ${NUM} font-semibold text-ink`}>{formatMoney(c.amount)}</td>
                   <td className={`${TD} ${NUM} ${Number(c.debt) > 0 ? 'font-semibold text-danger' : 'text-muted'}`}>
-                    {Number(c.debt) > 0 ? formatMoney(c.debt) : '—'}
+                    {Number(c.debt) > 0 ? (
+                      <span className="inline-flex items-center gap-2">
+                        {formatMoney(c.debt)}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-label={`${c.full_name}: qarzni to'lash`}
+                          onClick={() => setPaying({ id: c.customer_id, name: c.full_name })}
+                        >
+                          To'lash
+                        </Button>
+                      </span>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className={`${TD} whitespace-nowrap text-muted tabular-nums`}>
                     {c.last_order_at ? formatDateTimeShort(c.last_order_at) : '—'}
@@ -111,6 +136,7 @@ export function PosCustomersTab({
       {list.data && (
         <Pager total={list.data.total} limit={CUSTOMERS_SUMMARY_PAGE} offset={offset} onChange={setOffset} />
       )}
+      <DebtPayModal customer={paying} register={register} session={session} onClose={() => setPaying(null)} />
     </div>
   )
 }

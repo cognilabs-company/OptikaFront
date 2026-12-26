@@ -19,7 +19,7 @@ import { usePosRefresh, useTgPos } from './useTgPos'
 const VIEWS = [
   { id: 'shift', label: 'Shu smena' },
   { id: 'preorders', label: 'Depozit' },
-  { id: 'debts', label: 'Nasiya' },
+  { id: 'debts', label: 'Qarz' },
 ] as const
 type View = (typeof VIEWS)[number]['id']
 

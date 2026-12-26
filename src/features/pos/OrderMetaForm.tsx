@@ -285,7 +285,7 @@ export function OrderMetaForm({
                       disabled={isCredit}
                       onClick={() => setCorrectingPaymentId(p.id)}
                     >
-                      {isCredit ? 'Nasiya' : "Usulini o'zgartirish"}
+                      {isCredit ? 'Qarz' : "Usulini o'zgartirish"}
                     </Button>
                   </li>
                 )

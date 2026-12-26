@@ -24,7 +24,7 @@ export const CURRENCIES = ['UZS', 'USD', 'EUR', 'CNY', 'RUB']
 /** Journal-entry source types the cash book can show (backend SOURCE_NAMES). */
 export const SOURCE_LABEL: Record<string, string> = {
   pos_order: 'POS sotuv/qaytarish',
-  debt_payment: "Nasiya to'lovlari",
+  debt_payment: "Qarz to'lovlari",
   cash_move: 'Kassa kirim/chiqim',
   pos_session: 'Kassa farqi',
   fin_transfer: "O'tkazma",

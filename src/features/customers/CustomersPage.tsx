@@ -105,7 +105,7 @@ export function CustomersPage() {
                 <th className={TH}>F.I.Sh.</th>
                 <th className={TH}>Telefon</th>
                 <th className={`${TH} ${NUM}`}>Yoshi</th>
-                <th className={`${TH} ${NUM}`}>Nasiya limiti</th>
+                <th className={`${TH} ${NUM}`}>Qarz limiti</th>
                 {CUSTOMER_BOT && <th className={TH}>Telegram</th>}
               </tr>
             </thead>

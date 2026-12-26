@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 
+import { useCustomerDebt } from '@/api/pos'
 import type { Order, PayMethod } from '@/api/types'
 import { AmountInput } from '@/components/AmountInput'
 import { IconMinus, IconPlus } from '@/components/icons'
@@ -19,7 +20,7 @@ const STEP =
 
 /**
  * Full or partial return of a paid sale. Each line can give back at most what was sold minus earlier returns.
- * The amount shown is an estimate (line total × share); the server computes the real one, nasiya debt first.
+ * The amount shown is an estimate (line total × share); the server computes the real one, the debt first.
  */
 export function RefundForm({
   order,
@@ -53,7 +54,7 @@ export function RefundForm({
   const [qty, setQty] = useState<Record<string, string>>(() =>
     lines.length === 1 && lines[0] && maxOf(lines[0]) <= 1000n ? allQty() : {},
   )
-  // nasiya is never a payout method: the server first lowers the customer's debt by itself
+  // credit is never a payout method: the server first lowers the customer's debt by itself
   const payout = cashFirst(methods.filter((m) => m.type !== 'credit'))
   const [methodId, setMethodId] = useState(payout[0]?.id ?? '')
   const [reason, setReason] = useState('')
@@ -70,7 +71,11 @@ export function RefundForm({
   const chosen = rows.filter((r) => r.milli > 0n)
   const total = chosen.reduce((s, r) => s + r.part, 0n)
   const method = payout.find((m) => m.id === methodId)
-  const toDebt = toTiyin(order.due_amount) // what is still owed for it is written off first, no cash for that
+  // what the customer still owes is written off first, no cash for that; a debt paid since the sale is given back in money
+  const sold = toTiyin(order.due_amount)
+  const debt = useCustomerDebt(sold > 0n ? order.customer_id : null).data
+  const owes = debt === undefined ? sold : toTiyin(debt.debt)
+  const toDebt = owes < sold ? owes : sold
   const short = drawerShort(drawer, method, total > toDebt ? total - toDebt : 0n)
   const everything = rows.every((r) => r.milli === r.max)
   let problem: string | null = null
@@ -176,8 +181,8 @@ export function RefundForm({
         <section className="flex flex-col gap-2">
           <h3 className={LABEL}>2. Pul qaysi usulda qaytariladi</h3>
           <MethodPicker label="Pulni qaytarish usuli" methods={payout} value={methodId} onChange={setMethodId} />
-          {toTiyin(order.due_amount) > 0n && (
-            <p className="text-xs text-muted">Nasiyaga sotilgan: avval mijozning qarzi kamayadi, ortgani qaytariladi.</p>
+          {toDebt > 0n && (
+            <p className="text-xs text-muted">Qarzga sotilgan: avval mijozning qarzi kamayadi, ortgani qaytariladi.</p>
           )}
           {short > 0n && <Alert tone="warn">{shortNote(drawer, short)}</Alert>}
         </section>
