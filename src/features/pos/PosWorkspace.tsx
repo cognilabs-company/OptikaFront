@@ -4,13 +4,12 @@ import type { ReactNode } from 'react'
 
 import { api } from '@/api/client'
 import { checkoutKey, type OrderFilter } from '@/api/pos'
-import type { Customer, Order, Page, Register, Session } from '@/api/types'
+import type { Order, Page, Register, Session } from '@/api/types'
 import { IconClock, IconMonitor, IconPrinter, IconReceipt, IconRegister, IconUsers, IconWallet } from '@/components/icons'
 import { TAB_CARD, TAB_STRIP, TabButton } from '@/components/Tabs'
-import { useCart, type CartLine } from '@/features/pos/cartStore'
+import { useCart } from '@/features/pos/cartStore'
 import { openCustomerDisplayWindow } from '@/features/pos/customerDisplayChannel'
 import { useCustomerDisplaySync } from '@/features/pos/useCustomerDisplaySync'
-import { fromTiyin, lineTotal, normalizeAmount, sumQtys, toInputDecimal, toMilli, toTiyin } from '@/lib/money'
 import { usePrintAgentStatus } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
 import { useUi } from '@/stores/ui'
@@ -50,7 +49,6 @@ export function PosWorkspace({
   }>({ key: 0, customer: null, view: 'all' })
   const bind = useCart((s) => s.bind)
   const bound = useCart((s) => s.sessionId === session.id)
-  const loadLines = useCart((s) => s.loadLines)
   const displayLive = useCustomerDisplaySync(register)
   // a payment or refund in flight keeps its tab open: its result is shown there
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
@@ -99,77 +97,6 @@ export function PosWorkspace({
   const payOrder = (orderId: string) => {
     setOrdersSeed((s) => ({ key: s.key + 1, customer: null, view: 'all', payOrderId: orderId }))
     setTab('orders')
-  }
-
-  const resellOrder = (o: Order, refundedLines: { line_id: string; qty: string }[]) => {
-    const merged: CartLine[] = []
-    const discounts = new Map<string, bigint>()
-    for (const rl of refundedLines) {
-      const l = o.lines.find((item) => item.id === rl.line_id)
-      if (!l) continue
-      const qty = normalizeAmount(toInputDecimal(rl.qty, '1'))
-      const orderQtyMilli = toMilli(l.qty)
-      const refundQtyMilli = toMilli(qty)
-      const orderGross = lineTotal(l.list_price, l.qty, '0')
-      const orderNet = toTiyin(l.subtotal)
-      const orderDiscount = orderGross > orderNet ? orderGross - orderNet : 0n
-      const scaledDiscount =
-        orderQtyMilli > 0n
-          ? (orderDiscount * refundQtyMilli + orderQtyMilli / 2n) / orderQtyMilli
-          : 0n
-      discounts.set(l.variant_id, (discounts.get(l.variant_id) ?? 0n) + scaledDiscount)
-      const existing = merged.find((x) => x.key === l.variant_id)
-      if (existing) {
-        existing.qty = sumQtys([existing.qty, qty])
-        continue
-      }
-      merged.push({
-        key: l.variant_id,
-        variant: {
-          id: l.variant_id,
-          name: l.variant_name ?? 'Mahsulot',
-          combination: '',
-          barcode: null,
-          price: normalizeAmount(toInputDecimal(l.list_price, '0')),
-          uom: null,
-        },
-        qty,
-        discountBy: 'pct',
-        discount: '0',
-      })
-    }
-    for (const line of merged) {
-      const off = discounts.get(line.key) ?? 0n
-      if (off > 0n) {
-        line.discountBy = 'amount'
-        line.discount = fromTiyin(off).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
-      }
-    }
-    const load = (customer: Customer | null) => {
-      if (useCart.getState().sessionId !== session.id) return // the shift was closed meanwhile
-      loadLines(merged, {
-        customer,
-        sellerId: o.seller_id,
-        doctorId: o.doctor_id,
-        masterId: o.master_id,
-        diagnosis: o.diagnosis_type,
-        note: o.note ?? '',
-        expectedDate: o.expected_date ?? '',
-      })
-      setTab('sale')
-    }
-    if (!o.customer_id) {
-      load(null)
-      return
-    }
-    // the customer comes with the goods: added later, it would make a draft the cashier has just saved stale
-    api
-      .get<Customer>(`/customers/${o.customer_id}`, { timeout: 5_000 })
-      .then(({ data }) => load(data))
-      .catch(() => {
-        load(null)
-        toast.warning("Mijozni yuklab bo'lmadi — qayta tanlang")
-      })
   }
 
   return (
@@ -229,7 +156,7 @@ export function PosWorkspace({
             initialCustomer={ordersSeed.customer}
             initialView={ordersSeed.view}
             payOrderId={ordersSeed.payOrderId}
-            onResell={resellOrder}
+            onResold={() => setTab('sale')}
             onGoToSale={() => setTab('sale')}
           />
         )}

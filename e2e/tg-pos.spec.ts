@@ -18,6 +18,7 @@ interface Order {
   amount_total: string
   deposit_total: string
   delivery_status: string
+  lines: { qty: string; qty_returned: string }[]
   payments: { amount: string }[]
 }
 interface Till {
@@ -35,7 +36,7 @@ const paid = (page: Page) => page.getByRole('heading', { name: "To'landi" })
 const card = (page: Page, text: string) =>
   page.getByRole('list', { name: "To'lanmagan sotuvlar" }).getByRole('listitem').filter({ hasText: text })
 
-async function openApp(page: Page, permissions: string[] = ['pos.sell'], path = '/tg-staff') {
+async function openApp(page: Page, permissions: string[] = ['pos.sell'], path = '/tg-staff', who: keyof typeof USERS = 'cashier') {
   const api = await adminApi(test.info().project.use.baseURL ?? '')
   const branches = (await (await api.get('/api/v1/branches')).json()) as { id: string; code: string; name: string }[]
   await api.dispose()
@@ -69,7 +70,7 @@ async function openApp(page: Page, permissions: string[] = ['pos.sell'], path = 
       expect(sent.employee_id).toBe('e1')
       if (sent.pin !== PIN)
         return route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: "PIN noto'g'ri" } } })
-      const [login, password] = USERS.cashier
+      const [login, password] = USERS[who]
       const r = await page.request.post('/api/v1/auth/login', { data: { login, password }, headers: SPA }) // sets the cookie
       expect(r.ok()).toBeTruthy()
       return route.fulfill({ status: 204 })
@@ -115,12 +116,12 @@ async function till(api: APIRequestContext): Promise<Till> {
 }
 
 /** A sale begun on the shop's computer: parked under a name, or just left unpaid. */
-async function computerSale(api: APIRequestContext, sessionId: string, label?: string, more = {}): Promise<Order> {
+async function computerSale(api: APIRequestContext, sessionId: string, label?: string, more = {}, qty = '1'): Promise<Order> {
   const v = ((await (await api.get('/api/v1/catalog/variants', { params: { q: 'Biotrue' } })).json()) as { items: { id: string }[] })
     .items[0]
   const r = await api.post('/api/v1/pos/orders', {
     headers: SPA,
-    data: { session_id: sessionId, lines: [{ variant_id: v?.id, qty: '1' }], ...more },
+    data: { session_id: sessionId, lines: [{ variant_id: v?.id, qty }], ...more },
   })
   expect(r.ok(), await r.text()).toBeTruthy()
   const order = (await r.json()) as Order
@@ -559,6 +560,89 @@ test('paid earlier, handed over now', async ({ page, baseURL }) => {
   await expect(page.getByText('Yakunlangan')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Topshirish' })).toHaveCount(0)
   expect((await read(api, o.id)).delivery_status).toBe('delivered')
+})
+
+test('a refund: no button without the right to it; the goods come back to the stock, piece by piece', async ({ page, baseURL }) => {
+  await openTill(page)
+  const { sessionId, cashId } = await till(page.request)
+  const draft = await computerSale(page.request, sessionId, undefined, {}, '2')
+  const payments = [{ method_id: cashId, amount: draft.amount_total }]
+  await onComputer(page.request, `${draft.id}/pay`, { session_id: sessionId, payments })
+  const refund = page.getByRole('button', { name: 'Qaytarish', exact: true })
+  await tab(page, 'Sotuvlar').click()
+  await page.getByRole('list').getByRole('button', { name: draft.number }).click()
+  await expect(page.getByLabel('Mahsulotlar')).toBeVisible()
+  await expect(refund).toHaveCount(0) // the demo cashier's role has no refunds
+
+  await page.unrouteAll({ behavior: 'wait' })
+  await openApp(page, undefined, `/tg-staff/pos/sales?id=${draft.id}`, 'admin')
+  await enterPin(page, PIN)
+  await expect(refund).toBeVisible()
+  const stock = await stockQty(baseURL ?? '', 'CHL', 'Biotrue')
+  await refund.click()
+  const sheet = page.getByRole('dialog')
+  const send = sheet.getByRole('button', { name: 'Qaytarish', exact: true })
+  await sheet.getByRole('button', { name: /oshirish$/ }).click() // one of the two
+  await expect(send).toBeDisabled() // no reason yet
+  await sheet.getByRole('button', { name: 'Nuqsoni bor' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await send.click()
+  await answerConfirm(page)
+  await expect(page.getByText(/Qaytarish rasmiylashtirildi: R/)).toBeVisible()
+  await expect(sheet).toHaveCount(0)
+  expect(Number((await read(page.request, draft.id)).lines[0]?.qty_returned)).toBe(1)
+  expect(await stockQty(baseURL ?? '', 'CHL', 'Biotrue')).toBe(stock + 1)
+
+  await refund.click() // a single piece is left: it is chosen by itself
+  await sheet.getByRole('button', { name: 'Nuqsoni bor' }).click()
+  await send.click()
+  await answerConfirm(page)
+  await expect(refund).toHaveCount(0) // nothing left to give back
+  expect(Number((await read(page.request, draft.id)).lines[0]?.qty_returned)).toBe(2)
+})
+
+test('refund and sell again: the goods and the customer land in the cart, what was in it is asked about first', async ({ page }) => {
+  await openApp(page, undefined, undefined, 'admin')
+  await expect(page.getByRole('heading', { name: 'Kassa PIN kodi' })).toBeVisible({ timeout: 20_000 })
+  await enterPin(page, PIN)
+  await addByCode(page, code)
+  await toPay(page).click() // a sale begun and left unpaid: its draft must not stay behind
+  await expect(page.getByRole('heading', { name: "To'lov" })).toBeVisible()
+  await page.evaluate(() => (window as unknown as { __back: () => void }).__back())
+  const { sessionId, cashId } = await till(page.request)
+  const unpaid = async () => {
+    const params = { session_id: sessionId, status: 'draft', limit: 100 }
+    return ((await (await page.request.get('/api/v1/pos/orders', { params })).json()) as { items: Order[] }).items.length
+  }
+  const drafts = await unpaid()
+  const o = await computerSale(page.request, sessionId, undefined, { customer_id: await customerId(page.request) }, '3')
+  await onComputer(page.request, `${o.id}/pay`, { session_id: sessionId, payments: [{ method_id: cashId, amount: o.amount_total }] })
+
+  await tab(page, 'Sotuvlar').click()
+  await page.getByRole('list').getByRole('button', { name: o.number }).click()
+  await page.getByRole('button', { name: 'Qaytarib, qayta sotish' }).click()
+  await answerConfirm(page) // the cart is not empty
+  const sheet = page.getByRole('dialog', { name: 'Qaytarib, qayta sotish' })
+  const more = sheet.getByRole('button', { name: /oshirish$/ })
+  await more.click()
+  await more.click() // two of the three
+  await sheet.getByRole('button', { name: 'Xato urilgan' }).click()
+  await sheet.getByRole('button', { name: 'Qaytarib, savatga' }).click()
+  await answerConfirm(page)
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toContainText('Biotrue')
+  await expect(page.getByText(/Gulnora/).first()).toBeVisible()
+  expect(Number((await read(page.request, o.id)).lines[0]?.qty_returned)).toBe(2)
+  expect(await unpaid()).toBe(drafts - 1)
+
+  await toPay(page).click()
+  await pickCash(page)
+  await toPay(page).click()
+  await expect(paid(page)).toBeVisible()
+  const params = { session_id: sessionId, limit: 5 }
+  const sold = ((await (await page.request.get('/api/v1/pos/orders', { params })).json()) as { items: Order[] }).items
+  const again = sold.find((x) => x.status === 'paid' && x.id !== o.id && Number(x.lines[0]?.qty) === 2)
+  expect(Number(again?.amount_total)).toBe((Number(o.amount_total) / 3) * 2)
 })
 
 // the last one: it closes the shift that the others sell on

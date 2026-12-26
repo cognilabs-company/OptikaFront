@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { errorMessage } from '@/api/errors'
 import { ORDERS_PAGE, checkoutKey, useCustomerSearch, useDoctors, useOrders } from '@/api/pos'
 import type { OrderFilter } from '@/api/pos'
-import type { Order, Register, Session } from '@/api/types'
+import type { Register, Session } from '@/api/types'
 import { useMasters } from '@/api/workshop'
 import { DateField } from '@/components/DateField'
 import { Modal } from '@/components/Modal'
@@ -287,7 +287,7 @@ export function OrdersView({
   initialCustomer = null,
   initialView = 'all',
   payOrderId = null,
-  onResell,
+  onResold,
   onGoToSale,
 }: {
   register: Register
@@ -297,7 +297,7 @@ export function OrdersView({
   initialView?: OrderFilter['view']
   /** This order is open from the start, at its payment */
   payOrderId?: string | null
-  onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
+  onResold?: () => void
   onGoToSale?: () => void
 }) {
   const id = useId()
@@ -787,7 +787,7 @@ export function OrdersView({
             register={register}
             session={session}
             onOpen={selectOrder}
-            onResell={onResell}
+            onResold={onResold}
             onGoToSale={onGoToSale}
             startAtPay={startAtPay}
           />

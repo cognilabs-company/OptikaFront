@@ -35,12 +35,14 @@ import { ExamPrintButton } from '@/features/exams/ExamPrintButton'
 import { PAYMENT_KIND, hasReceipt, orderStateLabel, orderStateTone } from '@/features/pos/orderLabels'
 import { OrderMetaForm } from '@/features/pos/OrderMetaForm'
 import { RefundForm } from '@/features/pos/RefundForm'
+import { useResell } from '@/features/pos/useResell'
+import { useSafeCash } from '@/features/pos/useSafeCash'
 import { confirmAction } from '@/lib/confirm'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { ReceiptButton } from '@/features/pos/ReceiptButton'
 import { useReceiptPrinter } from '@/lib/receiptPrinter'
 import { toast } from '@/lib/toast'
-import { fromTiyin, toMilli, toTiyin } from '@/lib/money'
+import { toMilli, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
 import { formatPhone } from '@/lib/phone'
@@ -52,7 +54,7 @@ export function OrderDetail({
   register,
   session,
   onOpen,
-  onResell,
+  onResold,
   onGoToSale,
   startAtPay = false,
 }: {
@@ -60,7 +62,8 @@ export function OrderDetail({
   register: Register
   session: Session
   onOpen: (id: string) => void
-  onResell?: (order: Order, lines: { line_id: string; qty: string }[]) => void
+  /** The refunded goods are in the cart: show it. Without this there is no "refund and sell again". */
+  onResold?: () => void
   onGoToSale?: () => void
   /** Opened from "To'lash" elsewhere: the payment window is up at once */
   startAtPay?: boolean
@@ -73,8 +76,8 @@ export function OrderDetail({
   const cancelDraft = useCancelDraft(session.id)
   const [panel, setPanel] = useState<Panel>(startAtPay ? 'pay' : null)
   const [editingMeta, setEditingMeta] = useState(false)
-  /** Cash this attempt already brought from the safe: it stays in the drawer even if the payout then fails. */
-  const [broughtIn, setBroughtIn] = useState<bigint | null>(null)
+  const safe = useSafeCash(hasPerm(me, 'pos.session.manage'), 'Smenalar')
+  const resell = useResell(session.id, () => onResold?.())
   const summary = useSessionSummary(session.id, panel === 'refund' || panel === 'resell' || panel === 'cancel', true)
   const [notice, setNotice] = useState<{ text: string; receipt?: Order } | null>(null)
   const printer = useReceiptPrinter()
@@ -131,24 +134,12 @@ export function OrderDetail({
   }
 
   const onOpenResell = async () => {
-    const cart = useCart.getState()
-    if (cart.lines.length > 0 || cart.draft !== null) {
-      const ok = await confirmAction({
-        title: 'Savatda tugallanmagan sotuv bor',
-        message: cart.draft
-          ? `Hozirgi savat va ${cart.draft.number} qoralamasi bekor qilinib, o'rniga qaytarilgan tovarlar yuklanadi. Davom etasizmi?`
-          : "Hozirgi savat tozalanib, o'rniga qaytarilgan tovarlar yuklanadi. Davom etasizmi?",
-        confirmLabel: 'Ha, almashtirish',
-        tone: 'danger',
-      })
-      if (!ok) return
-    }
-    open('resell')
+    if (await resell.mayReplaceCart()) open('resell')
   }
 
   const open = (p: Panel) => {
     action.reset()
-    setBroughtIn(null)
+    safe.reset()
     pay.reset()
     cancelDraft.reset()
     setNotice(null)
@@ -169,34 +160,12 @@ export function OrderDetail({
   const onError = (err: unknown) => {
     if (err instanceof UncertainResult) setPanel(null)
   }
-  /** `told`: what the form said will come from the safe. The server knows the real shortage: more than that is asked. */
-  const fromSafe = (told: bigint): FromSafe | undefined => {
-    setBroughtIn(null)
-    return drawer.canBringIn
-      ? {
-          agree: async (short) =>
-            short <= told + 100n || // the form's sum is an estimate, rounded a little differently
-            confirmAction({
-              title: 'Kassada naqd yetarli emas',
-              message: `Seyfdan ${formatMoney(fromTiyin(short))} kassaga kiritilib, mijozga qaytarilsinmi?`,
-              confirmLabel: 'Ha, seyfdan kiritish',
-              tone: 'danger',
-            }),
-          brought: (short) => {
-            setBroughtIn(short)
-            toast.info(`Seyfdan kassaga ${formatMoney(fromTiyin(short))} kiritildi`)
-          },
-        }
-      : undefined
-  }
   // only what must stay on the screen until the cashier has acted on it; a plain refusal is said in a toast
-  let actionError = uncertainMessage(action.error)
   // an unknown outcome (UncertainResult) is not "failed": it keeps its own words
-  if (action.error && broughtIn !== null && actionError === null)
-    actionError = `Seyfdan ${formatMoney(fromTiyin(broughtIn))} kassaga kiritildi, lekin qaytarish bajarilmadi: ${errorMessage(action.error)}. Pul kassada turibdi: qayta urinib ko'ring yoki uni «Smenalar» bo'limida «Olish (seyfga)» orqali qaytaring.`
-  const run = (a: Parameters<typeof action.mutate>[0]['action'], text: (r: Order) => string, safe?: FromSafe) =>
+  const actionError = uncertainMessage(action.error) ?? safe.leftover(action.error)
+  const run = (a: Parameters<typeof action.mutate>[0]['action'], text: (r: Order) => string, extra?: FromSafe) =>
     action.mutate(
-      { order: o, action: a, safe },
+      { order: o, action: a, safe: extra },
       {
         onSuccess: (r) =>
           done(text(r), a.kind === 'refund' ? r : undefined),
@@ -338,7 +307,7 @@ export function OrderDetail({
               Asl buyurtmani ochish
             </Button>
           )}
-          {canRefund && onResell && (
+          {canRefund && onResold && (
             <Button
               variant="secondary"
               icon={<IconRefresh size={16} />}
@@ -492,36 +461,20 @@ export function OrderDetail({
           order={o}
           methods={methods}
           drawer={drawer}
-          pending={action.isPending || cancelDraft.isPending}
+          pending={action.isPending || resell.pending}
           error={actionError}
           submitLabel={panel === 'resell' ? 'Qaytarish va savatga yuklash' : 'Qaytarish'}
           onCancel={closeModal}
           onSubmit={(v, told) => {
             if (panel !== 'resell') {
-              run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`, fromSafe(told))
+              run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`, safe.fromSafe(told))
               return
             }
             const oldDraft = useCart.getState().draft
             action.mutate(
-              { order: o, action: { kind: 'refund', ...v }, safe: fromSafe(told) },
+              { order: o, action: { kind: 'refund', ...v }, safe: safe.fromSafe(told) },
               {
-                onSuccess: () => {
-                  const proceed = () => {
-                    toast.success('Qaytarildi — tovarlar savatga yuklandi')
-                    onResell?.(o, v.lines)
-                  }
-                  if (!oldDraft) {
-                    proceed()
-                    return
-                  }
-                  cancelDraft.mutate(oldDraft.id, {
-                    onSuccess: proceed,
-                    onError: () => {
-                      toast.warning(`${oldDraft.number} qoralamasini bekor qilib bo'lmadi — Smenalar bo'limidan yoping`)
-                      proceed()
-                    },
-                  })
-                },
+                onSuccess: () => resell.load(o, v.lines, oldDraft),
                 onError,
               },
             )
@@ -540,7 +493,7 @@ export function OrderDetail({
             run(
               { kind: 'cancel', method_id: methodId },
               () => (deposit > 0n ? 'Bekor qilindi, depozit qaytarildi' : 'Bekor qilindi'),
-              fromSafe(told),
+              safe.fromSafe(told),
             )
           }
         />

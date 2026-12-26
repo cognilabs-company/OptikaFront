@@ -2,15 +2,22 @@ import { useIsMutating } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { useMe } from '@/api/auth'
 import { errorMessage, uncertainMessage, UncertainResult } from '@/api/errors'
-import { checkoutKey, type OrderAction, useOrder, useOrderAction } from '@/api/pos'
-import { IconCheck, IconChevronLeft, IconCoins, IconWallet } from '@/components/icons'
+import { checkoutKey, type FromSafe, type OrderAction, useOrder, useOrderAction, useSessionSummary } from '@/api/pos'
+import type { Order } from '@/api/types'
+import { IconCheck, IconChevronLeft, IconCoins, IconRefresh, IconWallet } from '@/components/icons'
 import { Modal } from '@/components/Modal'
 import { Alert, Badge, Button, Card, ErrorState, SkeletonRows } from '@/components/ui'
 import { DepositForm } from '@/features/pos/DepositForm'
 import { orderStateLabel, orderStateTone, PAYMENT_KIND } from '@/features/pos/orderLabels'
+import { useCart } from '@/features/pos/cartStore'
+import { RefundForm } from '@/features/pos/RefundForm'
+import { useResell } from '@/features/pos/useResell'
+import { useSafeCash } from '@/features/pos/useSafeCash'
 import { formatDate, formatDateTimeShort, formatMoney, formatQty } from '@/lib/format'
-import { toTiyin } from '@/lib/money'
+import { toMilli, toTiyin } from '@/lib/money'
+import { hasPerm } from '@/lib/permissions'
 import { formatPhone } from '@/lib/phone'
 import { toast } from '@/lib/toast'
 
@@ -21,8 +28,9 @@ import { useBack, useTgPos } from './useTgPos'
 const ACTION = 'h-13 w-full touch-manipulation text-base font-semibold'
 
 /**
- * One order and what is still to be done with it: the rest of the money, a deposit, "ready", handing over.
- * Money going back to the customer (a refund, a cancelled pre-order) and receipts stay on the computer.
+ * One order and what is still to be done with it: the rest of the money, a deposit, "ready", handing over, and a
+ * refund (also with the goods put back into the cart) for whoever has the right to it. Cancelling a pre-order and
+ * receipts stay on the computer.
  */
 export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
   const { register, session } = useTgPos()
@@ -31,36 +39,66 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
   const order = useOrder(id)
   const action = useOrderAction(session.id)
   const busy = useIsMutating({ mutationKey: checkoutKey }) > 0
-  const [adding, setAdding] = useState(false)
+  const me = useMe().data
+  const [form, setForm] = useState<null | 'deposit' | 'refund' | 'resell'>(null)
+  const canBringIn = hasPerm(me, 'pos.session.manage')
+  const safe = useSafeCash(canBringIn, 'Smena')
+  const summary = useSessionSummary(session.id, form === 'refund' || form === 'resell', true)
+  const resell = useResell(session.id, () => void navigate('/tg-staff/pos'))
   // while money is on its way there is no way back: the answer must be seen
   const back = () => {
-    if (busy) return
-    if (adding) setAdding(false)
+    if (busy || resell.pending) return
+    if (form) setForm(null)
     else onBack()
   }
   useBack(true, back)
   const o = order.data
 
-  const run = (a: OrderAction, text: string) => {
+  const open = (f: 'deposit' | 'refund' | 'resell') => {
+    action.reset()
+    safe.reset()
+    setForm(f)
+  }
+  const openResell = async () => {
+    if (await resell.mayReplaceCart()) open('resell')
+  }
+  const refundAndSell = (v: Omit<Extract<OrderAction, { kind: 'refund' }>, 'kind'>, extra?: FromSafe) => {
+    if (!o) return
+    const oldDraft = useCart.getState().draft
+    action.mutate(
+      { order: o, action: { kind: 'refund', ...v }, safe: extra },
+      {
+        // the form stays until the goods are in the cart
+        onSuccess: () => {
+          haptic('success')
+          resell.load(o, v.lines, oldDraft)
+        },
+        onError: (err) => {
+          if (err instanceof UncertainResult) setForm(null)
+        },
+      },
+    )
+  }
+  const run = (a: OrderAction, text: (r: Order) => string, extra?: FromSafe) => {
     if (!o) return
     action.mutate(
-      { order: o, action: a },
+      { order: o, action: a, safe: extra },
       {
-        onSuccess: () => {
-          setAdding(false)
+        onSuccess: (r) => {
+          setForm(null)
           haptic('success')
-          toast.success(text)
+          toast.success(text(r))
         },
-        // outcome unknown: the form goes away (no second deposit), the message stays over the refreshed order
+        // outcome unknown: the form goes away (no second deposit or refund), the message stays over the refreshed order
         onError: (err) => {
-          if (err instanceof UncertainResult) setAdding(false)
+          if (err instanceof UncertainResult) setForm(null)
         },
       },
     )
   }
   const deliver = async () => {
     if (await askConfirm('Buyurtma mijozga topshirildimi?', `${o?.number}: ${o?.customer_name ?? 'Mijozsiz'}`, 'Ha, topshirildi'))
-      run({ kind: 'deliver' }, 'Mijozga topshirildi')
+      run({ kind: 'deliver' }, () => 'Mijozga topshirildi')
   }
   const doing = (kind: OrderAction['kind']) => action.isPending && action.variables.action.kind === kind
 
@@ -68,6 +106,12 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
   const deposit = o ? toTiyin(o.deposit_total) : 0n
   const left = o ? toTiyin(o.amount_total) - deposit : 0n
   const uncertain = uncertainMessage(action.error)
+  const methods = register.methods.filter((m) => m.is_active)
+  const canRefund =
+    o?.order_type === 'sale' &&
+    o.status === 'paid' &&
+    hasPerm(me, 'pos.refund') &&
+    o.lines.some((l) => toMilli(l.qty) > toMilli(l.qty_returned))
 
   return (
     <TgScreen
@@ -87,7 +131,7 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
         <ErrorState message={errorMessage(order.error)} onRetry={() => void order.refetch()} />
       ) : (
         <>
-          {uncertain && !adding && <Alert>{uncertain}</Alert>}
+          {uncertain && !form && <Alert>{uncertain}</Alert>}
           <Card className="flex flex-col gap-3 p-4">
             <div>
               <p className="font-semibold break-words text-ink">{o.customer_name ?? 'Mijozsiz'}</p>
@@ -143,7 +187,7 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
                 icon={<IconCheck size={18} />}
                 loading={doing('ready')}
                 disabled={busy}
-                onClick={() => run({ kind: 'ready' }, 'Tayyor deb belgilandi')}
+                onClick={() => run({ kind: 'ready' }, () => 'Tayyor deb belgilandi')}
               >
                 Tayyor
               </Button>
@@ -155,13 +199,27 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
                 className={ACTION}
                 icon={<IconCoins size={18} />}
                 disabled={busy}
-                onClick={() => {
-                  action.reset()
-                  setAdding(true)
-                }}
+                onClick={() => open('deposit')}
               >
                 Depozit qo'shish
               </Button>
+            )}
+            {canRefund && (
+              <>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  className={ACTION}
+                  icon={<IconRefresh size={18} />}
+                  disabled={busy}
+                  onClick={() => void openResell()}
+                >
+                  Qaytarib, qayta sotish
+                </Button>
+                <Button size="lg" variant="danger" className={ACTION} disabled={busy} onClick={() => open('refund')}>
+                  Qaytarish
+                </Button>
+              </>
             )}
           </div>
 
@@ -185,14 +243,39 @@ export function TgOrder({ id, onBack }: { id: string; onBack: () => void }) {
             )}
           </Card>
 
-          <Modal open={adding} onClose={back} title="Depozit qo'shish" description={`${o.number} · ${o.customer_name ?? 'Mijozsiz'}`}>
+          <Modal open={form === 'deposit'} onClose={back} title="Depozit qo'shish" description={`${o.number} · ${o.customer_name ?? 'Mijozsiz'}`}>
             <DepositForm
               order={o}
-              methods={register.methods.filter((m) => m.is_active)}
+              methods={methods}
               pending={action.isPending}
               error={uncertain}
               submitLabel="Depozitni olish"
-              onSubmit={(v) => run({ kind: 'deposit', ...v }, 'Depozit qabul qilindi')}
+              onSubmit={(v) => run({ kind: 'deposit', ...v }, () => 'Depozit qabul qilindi')}
+            />
+          </Modal>
+          <Modal
+            open={form === 'refund' || form === 'resell'}
+            onClose={back}
+            size="lg"
+            title={form === 'resell' ? 'Qaytarib, qayta sotish' : 'Qaytarish'}
+            description={
+              form === 'resell'
+                ? `${o.number}. Avval pul qaytariladi, keyin shu tovarlar savatga tushadi va yangi chek bilan to'lanadi`
+                : `${o.number} · ${o.customer_name ?? 'Mijozsiz'}`
+            }
+          >
+            <RefundForm
+              order={o}
+              methods={methods}
+              drawer={{ cash: summary.data?.expected_cash ?? null, canBringIn }}
+              pending={action.isPending || resell.pending}
+              submitLabel={form === 'resell' ? 'Qaytarib, savatga' : 'Qaytarish'}
+              error={uncertain ?? safe.leftover(action.error)}
+              onCancel={back}
+              onSubmit={(v, told) => {
+                if (form === 'resell') refundAndSell(v, safe.fromSafe(told))
+                else run({ kind: 'refund', ...v }, (r) => `Qaytarish rasmiylashtirildi: ${r.number}`, safe.fromSafe(told))
+              }}
             />
           </Modal>
         </>
