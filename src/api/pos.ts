@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQueri
 
 import { api } from '@/api/client'
 import { UncertainResult, errorDetails, httpStatus } from '@/api/errors'
+import { nextOffset } from '@/api/paging'
 import type {
   CashMoveIn,
   Customer,
@@ -141,26 +142,9 @@ export function useCloseSession(registerId: string, sessionId: string, onClosed:
   })
 }
 
-/** Name / SKU / barcode search with the branch price. */
-export function useVariantSearch(branchId: string | undefined, q: string) {
-  return useQuery({
-    queryKey: posKeys.variants(branchId ?? '', q),
-    queryFn: async ({ signal }) =>
-      (
-        await api.get<Page<Variant>>('/catalog/variants', {
-          params: { q, branch_id: branchId, limit: 20 },
-          signal,
-        })
-      ).data.items,
-    enabled: Boolean(branchId) && q.length >= 2,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-  })
-}
-
 const VARIANTS_PAGE = 20
 
-/** The same search page by page, for the lists that grow as they are scrolled. */
+/** Name / SKU / barcode search with the branch price, page by page: the list grows as it is scrolled (`LoadMore`). */
 export function useVariantPages(branchId: string, q: string) {
   return useInfiniteQuery({
     queryKey: [...posKeys.variants(branchId, q), 'pages'] as const,
@@ -176,12 +160,6 @@ export function useVariantPages(branchId: string, q: string) {
     enabled: q.length >= 2,
     staleTime: 60_000,
   })
-}
-
-/** Where the next page starts; undefined = that was the last one. */
-function nextOffset(last: Page<unknown>) {
-  const next = last.offset + last.items.length
-  return last.items.length > 0 && next < last.total ? next : undefined
 }
 
 /** Scanner: an exact barcode, or null when unknown (404). */

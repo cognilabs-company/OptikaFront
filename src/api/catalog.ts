@@ -1,6 +1,7 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
+import { nextOffset } from '@/api/paging'
 import { fetchPrintable } from '@/api/printable'
 import type { Page, Schemas } from '@/api/types'
 
@@ -261,14 +262,20 @@ export function useSavePriceList() {
   })
 }
 
-/** Variant search for pickers (price list items, labels): name, SKU or barcode. */
+/** Variant search for pickers (price list items, labels): name, SKU or barcode, 20 at a time. */
 export function useVariantFind(q: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: catalogKeys.variants(q),
     enabled: q.length >= 2,
-    queryFn: async ({ signal }) =>
-      (await api.get<Page<VariantRow>>('/catalog/variants', { signal, params: { q, active: true, limit: 20 } })).data
-        .items,
+    queryFn: async ({ pageParam, signal }) =>
+      (
+        await api.get<Page<VariantRow>>('/catalog/variants', {
+          signal,
+          params: { q, active: true, limit: 20, offset: pageParam },
+        })
+      ).data,
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
   })
 }
 

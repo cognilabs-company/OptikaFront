@@ -1,10 +1,12 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
 import { errorMessage } from '@/api/errors'
-import { useVariantSearch, variantByBarcode } from '@/api/pos'
+import { allItems } from '@/api/paging'
+import { useVariantPages, variantByBarcode } from '@/api/pos'
 import type { Variant } from '@/api/types'
 import { IconSearch } from '@/components/icons'
+import { LoadMore } from '@/components/LoadMore'
 import { LABEL } from '@/components/ui'
 import { useDebounce } from '@/lib/useDebounce'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -28,8 +30,11 @@ export function VariantPicker({
   const [text, setText] = useState('')
   const [message, setMessage] = useState('')
   const q = useDebounce(text.trim(), 300)
-  const search = useVariantSearch(branchId, q)
-  const items = q === text.trim() && q.length >= 2 ? (search.data ?? []).filter((v) => v.type !== 'service') : []
+  const listRef = useRef<HTMLDivElement>(null)
+  const search = useVariantPages(branchId, q)
+  const current = q === text.trim() && q.length >= 2 && search.data !== undefined
+  const items = current ? allItems(search.data.pages).filter((v) => v.type !== 'service') : []
+  const more = current && search.hasNextPage
 
   const pick = (v: Variant, clear = true) => {
     if (clear) setText('')
@@ -51,7 +56,7 @@ export function VariantPicker({
     const code = text.trim()
     if (!code) return
     // the field is free at once: a scanner can send the next code while this one is looked up
-    const single = items.length === 1 ? items[0] : undefined
+    const single = items.length === 1 && !more ? items[0] : undefined
     setText('')
     try {
       const v = await variantByBarcode(code, branchId)
@@ -79,8 +84,11 @@ export function VariantPicker({
           onKeyDown={(e) => void onKeyDown(e)}
           className="h-12 w-full rounded-md border border-field bg-surface pr-3 pl-10 text-base text-ink placeholder:text-muted focus:border-coat focus-visible:outline-offset-0 disabled:bg-paper disabled:text-muted"
         />
-        {items.length > 0 && (
-          <ScrollArea className="absolute top-full z-10 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-line bg-surface shadow-pop"><ul
+        {(items.length > 0 || more) && (
+          <ScrollArea
+            viewportRef={listRef}
+            className="absolute top-full z-10 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-line bg-surface shadow-pop"
+          ><ul
             aria-label="Topilgan mahsulotlar"
             className="py-1"
           >
@@ -96,7 +104,16 @@ export function VariantPicker({
                 </button>
               </li>
             ))}
-          </ul></ScrollArea>
+          </ul>
+            {more && (
+              <LoadMore
+                viewport={listRef}
+                loading={search.isFetching}
+                failed={search.isFetchNextPageError}
+                onMore={() => void search.fetchNextPage({ cancelRefetch: false })}
+              />
+            )}
+          </ScrollArea>
         )}
       </div>
       <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted">

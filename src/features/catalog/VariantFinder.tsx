@@ -1,9 +1,11 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { type VariantRow, useVariantFind } from '@/api/catalog'
 import { errorMessage } from '@/api/errors'
+import { allItems } from '@/api/paging'
 import { FieldError } from '@/components/FieldError'
 import { IconSearch } from '@/components/icons'
+import { LoadMore } from '@/components/LoadMore'
 import { Alert, FIELD, LABEL } from '@/components/ui'
 import { formatMoney } from '@/lib/format'
 import { useDebounce } from '@/lib/useDebounce'
@@ -22,8 +24,9 @@ export function VariantFinder({
   const id = useId()
   const [text, setText] = useState('')
   const q = useDebounce(text.trim(), 300)
+  const listRef = useRef<HTMLDivElement>(null)
   const search = useVariantFind(q)
-  const items = q === text.trim() ? (search.data ?? []) : []
+  const items = q === text.trim() ? allItems(search.data?.pages) : []
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -48,10 +51,10 @@ export function VariantFinder({
         />
       </div>
       {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
-      {search.error && <Alert>{errorMessage(search.error)}</Alert>}
+      {search.error && !search.data && <Alert>{errorMessage(search.error)}</Alert>}
       {q.length >= 2 && search.data && items.length === 0 && <p className="text-xs text-muted">Hech narsa topilmadi.</p>}
       {items.length > 0 && (
-        <ScrollArea className="max-h-60 overflow-y-auto rounded-md border border-line bg-surface"><ul className="divide-y divide-line-soft">
+        <ScrollArea viewportRef={listRef} className="max-h-60 overflow-y-auto rounded-md border border-line bg-surface"><ul className="divide-y divide-line-soft">
           {items.map((v) => (
             <li key={v.id}>
               <button
@@ -70,7 +73,16 @@ export function VariantFinder({
               </button>
             </li>
           ))}
-        </ul></ScrollArea>
+        </ul>
+          {search.hasNextPage && (
+            <LoadMore
+              viewport={listRef}
+              loading={search.isFetching}
+              failed={search.isFetchNextPageError}
+              onMore={() => void search.fetchNextPage({ cancelRefetch: false })}
+            />
+          )}
+        </ScrollArea>
       )}
     </div>
   )

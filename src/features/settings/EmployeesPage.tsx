@@ -147,7 +147,10 @@ export function EmployeesPage() {
 function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee | null; defaultBranch: string; onClose: () => void }) {
   const save = useSaveEmployee()
   const branches = useAllBranches()
-  const users = useUsers({ q: '', offset: 0, limit: 200 })
+  const me = useMe().data
+  const canLink = hasPerm(me, 'org.user.manage') // the server lists the logins only to them
+  const canSetPct = hasPerm(me, 'commission.rules') // sent by anyone else, even unchanged, it refuses the whole card
+  const users = useUsers({ q: '', offset: 0, limit: 200 }, canLink)
   const init = {
     full_name: employee?.full_name ?? '',
     phone: employee?.phone ?? '',
@@ -187,7 +190,7 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
       position: v.position,
       branch_id: v.branch_id,
       user_id: v.user_id || null,
-      seller_commission_pct: pct,
+      ...(canSetPct ? { seller_commission_pct: pct } : {}),
       kpi_monthly_target: target,
       pin: v.pin || null, // edit: sent only when typed (below)
     }
@@ -219,13 +222,22 @@ function EmployeeForm({ employee, defaultBranch, onClose }: { employee: Employee
           autoComplete="off"
           hint={employee?.has_pin ? "PIN o'rnatilgan. Yangisini kiritsangiz, almashadi" : '4–8 ta raqam'}
         />
-        <Select
-          label="Bog'langan foydalanuvchi"
-          value={v.user_id}
-          onChange={(x) => set('user_id', x)}
-          options={[{ value: '', label: "Bog'lanmagan" }, ...(users.data?.items ?? []).map((u) => ({ value: u.id, label: `${u.full_name} (${u.login})` }))]}
-        />
-        <TextField label="Sotuvchi komissiyasi, %" value={v.seller_commission_pct} onChange={(e) => set('seller_commission_pct', e.target.value)} error={fe.seller_commission_pct} inputMode="decimal" />
+        {canLink ? (
+          <Select
+            label="Bog'langan foydalanuvchi"
+            value={v.user_id}
+            onChange={(x) => set('user_id', x)}
+            options={[{ value: '', label: "Bog'lanmagan" }, ...(users.data?.items ?? []).map((u) => ({ value: u.id, label: `${u.full_name} (${u.login})` }))]}
+          />
+        ) : (
+          <TextField
+            label="Bog'langan foydalanuvchi"
+            value={v.user_id ? "Bog'langan" : "Bog'lanmagan"}
+            disabled
+            hint="Buni faqat administrator o'zgartiradi"
+          />
+        )}
+        <TextField label="Sotuvchi komissiyasi, %" value={v.seller_commission_pct} onChange={(e) => set('seller_commission_pct', e.target.value)} error={fe.seller_commission_pct} inputMode="decimal" disabled={!canSetPct} hint={canSetPct ? undefined : "Buni faqat administrator o'zgartiradi"} />
         <AmountField label="Oylik KPI rejasi, so'm" value={v.kpi_monthly_target} onChange={(e) => set('kpi_monthly_target', e.target.value)} error={fe.kpi_monthly_target} />
       </div>
       {employee && <Checkbox label="Faol" checked={v.is_active} onChange={(e) => set('is_active', e.target.checked)} />}
