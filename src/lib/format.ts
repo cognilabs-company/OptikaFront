@@ -111,6 +111,12 @@ export function formatDateShort(iso: string): string {
   return c ? `${c.d} ${MONTHS_SHORT[c.m]} ${c.y}` : iso
 }
 
+/** A day under its own month's heading: "2026-06-12" -> "12 Iyn" */
+export function formatDayMonth(iso: string): string {
+  const c = calendar(iso)
+  return c ? `${c.d} ${MONTHS_SHORT[c.m]}` : iso
+}
+
 /** A moment as "17:05:09" in Tashkent time. */
 export function formatTime(d: Date): string {
   const p = tashkent(d)

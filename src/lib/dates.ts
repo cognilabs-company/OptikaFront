@@ -27,6 +27,11 @@ export function monthStart(iso: string): string {
   return `${iso.slice(0, 7)}-01`
 }
 
+/** The last day of a month as the API groups by it: "2026-02" -> "2026-02-28" */
+export function monthEnd(ym: string): string {
+  return addDays(monthStart(addDays(`${ym}-01`, 31)), -1)
+}
+
 /** Monday of the week containing an ISO date. */
 export function weekStart(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`)

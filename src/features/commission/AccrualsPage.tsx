@@ -10,12 +10,13 @@ import { Pager } from '@/components/Pager'
 import { ScrollArea } from '@/components/ScrollArea'
 import { Select } from '@/components/Select'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
-import { Button, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
+import { Button, EmptyState, ErrorState, SkeletonRows, Spinner, TextField } from '@/components/ui'
 import { useBranchNames, useUrlParam } from '@/features/accounting/helpers'
 import { usePartnerSearch } from '@/features/accounting/usePartnerSearch'
 import { Segmented } from '@/components/Segmented'
 import { FilterCard } from '@/features/reports/Filters'
-import { formatDate, formatMoney, formatMonth, formatPercent } from '@/lib/format'
+import { formatDate, formatDayMonth, formatMoney, formatMonth, formatPercent } from '@/lib/format'
+import { monthEnd } from '@/lib/dates'
 import { fromTiyin, toTiyin } from '@/lib/money'
 import { usePaging } from '@/lib/urlParams'
 
@@ -26,7 +27,7 @@ type Period = 'month' | 'day'
 
 /**
  * Hisoblanganlar. "Guruhlangan" (default): like Odoo's pivot, each person's commission summed, then split by branch,
- * then by month or day. "Ro'yxat": every accrual line. Both take the same filters (role, person, branch, dates).
+ * then by month (which opens into its days) or by day. "Ro'yxat": every accrual line. Both take the same filters (role, person, branch, dates).
  */
 export function AccrualsPage() {
   const [role, setRole] = useUrlParam('role')
@@ -140,7 +141,18 @@ interface Node {
   amount: bigint
   orders: number
   children: Node[]
+  /** a month: opens into its days, asked from the server only then */
+  month?: AccrualSummaryRow
 }
+
+const leafOf = (r: AccrualSummaryRow, parent: string, label: string): Node => ({
+  key: `${parent}|${r.period}`,
+  label,
+  base: toTiyin(r.base_amount),
+  amount: toTiyin(r.amount),
+  orders: r.orders,
+  children: [],
+})
 
 /** Leaf rows (person × role × branch × period) folded into person → branch → period. */
 function buildTree(rows: AccrualSummaryRow[], period: Period): Node[] {
@@ -157,14 +169,8 @@ function buildTree(rows: AccrualSummaryRow[], period: Period): Node[] {
       b = { key: `${pk}|${r.branch_id}`, label: r.branch, base: 0n, amount: 0n, orders: 0, children: [] }
       p.children.push(b)
     }
-    const leaf: Node = {
-      key: `${b.key}|${r.period}`,
-      label: periodLabel(r.period, period),
-      base: toTiyin(r.base_amount),
-      amount: toTiyin(r.amount),
-      orders: r.orders,
-      children: [],
-    }
+    const leaf = leafOf(r, b.key, period === 'day' ? formatDate(r.period) : formatMonth(r.period))
+    if (period === 'month') leaf.month = r
     b.children.push(leaf)
     for (const n of [p, b]) {
       n.base += leaf.base
@@ -177,12 +183,83 @@ function buildTree(rows: AccrualSummaryRow[], period: Period): Node[] {
   return out.sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0))
 }
 
-function periodLabel(p: string, period: Period): string {
-  return period === 'day' ? formatDate(p) : formatMonth(p)
-}
-
 function pctOf(n: Node): string | null {
   return n.base > 0n ? formatPercent(String(Number((n.amount * 10000n) / n.base) / 100)) : null
+}
+
+type Depth = 0 | 1 | 2 | 3
+const PAD = ['pl-3', 'pl-9', 'pl-16', 'pl-24'] as const
+
+function Row({ node: n, depth, open = false, onToggle }: { node: Node; depth: Depth; open?: boolean; onToggle?: () => void }) {
+  return (
+    <tr className={depth === 0 ? 'bg-paper/60' : undefined}>
+      <th scope="row" className={`${TD} ${PAD[depth]} text-left font-normal`}>
+        {onToggle && (n.children.length > 0 || n.month) ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-sm text-left hover:text-coat focus-visible:outline-2 focus-visible:outline-coat"
+          >
+            <IconChevronRight
+              size={16}
+              className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+            />
+            <span className={`text-ink ${['font-semibold', 'font-medium'][depth] ?? ''}`}>{n.label}</span>
+            {n.sub && <span className="text-xs text-muted">· {n.sub}</span>}
+          </button>
+        ) : (
+          <span className="text-ink">{n.label}</span>
+        )}
+      </th>
+      <td className={`${TD} ${NUM} text-muted`}>{n.orders}</td>
+      <td className={`${TD} ${NUM}`}>{formatMoney(fromTiyin(n.base))}</td>
+      <td className={`${TD} ${NUM} text-muted`}>{pctOf(n) ?? '—'}</td>
+      <td className={`${TD} ${NUM} ${depth === 0 ? 'font-semibold' : ''}`}>{formatMoney(fromTiyin(n.amount))}</td>
+    </tr>
+  )
+}
+
+/**
+ * The days of one opened month, first to last. The dates always go with the request: without them the server gives
+ * only the last 31 days. The page's own dates still cut the month, so the days add up to its row.
+ */
+function MonthDays({ month: m, parent, filters }: { month: AccrualSummaryRow; parent: string; filters: Filters }) {
+  const first = `${m.period}-01`
+  const last = monthEnd(m.period)
+  const q = useAccrualSummary(
+    {
+      role: m.role,
+      beneficiaryId: m.beneficiary_id,
+      branchId: m.branch_id,
+      dateFrom: filters.dateFrom > first ? filters.dateFrom : first,
+      dateTo: filters.dateTo && filters.dateTo < last ? filters.dateTo : last,
+      period: 'day',
+    },
+    true,
+  )
+  if (q.data && !q.isPlaceholderData)
+    return [...q.data]
+      .sort((a, b) => (a.period < b.period ? -1 : 1))
+      .map((d) => <Row key={d.period} node={leafOf(d, parent, formatDayMonth(d.period))} depth={3} />)
+  return (
+    <tr>
+      <td colSpan={5} className={`${TD} ${PAD[3]} text-muted`}>
+        {q.isError ? (
+          <span className="flex flex-wrap items-center gap-3">
+            {errorMessage(q.error)}
+            <Button variant="secondary" size="sm" onClick={() => void q.refetch()}>
+              Qayta urinish
+            </Button>
+          </span>
+        ) : (
+          <span className="flex items-center gap-2">
+            <Spinner className="size-4" /> Yuklanmoqda…
+          </span>
+        )}
+      </td>
+    </tr>
+  )
 }
 
 function Grouped({ filters, period }: { filters: Filters; period: Period }) {
@@ -210,39 +287,13 @@ function Grouped({ filters, period }: { filters: Filters; period: Period }) {
   const allOpen = allKeys.every((k) => open.has(k))
   const total = tree.reduce((s, p) => s + p.amount, 0n)
 
-  const row = (n: Node, depth: 0 | 1 | 2) => {
-    const expandable = n.children.length > 0
-    const isOpen = open.has(n.key)
-    const pad = ['pl-3', 'pl-9', 'pl-16'][depth]
-    const pct = pctOf(n)
-    return (
-      <tr key={n.key} className={depth === 0 ? 'bg-paper/60' : undefined}>
-        <th scope="row" className={`${TD} ${pad} text-left font-normal`}>
-          {expandable ? (
-            <button
-              type="button"
-              onClick={() => toggle(n.key)}
-              aria-expanded={isOpen}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-sm text-left hover:text-coat focus-visible:outline-2 focus-visible:outline-coat"
-            >
-              <IconChevronRight
-                size={16}
-                className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`}
-              />
-              <span className={depth === 0 ? 'font-semibold text-ink' : 'font-medium text-ink'}>{n.label}</span>
-              {n.sub && <span className="text-xs text-muted">· {n.sub}</span>}
-            </button>
-          ) : (
-            <span className="text-ink">{n.label}</span>
-          )}
-        </th>
-        <td className={`${TD} ${NUM} text-muted`}>{n.orders}</td>
-        <td className={`${TD} ${NUM}`}>{formatMoney(fromTiyin(n.base))}</td>
-        <td className={`${TD} ${NUM} text-muted`}>{pct ?? '—'}</td>
-        <td className={`${TD} ${NUM} ${depth === 0 ? 'font-semibold' : ''}`}>{formatMoney(fromTiyin(n.amount))}</td>
-      </tr>
-    )
-  }
+  const row = (n: Node, depth: Depth) => (
+    <Row key={n.key} node={n} depth={depth} open={open.has(n.key)} onToggle={() => toggle(n.key)} />
+  )
+  const leaf = (n: Node) =>
+    n.month && open.has(n.key)
+      ? [row(n, 2), <MonthDays key={`${n.key}|days`} month={n.month} parent={n.key} filters={filters} />]
+      : [row(n, 2)]
 
   return (
     <div className="flex flex-col gap-2">
@@ -259,7 +310,7 @@ function Grouped({ filters, period }: { filters: Filters; period: Period }) {
           <thead>
             <tr>
               <th scope="col" className={TH}>
-                Kimga → filial → {period === 'month' ? 'oy' : 'kun'}
+                Kimga → filial → {period === 'month' ? 'oy → kun' : 'kun'}
               </th>
               <th scope="col" className={`${TH} ${NUM}`}>
                 Sotuvlar
@@ -279,7 +330,7 @@ function Grouped({ filters, period }: { filters: Filters; period: Period }) {
             {tree.flatMap((p) => [
               row(p, 0),
               ...(open.has(p.key)
-                ? p.children.flatMap((b) => [row(b, 1), ...(open.has(b.key) ? b.children.map((x) => row(x, 2)) : [])])
+                ? p.children.flatMap((b) => [row(b, 1), ...(open.has(b.key) ? b.children.flatMap(leaf) : [])])
                 : []),
             ])}
           </tbody>
