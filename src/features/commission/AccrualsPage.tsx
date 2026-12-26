@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import { usePartnerOptions } from '@/api/accounting'
-import { useBranches } from '@/api/branches'
 import { type AccrualSummaryRow, useAccrualSummary, useAccruals } from '@/api/commission'
 import { errorMessage } from '@/api/errors'
 import { DateField } from '@/components/DateField'
@@ -14,7 +13,8 @@ import { Button, EmptyState, ErrorState, SkeletonRows, Spinner, TextField } from
 import { useBranchNames, useUrlParam } from '@/features/accounting/helpers'
 import { usePartnerSearch } from '@/features/accounting/usePartnerSearch'
 import { Segmented } from '@/components/Segmented'
-import { FilterCard } from '@/features/reports/Filters'
+import { BranchFilter, FilterCard } from '@/features/reports/Filters'
+import { usePageBranches } from '@/lib/currentBranch'
 import { formatDate, formatDayMonth, formatMoney, formatMonth, formatPercent } from '@/lib/format'
 import { monthEnd } from '@/lib/dates'
 import { fromTiyin, toTiyin } from '@/lib/money'
@@ -33,20 +33,20 @@ export function AccrualsPage() {
   const [role, setRole] = useUrlParam('role')
   const [beneficiaryId, setBeneficiary] = useUrlParam('who')
   const [branchId, setBranch] = useUrlParam('branch')
+  const branchIds = usePageBranches(branchId)
   const [dateFrom, setFrom] = useUrlParam('from')
   const [dateTo, setTo] = useUrlParam('to')
   const [viewParam, setView] = useUrlParam('view')
   const [periodParam, setPeriod] = useUrlParam('period')
   const view: View = viewParam === 'list' ? 'list' : 'group'
   const period: Period = periodParam === 'day' ? 'day' : 'month'
-  const branches = useBranches().data ?? []
   const { search, ...doctors } = usePartnerSearch(role === '' || role === 'doctor' ? 'doctor' : '', beneficiaryId)
   const employees = usePartnerOptions('employee', '')
   const people = [
     ...doctors.options,
     ...(role !== 'doctor' ? (employees.data ?? []) : []),
   ]
-  const filters = { role, beneficiaryId, branchId, dateFrom, dateTo }
+  const filters = { role, beneficiaryId, branchIds, dateFrom, dateTo }
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,19 +82,7 @@ export function AccrualsPage() {
             options={[{ value: '', label: 'Hammasi' }, ...people]}
           />
         </div>
-        {branches.length > 1 && (
-          <div className="w-full sm:w-48">
-            <Select
-              label="Filial"
-              value={branchId}
-              onChange={setBranch}
-              options={[
-                { value: '', label: 'Barcha filiallar' },
-                ...branches.map((b) => ({ value: b.id, label: b.name })),
-              ]}
-            />
-          </div>
-        )}
+        <BranchFilter value={branchId} onChange={setBranch} />
         <div className="w-full sm:w-44">
           <DateField label="Sanadan" value={dateFrom} max={dateTo || undefined} onChange={setFrom} />
         </div>
@@ -131,7 +119,7 @@ export function AccrualsPage() {
   )
 }
 
-type Filters = { role: string; beneficiaryId: string; branchId: string; dateFrom: string; dateTo: string }
+type Filters = { role: string; beneficiaryId: string; branchIds: string[]; dateFrom: string; dateTo: string }
 
 interface Node {
   key: string
@@ -231,7 +219,7 @@ function MonthDays({ month: m, parent, filters }: { month: AccrualSummaryRow; pa
     {
       role: m.role,
       beneficiaryId: m.beneficiary_id,
-      branchId: m.branch_id,
+      branchIds: [m.branch_id],
       dateFrom: filters.dateFrom > first ? filters.dateFrom : first,
       dateTo: filters.dateTo && filters.dateTo < last ? filters.dateTo : last,
       period: 'day',

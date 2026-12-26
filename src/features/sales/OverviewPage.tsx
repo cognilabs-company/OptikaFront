@@ -12,7 +12,7 @@ import { formatDate, formatMoney } from '@/lib/format'
 /** Savdo nuqtasi at a glance: today and the month so far, per branch. Every figure is computed by the backend. */
 export function OverviewPage() {
   const [period, setPeriod] = usePeriod() // only the branch is used here
-  const q = usePosOverview(period.branchId)
+  const q = usePosOverview(period.branchIds)
   const d = q.data
 
   return (

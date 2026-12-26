@@ -22,16 +22,17 @@ import { ScrollArea } from '@/components/ScrollArea'
 export function QuantsPage() {
   const me = useMe().data
   const showValue = hasPerm(me, 'cost.view')
-  const branchId = useCurrentBranch().branch?.id ?? ''
+  const { branches, shownIds } = useCurrentBranch()
   const [text, q, setText] = useSearchParam('q')
   const [includeZero, setIncludeZero] = useFlagParam('zero')
   const [transit, setTransit] = useFlagParam('transit')
   const [offset, setOffset] = usePaging()
-  const quants = useQuants({ branchId, q, includeZero, transit, offset })
+  const quants = useQuants({ branchIds: shownIds, q, includeZero, transit, offset })
   const page = quants.data
   const [mode] = useViewMode()
   // To'liq: the shop does not track lots, so the column shows only when a row really has one
   const showLot = mode === 'demo' || Boolean(page?.items.some((r) => r.lot_id))
+  const showBranch = shownIds.length > 1 && !transit // goods on the way are in no branch
   const [shown, setShown] = useState<{ id: string; name: string } | null>(null)
 
   return (
@@ -85,6 +86,7 @@ export function QuantsPage() {
             <thead>
               <tr>
                 <th className={TH}>Mahsulot</th>
+                {showBranch && <th className={TH}>Filial</th>}
                 <th className={TH}>Lokatsiya</th>
                 {showLot && <th className={TH}>Partiya</th>}
                 <th className={`${TH} ${NUM}`}>Soni</th>
@@ -107,6 +109,7 @@ export function QuantsPage() {
                       <ProductCell name={r.name} sub={r.barcode} />
                     </button>
                   </td>
+                  {showBranch && <td className={TD}>{branches.find((b) => b.id === r.branch_id)?.name ?? '—'}</td>}
                   <td className={TD}>{r.location}</td>
                   {showLot && (
                     <td className={TD}>

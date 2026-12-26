@@ -34,7 +34,7 @@ export function OrderMetaForm({
 }) {
   const doctors = useDoctors(order.branch_id)
   const sellers = useBranchEmployees(order.branch_id)
-  const masters = useMasters(order.branch_id)
+  const masters = useMasters([order.branch_id])
   const save = useUpdateOrderMeta(order.id)
 
   const [doctorId, setDoctorId] = useState(order.doctor_id ?? '')

@@ -12,6 +12,7 @@ export const api = axios.create({
   withCredentials: true,
   timeout: 30_000,
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  paramsSerializer: { indexes: null }, // a list goes as branch_id=a&branch_id=b (FastAPI), not branch_id[]=a
 })
 
 api.interceptors.response.use(

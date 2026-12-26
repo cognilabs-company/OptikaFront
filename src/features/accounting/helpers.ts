@@ -6,9 +6,9 @@ import { normalizeAmount } from '@/lib/money'
 import { useSetParams } from '@/lib/urlParams'
 
 /** Query string for an API print link: drops empty values. */
-export function apiUrl(path: string, params: Record<string, string | number | undefined>): string {
+export function apiUrl(path: string, params: Record<string, string | number | string[] | undefined>): string {
   const q = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v))
+  for (const [k, v] of Object.entries(params)) for (const x of [v].flat()) if (x !== undefined && x !== '') q.append(k, String(x))
   return `/api/v1${path}?${q.toString()}`
 }
 

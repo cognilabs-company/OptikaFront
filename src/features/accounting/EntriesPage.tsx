@@ -2,7 +2,6 @@ import { Fragment, useState } from 'react'
 
 import { type Entry, useEntries, useEntryAction, useJournals } from '@/api/accounting'
 import { useMe } from '@/api/auth'
-import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { DateField } from '@/components/DateField'
 import { Pager } from '@/components/Pager'
@@ -10,8 +9,9 @@ import { Select } from '@/components/Select'
 import { IconBook, IconCheck, IconChevronDown, IconChevronRight, IconRefresh } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
-import { FilterCard } from '@/features/reports/Filters'
+import { BranchFilter, FilterCard } from '@/features/reports/Filters'
 import { confirmAction } from '@/lib/confirm'
+import { usePageBranches } from '@/lib/currentBranch'
 import { formatDate, formatMoney } from '@/lib/format'
 import { fromTiyin, toTiyin } from '@/lib/money'
 import { hasPerm } from '@/lib/permissions'
@@ -29,13 +29,13 @@ export function EntriesPage() {
   const [journalId, setJournal] = useUrlParam('journal')
   const [status, setStatus] = useUrlParam('status')
   const [branchId, setBranch] = useUrlParam('branch')
+  const branchIds = usePageBranches(branchId)
   const [dateFrom, setFrom] = useUrlParam('from')
   const [dateTo, setTo] = useUrlParam('to')
   const [offset, setOffset] = usePaging()
   const journals = useJournals().data ?? []
-  const branches = useBranches().data ?? []
   const branchName = useBranchNames()
-  const entries = useEntries({ journalId, branchId, status, dateFrom, dateTo, offset })
+  const entries = useEntries({ journalId, branchIds, status, dateFrom, dateTo, offset })
   const post = useEntryAction('post')
   const reverse = useEntryAction('reverse')
   const [open, setOpen] = useState<string | null>(null)
@@ -66,11 +66,7 @@ export function EntriesPage() {
         <div className="w-full sm:w-48">
           <Select label="Holat" value={status} onChange={setStatus} options={[{ value: '', label: 'Hammasi' }, ...Object.entries(ENTRY_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
         </div>
-        {branches.length > 1 && (
-          <div className="w-full sm:w-52">
-            <Select label="Filial" value={branchId} onChange={setBranch} options={[{ value: '', label: 'Barcha filiallar' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} />
-          </div>
-        )}
+        <BranchFilter value={branchId} onChange={setBranch} />
         <div className="w-full sm:w-44">
           <DateField label="Sanadan" value={dateFrom} max={dateTo || undefined} onChange={setFrom} />
         </div>

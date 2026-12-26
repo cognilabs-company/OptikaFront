@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { adminApi, login, logout, menu, pick, selectOptions, USERS } from './helpers'
+import { adminApi, login, logout, menu, USERS } from './helpers'
 
 test('noto\'g\'ri parol: xabar chiqadi, sahifa login\'da qoladi', async ({ page }) => {
   await page.goto('/login')
@@ -169,15 +169,16 @@ test('ruxsatsiz sahifani to\'g\'ridan-to\'g\'ri ochib bo\'lmaydi', async ({ page
 
 test('filial tanlash: kassir bitta filial, omborchi ikkita', async ({ page }) => {
   await login(page, 'cashier')
-  const select = page.getByRole('combobox', { name: 'Filial' })
+  const select = page.getByRole('button', { name: /^Filial: / })
   await expect(select).toBeDisabled()
   await expect(select).toHaveText('CHL · Chilonzor')
   await logout(page)
 
   await login(page, 'stock')
-  await expect(page.getByRole('combobox', { name: 'Filial' })).toBeEnabled()
-  expect(await selectOptions(page, 'Filial')).toEqual(['CHL · Chilonzor', 'SAM · Samarqand'])
-  await pick(page, 'Filial', 'SAM · Samarqand')
+  await select.click()
+  const list = page.getByRole('dialog', { name: 'Filiallar' })
+  await expect(list.getByRole('button', { name: / · / })).toHaveText([/^CHL · Chilonzor\s*Asosiy$/, 'SAM · Samarqand'])
+  await list.getByRole('button', { name: 'SAM · Samarqand' }).click()
   await expect(page.getByText('Samarqand filiali')).toBeVisible()
   await page.reload() // the choice is remembered
   await expect(page.getByText('Samarqand filiali')).toBeVisible()

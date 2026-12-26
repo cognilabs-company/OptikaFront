@@ -13,35 +13,35 @@ import type { Order, Page, SalesRow, Schemas, Session } from '@/api/types'
 const FRESH = 30_000 // the home page is glanced at, not watched: half a minute is fresh enough
 const POLL = 60_000 // spec §1: every block refreshes by itself once a minute
 
-/** Today's (or a period's) sales of one branch, grouped by branch: at most one row. */
-export function useBranchSales(branchId: string | undefined, from: string, to: string, enabled: boolean) {
+/** Today's (or a period's) sales of the shown branches: a row for each that sold. */
+export function useBranchSales(branchIds: string[], from: string, to: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboard', 'sales', branchId, from, to],
+    queryKey: ['dashboard', 'sales', branchIds, from, to],
     queryFn: async ({ signal }) =>
       (
         await api.get<SalesRow[]>('/reports/sales', {
           signal,
-          params: { by: 'branch', date_from: from, date_to: to, branch_id: branchId },
+          params: { by: 'branch', date_from: from, date_to: to, branch_id: branchIds },
         })
       ).data,
-    enabled: enabled && Boolean(branchId),
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })
 }
 
-/** Money taken at the tills vs sales put on credit (nasiya) for a period of one branch. */
-export function useBranchPayments(branchId: string | undefined, from: string, to: string, enabled: boolean) {
+/** Money taken at the tills vs sales put on credit (nasiya) for a period, in the shown branches together. */
+export function useBranchPayments(branchIds: string[], from: string, to: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboard', 'payments', branchId, from, to],
+    queryKey: ['dashboard', 'payments', branchIds, from, to],
     queryFn: async ({ signal }) =>
       (
         await api.get<Schemas['PaymentsSummary']>('/reports/payments', {
           signal,
-          params: { date_from: from, date_to: to, branch_id: branchId },
+          params: { date_from: from, date_to: to, branch_id: branchIds },
         })
       ).data,
-    enabled: enabled && Boolean(branchId),
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })
@@ -59,17 +59,17 @@ export function useOpenSessions(enabled: boolean) {
   })
 }
 
-/** Pre-orders of a branch in one state, newest first (a few rows for the list, `total` for the count). */
+/** Pre-orders of the shown branches in one state, newest first (a few rows for the list, `total` for the count). */
 export function usePreorders(
-  branchId: string | undefined,
+  branchIds: string[],
   status: 'preorder_open' | 'preorder_ready',
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: ['dashboard', 'preorders', branchId, status],
+    queryKey: ['dashboard', 'preorders', branchIds, status],
     queryFn: async ({ signal }) =>
-      (await api.get<Page<Order>>('/pos/orders', { signal, params: { branch_id: branchId, status, limit: 5 } })).data,
-    enabled: enabled && Boolean(branchId),
+      (await api.get<Page<Order>>('/pos/orders', { signal, params: { branch_id: branchIds, status, limit: 5 } })).data,
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })
@@ -85,17 +85,17 @@ export const JOB_STAGES = [
 
 const countOnly = z.object({ total: z.number() }) // only the count is read; the endpoints return {items, total, …}
 
-/** Workshop jobs per stage of a branch (counts only). */
-export function useJobCounts(branchId: string | undefined, enabled: boolean) {
+/** Workshop jobs per stage in the shown branches (counts only). */
+export function useJobCounts(branchIds: string[], enabled: boolean) {
   return useQueries({
     queries: JOB_STAGES.map((s) => ({
-      queryKey: ['dashboard', 'jobs', branchId, s.status],
+      queryKey: ['dashboard', 'jobs', branchIds, s.status],
       queryFn: async ({ signal }: { signal: AbortSignal }) =>
         countOnly.parse(
-          (await api.get('/workshop/jobs', { signal, params: { branch_id: branchId, status: s.status, limit: 1 } }))
+          (await api.get('/workshop/jobs', { signal, params: { branch_id: branchIds, status: s.status, limit: 1 } }))
             .data,
         ).total,
-      enabled: enabled && Boolean(branchId),
+      enabled: enabled && branchIds.length > 0,
       staleTime: FRESH,
       refetchInterval: POLL,
     })),
@@ -108,16 +108,16 @@ export const LENS_BUCKETS = [
   { bucket: 'week', label: '7 kun ichida' },
 ] as const
 
-/** Contact-lens reminders of a branch for the call-center (counts only). */
-export function useLensCounts(branchId: string | undefined, enabled: boolean) {
+/** Contact-lens reminders of the shown branches for the call-center (counts only). */
+export function useLensCounts(branchIds: string[], enabled: boolean) {
   return useQueries({
     queries: LENS_BUCKETS.map((b) => ({
-      queryKey: ['dashboard', 'lenses', branchId, b.bucket],
+      queryKey: ['dashboard', 'lenses', branchIds, b.bucket],
       queryFn: async ({ signal }: { signal: AbortSignal }) =>
         countOnly.parse(
-          (await api.get('/crm/lenses', { signal, params: { bucket: b.bucket, branch_id: branchId, limit: 1 } })).data,
+          (await api.get('/crm/lenses', { signal, params: { bucket: b.bucket, branch_id: branchIds, limit: 1 } })).data,
         ).total,
-      enabled: enabled && Boolean(branchId),
+      enabled: enabled && branchIds.length > 0,
       staleTime: FRESH,
       refetchInterval: POLL,
     })),
@@ -153,31 +153,31 @@ export function useSellerRanking(from: string, to: string, enabled: boolean) {
 }
 
 type Job = Schemas['app__modules__pos__schemas__JobOut']
-/** Unfinished jobs of a branch, earliest due first; the caller picks the overdue ones (due_date < today, not ready). */
-export function useActiveJobs(branchId: string | undefined, enabled: boolean) {
+/** Unfinished jobs of the shown branches, earliest due first; the caller picks the overdue ones (due_date < today, not ready). */
+export function useActiveJobs(branchIds: string[], enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboard', 'jobs-active', branchId],
+    queryKey: ['dashboard', 'jobs-active', branchIds],
     queryFn: async ({ signal }) =>
       (
         await api.get<Page<Job>>('/workshop/jobs', {
           signal,
-          params: { branch_id: branchId, active: true, limit: 200 },
+          params: { branch_id: branchIds, active: true, limit: 200 },
         })
       ).data,
-    enabled: enabled && Boolean(branchId),
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })
 }
 
-/** Cash / bank accounts of a branch with their balances. */
-export function useBranchAccounts(branchId: string | undefined, enabled: boolean) {
+/** Cash / bank accounts of the shown branches with their balances. */
+export function useBranchAccounts(branchIds: string[], enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboard', 'accounts', branchId],
+    queryKey: ['dashboard', 'accounts', branchIds],
     queryFn: async ({ signal }) =>
-      (await api.get<Schemas['FinAccountOut'][]>('/treasury/accounts', { signal, params: { branch_id: branchId } }))
+      (await api.get<Schemas['FinAccountOut'][]>('/treasury/accounts', { signal, params: { branch_id: branchIds } }))
         .data,
-    enabled: enabled && Boolean(branchId),
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })
@@ -196,33 +196,33 @@ export function useFailedNotifications(enabled: boolean) {
   })
 }
 
-/** Transfers of a branch in one status (count only, limit=1). */
-export function useTransferCount(branchId: string | undefined, status: 'sent' | 'draft', enabled: boolean) {
+/** Transfers of the shown branches in one status (count only, limit=1). */
+export function useTransferCount(branchIds: string[], status: 'sent' | 'draft', enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboard', 'transfers', branchId, status],
+    queryKey: ['dashboard', 'transfers', branchIds, status],
     queryFn: async ({ signal }) =>
       countOnly.parse(
-        (await api.get('/transfers', { signal, params: { branch_id: branchId, status, limit: 1 } })).data,
+        (await api.get('/transfers', { signal, params: { branch_id: branchIds, status, limit: 1 } })).data,
       ).total,
-    enabled: enabled && Boolean(branchId),
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })
 }
 
-/** Purchase orders of a branch in one status (count only, limit=1). */
+/** Purchase orders of the shown branches in one status (count only, limit=1). */
 export function usePurchaseOrderCount(
-  branchId: string | undefined,
+  branchIds: string[],
   status: 'confirmed' | 'partial',
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: ['dashboard', 'purchase-orders', branchId, status],
+    queryKey: ['dashboard', 'purchase-orders', branchIds, status],
     queryFn: async ({ signal }) =>
       countOnly.parse(
-        (await api.get('/purchase-orders', { signal, params: { branch_id: branchId, status, limit: 1 } })).data,
+        (await api.get('/purchase-orders', { signal, params: { branch_id: branchIds, status, limit: 1 } })).data,
       ).total,
-    enabled: enabled && Boolean(branchId),
+    enabled: enabled && branchIds.length > 0,
     staleTime: FRESH,
     refetchInterval: POLL,
   })

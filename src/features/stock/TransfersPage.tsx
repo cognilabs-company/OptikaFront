@@ -27,7 +27,7 @@ const validDate = (v: string | null) => (v && ISO_DATE.test(v) && !Number.isNaN(
 
 export function TransfersPage() {
   const me = useMe().data
-  const { branch } = useCurrentBranch()
+  const { branch, shownIds } = useCurrentBranch()
   const [params] = useSearchParams()
   const setParams = useSetParams()
   const [status, setStatus] = useChoiceParam<TransferStatus | ''>('status', TRANSFER_STATUSES, '')
@@ -36,7 +36,7 @@ export function TransfersPage() {
   const dateTo = validDate(params.get('to'))
   const badRange = Boolean(dateFrom && dateTo && dateFrom > dateTo)
   const [offset, setOffset] = usePaging()
-  const transfers = useTransfers(badRange ? undefined : branch?.id, status, offset, {
+  const transfers = useTransfers(badRange ? [] : shownIds, status, offset, {
     q,
     dateFrom,
     dateTo,
@@ -51,7 +51,7 @@ export function TransfersPage() {
       {hasPerm(me, 'transfer.manage') && <NewTransfer key={branch.id} branch={branch} />}
       <section aria-labelledby="transfers-title" className="flex flex-col gap-3">
         <h2 id="transfers-title" className="text-base font-semibold text-ink">
-          O'tkazmalar (shu filialdan va shu filialga)
+          {shownIds.length > 1 ? "O'tkazmalar (belgilangan filiallardan va ularga)" : "O'tkazmalar (shu filialdan va shu filialga)"}
         </h2>
         <FilterCard>
           <div className="flex w-full min-w-56 flex-col gap-1.5 sm:w-72">
@@ -154,7 +154,7 @@ export function TransfersPage() {
                     <td className={TD}>
                       <span className="inline-flex flex-wrap items-center gap-2">
                         <Badge tone={TRANSFER_STATUS_TONE[t.status]}>{TRANSFER_STATUS_LABEL[t.status]}</Badge>
-                        {t.status === 'sent' && t.to_branch_id === branch.id && (
+                        {t.status === 'sent' && shownIds.includes(t.to_branch_id) && (
                           <Badge tone="warn">qabul kutilmoqda</Badge>
                         )}
                       </span>

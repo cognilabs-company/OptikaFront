@@ -19,11 +19,12 @@ import { defaultLocationId } from './locations'
 import { ScrollArea } from '@/components/ScrollArea'
 
 export function CountsPage() {
-  const { branch } = useCurrentBranch()
+  const { branch, branches, shownIds } = useCurrentBranch()
   const [offset, setOffset] = usePaging()
-  const counts = useCounts(branch?.id, offset)
+  const counts = useCounts(shownIds, offset)
   if (!branch) return null
   const page = counts.data
+  const showBranch = shownIds.length > 1
 
   return (
     <div className="flex flex-col gap-5">
@@ -50,6 +51,7 @@ export function CountsPage() {
               <thead>
                 <tr>
                   <th className={TH}>Raqam</th>
+                  {showBranch && <th className={TH}>Filial</th>}
                   <th className={TH}>Lokatsiya</th>
                   <th className={TH}>Holat</th>
                   <th className={TH}>Boshlangan</th>
@@ -64,6 +66,7 @@ export function CountsPage() {
                         {c.number}
                       </Link>
                     </td>
+                    {showBranch && <td className={TD}>{branches.find((b) => b.id === c.branch_id)?.name ?? '—'}</td>}
                     <td className={TD}>{c.location}</td>
                     <td className={TD}>
                       <Badge tone={COUNT_STATUS_TONE[c.status]}>{COUNT_STATUS_LABEL[c.status]}</Badge>

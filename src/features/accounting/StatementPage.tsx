@@ -28,7 +28,7 @@ export function StatementPage() {
     partnerId,
     dateFrom: period.dateFrom,
     dateTo: period.dateTo,
-    branchId: period.branchId,
+    branchIds: period.branchIds,
   }
   const ready = account !== '' && params.partnerType !== '' && partnerId !== '' && period.valid
   const stmt = usePartnerStatement(params, ready)

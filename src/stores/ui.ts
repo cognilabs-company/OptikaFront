@@ -5,7 +5,9 @@ import { onIdentityChange } from '@/lib/identity'
 
 /** UI state only. Server data lives in TanStack Query; the session token is an httpOnly cookie. */
 interface UiState {
-  branchId: string | null // the branch the user chose to work in (not a secret: it's just a preference)
+  branchId: string | null // the main branch: the till and new documents write to it (not a secret: just a preference)
+  shownBranchIds: string[] // ticked in the menu: lists and reports cover them. Read both through useCurrentBranch,
+  // which drops what the user may no longer see
   sidebarOpen: boolean
   navCollapsed: boolean // desktop: icon rail instead of the full menu (a preference, kept across sessions)
   toggleNav: () => void
@@ -18,7 +20,7 @@ interface UiState {
   setNavOpen: (section: string, open: boolean, active?: string) => void
   /** entering another section: forget manual choices, so the new current section opens by itself */
   resetNavOpen: () => void
-  setBranchId: (id: string) => void
+  setBranches: (main: string, shown: string[]) => void
   toggleSidebar: () => void
   closeSidebar: () => void
   reset: () => void
@@ -28,6 +30,7 @@ export const useUi = create<UiState>()(
   persist(
     (set) => ({
       branchId: null,
+      shownBranchIds: [],
       sidebarOpen: false,
       navCollapsed: false,
       toggleNav: () => set((s) => ({ navCollapsed: !s.navCollapsed })),
@@ -42,12 +45,12 @@ export const useUi = create<UiState>()(
             : { ...s.navOpen, [section]: false },
         })),
       resetNavOpen: () => set({ navOpen: {} }),
-      setBranchId: (branchId) => set({ branchId }),
+      setBranches: (branchId, shownBranchIds) => set({ branchId, shownBranchIds }),
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       closeSidebar: () => set({ sidebarOpen: false }),
-      reset: () => set({ branchId: null, sidebarOpen: false }), // the menu width is the terminal's, not the user's
+      reset: () => set({ branchId: null, shownBranchIds: [], sidebarOpen: false }), // the menu width is the terminal's, not the user's
     }),
-    { name: 'optika-ui', partialize: (s) => ({ branchId: s.branchId, navCollapsed: s.navCollapsed, navOpen: s.navOpen, posMode: s.posMode }) },
+    { name: 'optika-ui', partialize: (s) => ({ branchId: s.branchId, shownBranchIds: s.shownBranchIds, navCollapsed: s.navCollapsed, navOpen: s.navOpen, posMode: s.posMode }) },
   ),
 )
 

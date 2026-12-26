@@ -16,7 +16,8 @@ import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Select'
 import { IconInfo, IconSearch, IconWrench } from '@/components/icons'
 import { Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
-import { useCurrentBranch } from '@/lib/currentBranch'
+import { BranchFilter } from '@/features/reports/Filters'
+import { useCurrentBranch, usePageBranches } from '@/lib/currentBranch'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
 
@@ -27,14 +28,13 @@ import { JOB_LABEL, JOB_TONE } from './labels'
 import { ScrollArea } from '@/components/ScrollArea'
 
 const CLOSED_STEP = 20
-const ALL = 'all'
 
 /** The workshop board: one column per status, scrolls sideways; delivered/cancelled load a page at a time. */
 export function WorkshopPage() {
   const me = useMe().data
-  const { branch, branches } = useCurrentBranch()
-  const [branchParam, setBranchParam] = useChoiceParam<string>('branch', [ALL, ...branches.map((b) => b.id)], '')
-  const branchId = branchParam === ALL ? '' : branchParam || branch?.id || ''
+  const { branches } = useCurrentBranch()
+  const [branchParam, setBranchParam] = useChoiceParam<string>('branch', branches.map((b) => b.id), '')
+  const branchIds = usePageBranches(branchParam)
   const [params] = useSearchParams()
   const setParams = useSetParams()
   const masterId = params.get('master') ?? ''
@@ -42,9 +42,9 @@ export function WorkshopPage() {
   const [status, setStatus] = useChoiceParam<JobStatus | ''>('status', JOB_STATUSES, '')
   const [text, q, setQ] = useSearchParam('q')
   const [guideOpen, setGuideOpen] = useState(false)
-  const masters = useMasters(branchId)
+  const masters = useMasters(branchIds)
   const master = masters.data?.some((m) => m.id === masterId) ? masterId : ''
-  const filter = { branchId, masterId: master, q }
+  const filter = { branchIds, masterId: master, q }
 
   const showActive = status === '' || (status !== 'delivered' && status !== 'cancelled')
   const active = useActiveJobs(filter, showActive)
@@ -107,15 +107,12 @@ export function WorkshopPage() {
             />
           </div>
         </div>
-        <Select
-          label="Filial"
-          className="w-full sm:w-56"
-          value={branchParam === ALL ? ALL : branchId}
+        <BranchFilter
+          value={branchParam}
           onChange={(v) => {
             setBranchParam(v)
             setMasterId('')
           }}
-          options={[{ value: ALL, label: 'Barcha filiallar' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
         />
         <Select
           label="Usta"
@@ -174,7 +171,7 @@ export function WorkshopPage() {
                         canUpdate={canUpdate}
                         canDeliver={canDeliver}
                         busy={set.isPending}
-                        showBranch={!branchId}
+                        showBranch={branches.length > 1 && branchIds.length !== 1}
                         onOpen={() => setOpenId(j.id)}
                         onMove={(to) => void move(j, to)}
                       />

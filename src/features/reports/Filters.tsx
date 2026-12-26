@@ -6,6 +6,7 @@ import { DateField } from '@/components/DateField'
 import { Select } from '@/components/Select'
 import { IconDownload } from '@/components/icons'
 import { Card, StatCard } from '@/components/ui'
+import { useShownLabel } from '@/lib/currentBranch'
 import { previousMonth, monthStart, todayIso } from '@/lib/dates'
 
 /** The filter panel above every report: fields wrap onto new rows on narrow screens. */
@@ -26,9 +27,10 @@ export function FilterSelect(props: React.ComponentProps<typeof Select>) {
   )
 }
 
-/** "" = every branch the user may see (the backend scopes it). */
+/** Narrows a page to one branch; "" = the branches ticked in the menu (usePageBranches turns it into the request). */
 export function BranchFilter({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const branches = useBranches().data ?? []
+  const shownLabel = useShownLabel()
   if (branches.length <= 1) return null
   return (
     <FilterSelect
@@ -36,7 +38,7 @@ export function BranchFilter({ value, onChange }: { value: string; onChange: (id
       label="Filial"
       value={value}
       onChange={onChange}
-      options={[{ value: '', label: 'Barcha filiallar' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
+      options={[{ value: '', label: shownLabel }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
     />
   )
 }

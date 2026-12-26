@@ -45,7 +45,7 @@ export function OrdersPage() {
   const methodId = methods.some((m) => m.id === params.get('method')) ? (params.get('method') ?? '') : ''
   const [openId, setOpenId] = useState<string | null>(null)
   const orders = useSalesOrders({
-    branchId: period.branchId,
+    branchIds: period.branchIds,
     dateFrom: period.dateFrom,
     dateTo: period.dateTo,
     sellerId,

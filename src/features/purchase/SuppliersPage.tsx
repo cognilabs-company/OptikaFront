@@ -15,6 +15,7 @@ import { useUrlParam } from '@/features/accounting/helpers'
 import { FilterCard } from '@/features/reports/Filters'
 import { formatMoney } from '@/lib/format'
 import { formatPhone, phoneError } from '@/lib/phone'
+import { usePageBranches } from '@/lib/currentBranch'
 import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSearchParam } from '@/lib/urlParams'
 import { ScrollArea } from '@/components/ScrollArea'
@@ -28,7 +29,8 @@ export function SuppliersPage() {
   const [active, setActive] = useUrlParam('active')
   const [offset, setOffset] = usePaging()
   const suppliers = useSuppliers({ q, active, offset })
-  const balances = useSupplierBalances('')
+  const branchIds = usePageBranches()
+  const balances = useSupplierBalances(branchIds)
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null)
   const page = suppliers.data
   const debt = (id: string) => balances.data?.find((b) => b.supplier_id === id)?.balance
@@ -72,7 +74,7 @@ export function SuppliersPage() {
                 <th className={TH}>Telefon</th>
                 <th className={TH}>Valyuta</th>
                 <th className={`${TH} ${NUM}`}>To'lov muddati (kun)</th>
-                <th className={`${TH} ${NUM}`}>Qarzimiz</th>
+                <th className={`${TH} ${NUM}`}>{branchIds.length > 0 ? 'Qarzimiz (menyudagi filiallar)' : 'Qarzimiz'}</th>
                 <th className={TH}>Holat</th>
                 {canManage && <th className={TH}><span className="sr-only">Amallar</span></th>}
               </tr>

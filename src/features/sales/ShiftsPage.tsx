@@ -24,7 +24,7 @@ export function ShiftsPage() {
   const [status, setStatus] = useChoiceParam<Status>('status', ['', 'open', 'closed'], '')
   const [offset, setOffset] = usePaging()
   const [shown, setShown] = useState<ShiftRow | null>(null)
-  const shifts = useShifts({ branchId: period.branchId, dateFrom: period.dateFrom, dateTo: period.dateTo, status, offset })
+  const shifts = useShifts({ branchIds: period.branchIds, dateFrom: period.dateFrom, dateTo: period.dateTo, status, offset })
   const page = shifts.data
 
   return (

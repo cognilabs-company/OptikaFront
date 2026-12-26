@@ -43,7 +43,7 @@ export function PrescriptionPanel({
   const setMaster = useCart((s) => s.setMaster)
   const toggleExam = useCart((s) => s.toggleExam)
   const doctors = useDoctors(register.branch_id)
-  const masters = useMasters(register.branch_id)
+  const masters = useMasters([register.branch_id])
   const rx = usePrescriptions()
 
   const pickExam = (e: Exam, on: boolean) => {
@@ -109,7 +109,7 @@ function MasterField({ register, hint }: { register: Register; hint?: string }) 
   )
   const setMaster = useCart((s) => s.setMaster)
   const labIds = useLabServiceIds(register.branch_id)
-  const masters = useMasters(register.branch_id)
+  const masters = useMasters([register.branch_id])
   const needsMaster = !masterId && lineIds.split(',').some((k) => labIds.has(k))
   return (
     <div className="flex min-w-0 flex-col gap-2">

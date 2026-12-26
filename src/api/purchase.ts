@@ -25,7 +25,7 @@ export const purchaseKeys = { all: ['purchase'] as const }
 export interface PoFilters {
   status: string
   supplierId: string
-  branchId: string
+  branchIds: string[]
   q?: string
   dateFrom?: string
   dateTo?: string
@@ -42,7 +42,7 @@ export function usePurchaseOrders(f: PoFilters, enabled = true) {
           params: clean({
             status: f.status,
             supplier_id: f.supplierId,
-            branch_id: f.branchId,
+            branch_id: f.branchIds,
             q: f.q?.trim(),
             date_from: f.dateFrom,
             date_to: f.dateTo,
@@ -132,11 +132,11 @@ export const useSupplierOptions = (enabled = true) =>
     staleTime: 60_000,
   })
 
-export const useSupplierBalances = (branchId: string, enabled = true) =>
+export const useSupplierBalances = (branchIds: string[], enabled = true) =>
   useQuery({
-    queryKey: ['purchase', 'supplier-balances', branchId],
+    queryKey: ['purchase', 'supplier-balances', branchIds],
     queryFn: async ({ signal }) =>
-      (await api.get<SupplierBalance[]>('/suppliers-balances', { signal, params: clean({ branch_id: branchId }) })).data,
+      (await api.get<SupplierBalance[]>('/suppliers-balances', { signal, params: { branch_id: branchIds } })).data,
     enabled,
   })
 

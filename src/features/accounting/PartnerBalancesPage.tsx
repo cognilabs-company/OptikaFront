@@ -1,12 +1,12 @@
 
 import { usePartnerBalances } from '@/api/accounting'
-import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { Select } from '@/components/Select'
 import { IconUsers } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui'
-import { FilterCard } from '@/features/reports/Filters'
+import { BranchFilter, FilterCard } from '@/features/reports/Filters'
+import { usePageBranches } from '@/lib/currentBranch'
 import { formatMoney } from '@/lib/format'
 import { toTiyin } from '@/lib/money'
 
@@ -18,10 +18,10 @@ export function PartnerBalancesPage() {
   const [account, setAccount] = useUrlParam('account')
   const [type, setType] = useUrlParam('type')
   const [branchId, setBranch] = useUrlParam('branch')
-  const branches = useBranches().data ?? []
+  const branchIds = usePageBranches(branchId)
   const spec = PARTNER_ACCOUNTS.find((a) => a.code === account) ?? DEFAULT_PARTNER_ACCOUNT
   const partnerType = spec.types.includes(type) ? type : spec.firstType
-  const balances = usePartnerBalances({ account: spec.code, partnerType, branchId })
+  const balances = usePartnerBalances({ account: spec.code, partnerType, branchIds })
   const rows = [...(balances.data ?? [])].sort((a, b) => (toTiyin(b.balance) > toTiyin(a.balance) ? 1 : -1))
 
   return (
@@ -35,11 +35,7 @@ export function PartnerBalancesPage() {
             <Select label="Hamkor turi" value={partnerType} onChange={setType} options={spec.types.map((t) => ({ value: t, label: PARTNER_TYPE_LABEL[t] ?? t }))} />
           </div>
         )}
-        {branches.length > 1 && (
-          <div className="w-full sm:w-52">
-            <Select label="Filial" value={branchId} onChange={setBranch} options={[{ value: '', label: 'Barcha filiallar' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} />
-          </div>
-        )}
+        <BranchFilter value={branchId} onChange={setBranch} />
       </FilterCard>
       {balances.isError && <ErrorState message={errorMessage(balances.error)} onRetry={() => void balances.refetch()} />}
       {balances.isPending && <SkeletonRows />}

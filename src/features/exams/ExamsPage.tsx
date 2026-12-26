@@ -9,7 +9,7 @@ import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Select } from '@/components/Select'
 import { IconEye, IconPlus, IconSearch } from '@/components/icons'
 import { Badge, Card, EmptyState, ErrorState, FIELD, LABEL, PageHeader, SkeletonRows } from '@/components/ui'
-import { useCurrentBranch } from '@/lib/currentBranch'
+import { useBranchSubtitle, useCurrentBranch } from '@/lib/currentBranch'
 import { formatDateTimeShort } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
@@ -23,21 +23,23 @@ const STATUSES = Object.keys(EXAM_STATUS) as ExamStatus[]
 /** Eye exams of the branch: find one (number, customer, phone), open it, or start a new one. */
 export function ExamsPage() {
   const me = useMe().data
-  const { branch } = useCurrentBranch()
+  const { branch, branches, shownIds } = useCurrentBranch()
+  const subtitle = useBranchSubtitle()
+  const showBranch = shownIds.length > 1
   const [text, q, setText] = useSearchParam('q')
   const [status, setStatus] = useChoiceParam<ExamStatus | ''>('status', STATUSES, '')
   const [offset, setOffset] = usePaging()
-  const list = useExams({ branchId: branch?.id ?? '', q, status, offset })
+  const list = useExams({ branchIds: shownIds, q, status, offset })
   if (!branch) return null
   const page = list.data
 
-  const empty = q || status ? "Bunday ko'rik topilmadi" : "Bu filialda hali ko'rik yo'q"
+  const empty = q || status ? "Bunday ko'rik topilmadi" : "Hali ko'rik yo'q"
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
       <PageHeader
         title="Ko'riklar"
-        subtitle={`Filial: ${branch.name}`}
+        subtitle={subtitle}
         actions={
           hasPerm(me, 'exam.manage') && (
             <Link
@@ -98,6 +100,7 @@ export function ExamsPage() {
               <tr>
                 <th className={TH}>Raqam</th>
                 <th className={TH}>Sana</th>
+                {showBranch && <th className={TH}>Filial</th>}
                 <th className={TH}>Mijoz</th>
                 <th className={TH}>Shifokor</th>
                 <th className={TH}>Optometrist</th>
@@ -113,6 +116,7 @@ export function ExamsPage() {
                     </Link>
                   </td>
                   <td className={`${TD} whitespace-nowrap`}>{formatDateTimeShort(e.exam_at)}</td>
+                  {showBranch && <td className={TD}>{branches.find((b) => b.id === e.branch_id)?.name ?? '—'}</td>}
                   <td className={TD}>
                     <span className="font-medium text-ink">{e.customer_name}</span>
                     {e.customer_phone && <span className="block text-xs text-muted">{formatPhone(e.customer_phone)}</span>}

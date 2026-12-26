@@ -100,7 +100,7 @@ export function useSaveGlAccount() {
 
 export interface EntryFilters {
   journalId: string
-  branchId: string
+  branchIds: string[]
   status: string
   dateFrom: string
   dateTo: string
@@ -114,7 +114,7 @@ export const useEntries = (f: EntryFilters) =>
       (
         await api.get<Page<Entry>>('/accounting/entries', {
           signal,
-          params: clean({ journal_id: f.journalId, branch_id: f.branchId, status: f.status, date_from: f.dateFrom, date_to: f.dateTo, limit: 50, offset: f.offset }),
+          params: clean({ journal_id: f.journalId, branch_id: f.branchIds, status: f.status, date_from: f.dateFrom, date_to: f.dateTo, limit: 50, offset: f.offset }),
         })
       ).data,
     placeholderData: keepPreviousData,
@@ -139,19 +139,19 @@ export function useEntryAction(action: 'post' | 'reverse') {
   })
 }
 
-export const useTrialBalance = (p: { dateFrom: string; dateTo: string; branchId: string }, enabled: boolean) =>
+export const useTrialBalance = (p: { dateFrom: string; dateTo: string; branchIds: string[] }, enabled: boolean) =>
   useQuery({
     queryKey: ['accounting', 'trial', p],
     queryFn: async ({ signal }) =>
-      (await api.get<TrialRow[]>('/accounting/trial-balance', { signal, params: clean({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchId }) })).data,
+      (await api.get<TrialRow[]>('/accounting/trial-balance', { signal, params: clean({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchIds }) })).data,
     enabled,
   })
 
-export const usePartnerBalances = (p: { account: string; partnerType: string; branchId: string }) =>
+export const usePartnerBalances = (p: { account: string; partnerType: string; branchIds: string[] }) =>
   useQuery({
     queryKey: ['accounting', 'partner-balances', p],
     queryFn: async ({ signal }) =>
-      (await api.get<PartnerBalance[]>('/accounting/partner-balances', { signal, params: clean({ account: p.account, partner_type: p.partnerType, branch_id: p.branchId }) })).data,
+      (await api.get<PartnerBalance[]>('/accounting/partner-balances', { signal, params: clean({ account: p.account, partner_type: p.partnerType, branch_id: p.branchIds }) })).data,
   })
 
 export interface StatementParams {
@@ -160,10 +160,10 @@ export interface StatementParams {
   partnerId: string
   dateFrom: string
   dateTo: string
-  branchId: string
+  branchIds: string[]
 }
 export const statementApiParams = (p: StatementParams) =>
-  clean({ account: p.account, partner_type: p.partnerType, partner_id: p.partnerId, date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchId }) as Record<string, string>
+  clean({ account: p.account, partner_type: p.partnerType, partner_id: p.partnerId, date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchIds }) as Record<string, string | string[]>
 
 export const usePartnerStatement = (p: StatementParams, enabled: boolean) =>
   useQuery({
@@ -173,11 +173,11 @@ export const usePartnerStatement = (p: StatementParams, enabled: boolean) =>
     enabled,
   })
 
-export const useProfitLoss = (p: { dateFrom: string; dateTo: string; branchId: string }, enabled: boolean) =>
+export const useProfitLoss = (p: { dateFrom: string; dateTo: string; branchIds: string[] }, enabled: boolean) =>
   useQuery({
     queryKey: ['accounting', 'profit-loss', p],
     queryFn: async ({ signal }) =>
-      profitLossSchema.parse((await api.get('/accounting/profit-loss', { signal, params: clean({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchId }) })).data),
+      profitLossSchema.parse((await api.get('/accounting/profit-loss', { signal, params: clean({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchIds }) })).data),
     enabled,
   })
 

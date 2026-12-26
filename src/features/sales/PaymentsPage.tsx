@@ -35,7 +35,7 @@ export function PaymentsPage() {
   const methods = useSaleMethods().data ?? []
   const methodId = methods.some((m) => m.id === params.get('method')) ? (params.get('method') ?? '') : ''
   const filter: PaymentFilter = {
-    branchId: period.branchId,
+    branchIds: period.branchIds,
     dateFrom: period.dateFrom,
     dateTo: period.dateTo,
     methodId,

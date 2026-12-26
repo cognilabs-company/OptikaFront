@@ -92,7 +92,7 @@ export const useSaveUser = () =>
 
 // ---- employees
 export interface EmployeeFilter {
-  branchId: string
+  branchIds: string[]
   position: string
   active: string // '' | 'true' | 'false'
   q: string
@@ -103,7 +103,7 @@ export const useEmployees = (f: EmployeeFilter, enabled = true, refetchInterval:
     ['employees'],
     '/employees',
     {
-      branch_id: f.branchId || undefined,
+      branch_id: f.branchIds,
       position: f.position || undefined,
       active: f.active === '' ? undefined : f.active === 'true',
       q: f.q || undefined,
@@ -121,8 +121,8 @@ export const useSaveEmployee = () =>
   )
 
 // ---- registers, payment methods, price lists
-export const useRegisterRows = (branchId: string, enabled = true) =>
-  useList<RegisterRow[]>(['registers'], '/pos/registers', { branch_id: branchId || undefined }, enabled)
+export const useRegisterRows = (branchIds: string[], enabled = true) =>
+  useList<RegisterRow[]>(['registers'], '/pos/registers', { branch_id: branchIds }, enabled)
 export const useSaveRegister = () =>
   useWrite<{ id?: string; body: Omit<RegisterIn, 'max_discount_pct'> }, RegisterRow>(
     async ({ id, body }) =>

@@ -9253,7 +9253,8 @@ export interface operations {
     list_locations_api_v1_locations_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -9528,7 +9529,8 @@ export interface operations {
     list_employees_api_v1_employees_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 position?: string | null;
                 active?: boolean | null;
                 q?: string | null;
@@ -10121,7 +10123,8 @@ export interface operations {
     list_doctors_api_v1_doctors_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 q?: string | null;
                 active?: boolean | null;
                 include_inactive?: boolean;
@@ -10223,7 +10226,8 @@ export interface operations {
     list_exams_api_v1_exams_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 customer_id?: string | null;
                 status?: components["schemas"]["ExamStatus"] | null;
                 date_from?: string | null;
@@ -11514,7 +11518,8 @@ export interface operations {
         parameters: {
             query?: {
                 journal_id?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 source_type?: string | null;
@@ -11681,7 +11686,8 @@ export interface operations {
             query?: {
                 date_from?: string | null;
                 date_to?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -11714,7 +11720,8 @@ export interface operations {
             query: {
                 account: string;
                 partner_type: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -11815,7 +11822,8 @@ export interface operations {
                 date_from: string;
                 date_to: string;
                 format?: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -11848,7 +11856,8 @@ export interface operations {
             query: {
                 date_from: string;
                 date_to: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -11879,7 +11888,8 @@ export interface operations {
     quants_api_v1_stock_quants_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 location_id?: string | null;
                 variant_id?: string | null;
                 q?: string | null;
@@ -11984,7 +11994,8 @@ export interface operations {
         parameters: {
             query?: {
                 variant_id?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 move_type?: components["schemas"]["MoveType"] | null;
                 source_type?: string | null;
                 source_id?: string | null;
@@ -12155,7 +12166,8 @@ export interface operations {
     counts_api_v1_stock_counts_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -12352,7 +12364,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["TransferStatus"] | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 /** @description O'tkazma raqami yoki ichidagi mahsulot nomi/shtrix-kodi */
@@ -12794,7 +12807,8 @@ export interface operations {
     balances_api_v1_suppliers_balances_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -12827,7 +12841,8 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["POStatus"] | null;
                 supplier_id?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 /** @description Buyurtma raqami yoki yetkazib beruvchi nomi */
@@ -13343,7 +13358,8 @@ export interface operations {
     registers_api_v1_pos_registers_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -13641,7 +13657,8 @@ export interface operations {
     shifts_api_v1_pos_shifts_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 register_id?: string | null;
                 cashier_id?: string | null;
                 status?: components["schemas"]["SessionStatus"] | null;
@@ -13679,7 +13696,8 @@ export interface operations {
     payments_api_v1_pos_payments_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 method_id?: string | null;
@@ -13720,7 +13738,8 @@ export interface operations {
     payments_summary_api_v1_pos_payments_summary_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 method_id?: string | null;
@@ -13760,7 +13779,8 @@ export interface operations {
         parameters: {
             query?: {
                 group_by?: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 method_id?: string | null;
@@ -13799,7 +13819,8 @@ export interface operations {
     overview_api_v1_pos_overview_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -13832,7 +13853,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                branch_id?: string | null;
+                /** @description Filial(lar), bir nechta bo'lishi mumkin */
+                branch_id?: string[] | null;
                 session_id?: string | null;
                 customer_id?: string | null;
                 status?: components["schemas"]["OrderStatus"] | null;
@@ -13912,7 +13934,8 @@ export interface operations {
         parameters: {
             query?: {
                 group_by?: string;
-                branch_id?: string | null;
+                /** @description Filial(lar), bir nechta bo'lishi mumkin */
+                branch_id?: string[] | null;
                 session_id?: string | null;
                 customer_id?: string | null;
                 status?: components["schemas"]["OrderStatus"] | null;
@@ -13961,7 +13984,8 @@ export interface operations {
                 in_debt?: boolean | null;
                 limit?: number;
                 offset?: number;
-                branch_id?: string | null;
+                /** @description Filial(lar), bir nechta bo'lishi mumkin */
+                branch_id?: string[] | null;
                 session_id?: string | null;
                 customer_id?: string | null;
                 status?: components["schemas"]["OrderStatus"] | null;
@@ -14574,7 +14598,8 @@ export interface operations {
     jobs_api_v1_workshop_jobs_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 status?: components["schemas"]["JobStatus"] | null;
                 master_id?: string | null;
                 active?: boolean;
@@ -14886,7 +14911,8 @@ export interface operations {
                 beneficiary_id?: string | null;
                 run_id?: string | null;
                 role?: components["schemas"]["CommissionRole"] | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 limit?: number;
@@ -14924,7 +14950,8 @@ export interface operations {
                 period?: "month" | "day";
                 role?: components["schemas"]["CommissionRole"] | null;
                 beneficiary_id?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 date_from?: string | null;
                 date_to?: string | null;
             };
@@ -14958,7 +14985,8 @@ export interface operations {
         parameters: {
             query?: {
                 beneficiary_type?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -15308,7 +15336,8 @@ export interface operations {
     accounts_api_v1_treasury_accounts_get: {
         parameters: {
             query?: {
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 active?: boolean | null;
             };
             header?: never;
@@ -15837,7 +15866,8 @@ export interface operations {
             query: {
                 date_from: string;
                 date_to: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -15871,6 +15901,8 @@ export interface operations {
                 date_from: string;
                 date_to: string;
                 by?: string;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -15902,7 +15934,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 q?: string | null;
                 status?: components["schemas"]["LensStatus"] | null;
                 limit?: number;
@@ -16236,7 +16269,8 @@ export interface operations {
                 by?: string;
                 date_from?: string | null;
                 date_to?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 category_id?: string | null;
                 format?: string;
             };
@@ -16272,7 +16306,8 @@ export interface operations {
             query?: {
                 date_from?: string | null;
                 date_to?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -16304,7 +16339,8 @@ export interface operations {
         parameters: {
             query?: {
                 by?: string;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 format?: string;
             };
             header?: never;
@@ -16338,7 +16374,8 @@ export interface operations {
         parameters: {
             query?: {
                 days?: number;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 format?: string;
             };
             header?: never;
@@ -16373,7 +16410,8 @@ export interface operations {
             query?: {
                 date_from?: string | null;
                 date_to?: string | null;
-                branch_id?: string | null;
+                /** @description Filial(lar): bir nechta bo'lishi mumkin (?branch_id=a&branch_id=b). Yo'q = barcha ruxsatli */
+                branch_id?: string[] | null;
                 format?: string;
             };
             header?: never;

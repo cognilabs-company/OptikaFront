@@ -25,6 +25,7 @@ import { PhoneField } from '@/components/PhoneField'
 import { type FieldErrors, showInvalid, without } from '@/lib/formFeedback'
 import { formatPhone, phoneError } from '@/lib/phone'
 import { hasPerm } from '@/lib/permissions'
+import { usePageBranches, useShownLabel } from '@/lib/currentBranch'
 import { confirmDiscard } from '@/lib/unsaved'
 import { useChoiceParam, useSearchParam, useSetParams } from '@/lib/urlParams'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -44,8 +45,10 @@ export function DoctorsPage() {
   const [params] = useSearchParams()
   const setParams = useSetParams()
   const branchId = branches.some((b) => b.id === params.get('branch')) ? (params.get('branch') ?? '') : ''
+  const branchIds = usePageBranches(branchId)
+  const shownLabel = useShownLabel()
   const [active, setActive] = useChoiceParam<ActiveFilter>('active', ['yes', 'no', 'all'], 'yes')
-  const list = useDoctorList({ q, active: active === 'all' ? null : active === 'yes', branchId: branchId || undefined })
+  const list = useDoctorList({ q, active: active === 'all' ? null : active === 'yes', branchIds })
   const [editing, setEditing] = useState<DoctorRow | 'new' | null>(null)
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name
 
@@ -75,7 +78,7 @@ export function DoctorsPage() {
           value={branchId}
           onChange={(v) => setParams({ branch: v })}
           options={[
-            { value: '', label: 'Hamma filial' },
+            { value: '', label: shownLabel },
             ...branches.map((b) => ({ value: b.id, label: b.name })),
           ]}
         />

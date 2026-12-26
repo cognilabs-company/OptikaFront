@@ -7,7 +7,7 @@ import { searchText } from '@/lib/phone'
 export const EXAMS_PAGE = 30
 
 export interface ExamFilter {
-  branchId: string
+  branchIds: string[]
   q: string
   status: ExamStatus | ''
   offset: number
@@ -28,7 +28,7 @@ export function useExams(f: ExamFilter) {
         await api.get<Page<Exam>>('/exams', {
           signal,
           params: {
-            branch_id: f.branchId,
+            branch_id: f.branchIds,
             q: searchText(f.q) || undefined,
             status: f.status || undefined,
             limit: EXAMS_PAGE,

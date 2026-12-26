@@ -382,7 +382,7 @@ export function OrdersView({
     })
   }
   const doctors = useDoctors(register.branch_id)
-  const masters = useMasters(register.branch_id)
+  const masters = useMasters([register.branch_id])
   const extraCount = [customerId, methodId, doctorId, masterId, groupBy, hasDebt ? '1' : '', hasNote ? '1' : ''].filter(Boolean).length
   const range = periodRange(period, customFrom, customTo)
   const baseFilter = {

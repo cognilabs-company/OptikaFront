@@ -11,6 +11,7 @@ import { IconBank, IconEdit, IconPlus, IconWallet } from '@/components/icons'
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorState, SkeletonRows, TextField } from '@/components/ui'
 import { FormFooter } from '@/features/accounting/common'
 import { moneyIn, useBranchNames } from '@/features/accounting/helpers'
+import { usePageBranches } from '@/lib/currentBranch'
 import { hasPerm } from '@/lib/permissions'
 
 import { CURRENCIES, FIN_TYPE_LABEL } from './labels'
@@ -22,7 +23,9 @@ export function AccountsPage() {
   const accounts = useFinAccounts()
   const branchName = useBranchNames()
   const [editing, setEditing] = useState<FinAccount | 'new' | null>(null)
-  const data = accounts.data ?? []
+  const branchIds = usePageBranches()
+  // the company's own accounts belong to no branch: always here
+  const data = (accounts.data ?? []).filter((a) => !a.branch_id || branchIds.length === 0 || branchIds.includes(a.branch_id))
   return (
     <div className="flex flex-col gap-4">
       {canManage && (

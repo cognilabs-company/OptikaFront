@@ -9,10 +9,11 @@ export type ValuationBy = 'branch' | 'category' | 'product' | 'location'
 export interface Period {
   dateFrom: string
   dateTo: string
-  branchId: string // '' = all of the user's branches
+  branchId: string // the page's own filter; '' = the branches ticked in the menu
+  branchIds: string[] // what to ask for; [] = all of the user's branches
 }
 
-type Params = Record<string, string | number | undefined>
+type Params = Record<string, string | number | string[] | undefined>
 
 /** Drops empty filters: the backend then applies its defaults / the user's branch scope. */
 function clean(p: Params): Params {
@@ -35,12 +36,12 @@ function useReport<T>(path: string, params: Params, enabled = true) {
  */
 export function xlsxUrl(path: string, params: Params): string {
   const q = new URLSearchParams()
-  for (const [k, v] of Object.entries(clean(params))) q.set(k, String(v))
+  for (const [k, v] of Object.entries(clean(params))) for (const x of [v].flat()) q.append(k, String(x))
   q.set('format', 'xlsx')
   return `/api/v1${path}?${q.toString()}`
 }
 
-const period = (p: Period): Params => ({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchId })
+const period = (p: Period): Params => ({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchIds })
 
 export const salesParams = (p: Period, by: SalesBy, categoryId: string): Params => ({
   ...period(p),
@@ -48,8 +49,8 @@ export const salesParams = (p: Period, by: SalesBy, categoryId: string): Params 
   category_id: categoryId,
 })
 export const abcParams = (p: Period): Params => period(p)
-export const deadStockParams = (branchId: string, days: number): Params => ({ branch_id: branchId, days })
-export const valuationParams = (branchId: string, by: ValuationBy): Params => ({ branch_id: branchId, by })
+export const deadStockParams = (branchIds: string[], days: number): Params => ({ branch_id: branchIds, days })
+export const valuationParams = (branchIds: string[], by: ValuationBy): Params => ({ branch_id: branchIds, by })
 
 export const useSalesReport = (params: Params, enabled: boolean) =>
   useReport<SalesRow>('/reports/sales', params, enabled)

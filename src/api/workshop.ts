@@ -30,7 +30,7 @@ export const JOB_FLOW: Record<JobStatus, readonly JobStatus[]> = {
 }
 
 export interface JobFilter {
-  branchId: string
+  branchIds: string[]
   masterId: string
   q?: string
 }
@@ -39,12 +39,12 @@ export const workshopKeys = {
   all: ['workshop'] as const,
   active: (f: JobFilter) => ['workshop', 'jobs', 'active', f] as const,
   closed: (f: JobFilter, status: JobStatus, limit: number) => ['workshop', 'jobs', status, f, limit] as const,
-  masters: (branchId: string) => ['workshop', 'masters', branchId] as const,
+  masters: (branchIds: string[]) => ['workshop', 'masters', branchIds] as const,
   exam: (id: string) => ['workshop', 'exam', id] as const,
 }
 
 const params = (f: JobFilter) => ({
-  branch_id: f.branchId || undefined,
+  branch_id: f.branchIds,
   master_id: f.masterId || undefined,
   q: searchText(f.q) || undefined,
 })
@@ -72,15 +72,15 @@ export function useClosedJobs(f: JobFilter, status: JobStatus, limit: number, en
   })
 }
 
-/** Masters (employees with position "master") of a branch, or of every branch the user may see. */
-export function useMasters(branchId: string) {
+/** Masters (employees with position "master") of some branches; [] = of every branch the user may see. */
+export function useMasters(branchIds: string[]) {
   return useQuery({
-    queryKey: workshopKeys.masters(branchId),
+    queryKey: workshopKeys.masters(branchIds),
     staleTime: 5 * 60_000,
     queryFn: async () =>
       (
         await api.get<Page<Employee>>('/employees', {
-          params: { branch_id: branchId || undefined, position: 'master', limit: 500 },
+          params: { branch_id: branchIds, position: 'master', limit: 500 },
         })
       ).data.items,
   })

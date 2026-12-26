@@ -34,7 +34,7 @@ export function JobModal({
   onClose: () => void
 }) {
   const exam = useJobExam(job.exam_id)
-  const masters = useMasters(job.branch_id)
+  const masters = useMasters([job.branch_id])
   const branches = useBranches().data
   const set = useSetJobStatus()
   const confirmMove = useConfirmMove()

@@ -25,21 +25,21 @@ const PAGE = 50;
 
 /**
  * Keep the previous page on screen while the next one loads (filters, paging), but never another branch's data:
- * after a branch switch the table shows a spinner instead.
+ * after a change of branches the table shows a spinner instead.
  */
-function sameBranch(branchId: string, prevBranch: unknown) {
-  return prevBranch === branchId;
+function sameBranches(branchIds: string[], prev: readonly string[] | undefined) {
+  return prev?.join() === branchIds.join();
 }
 
 export interface QuantFilter {
-  branchId: string;
+  branchIds: string[];
   q: string;
   includeZero: boolean;
   transit: boolean;
   offset: number;
 }
 export interface MoveFilter {
-  branchId: string;
+  branchIds: string[];
   variantId?: string;
   moveType?: MoveType;
   dateFrom?: string;
@@ -54,17 +54,17 @@ export const stockKeys = {
     ["stock", "lots", locationId, variantId] as const,
   moves: (f: MoveFilter) => ["stock", "moves", f] as const,
   locations: (branchId: string) => ["stock", "locations", branchId] as const,
-  counts: (branchId: string, offset: number) =>
-    ["stock", "counts", branchId, offset] as const,
+  counts: (branchIds: string[], offset: number) =>
+    ["stock", "counts", branchIds, offset] as const,
   count: (id: string) => ["stock", "count", id] as const,
   transfers: (
-    branchId: string,
+    branchIds: string[],
     status: TransferStatus | "",
     offset: number,
     q = "",
     dateFrom = "",
     dateTo = "",
-  ) => ["stock", "transfers", branchId, status, q, dateFrom, dateTo, offset] as const,
+  ) => ["stock", "transfers", branchIds, status, q, dateFrom, dateTo, offset] as const,
   transfer: (id: string) => ["stock", "transfer", id] as const,
 };
 
@@ -105,7 +105,7 @@ export function useQuants(f: QuantFilter) {
         await api.get<Page<Quant>>("/stock/quants", {
           params: {
             // transit stock sits between branches: not filtered by branch
-            branch_id: f.transit ? undefined : f.branchId,
+            branch_id: f.transit ? undefined : f.branchIds,
             q: f.q || undefined,
             include_zero: f.includeZero,
             transit: f.transit,
@@ -115,9 +115,9 @@ export function useQuants(f: QuantFilter) {
           signal,
         })
       ).data,
-    enabled: Boolean(f.branchId),
+    enabled: f.branchIds.length > 0,
     placeholderData: (prev, q) =>
-      sameBranch(f.branchId, q?.queryKey[2].branchId) ? prev : undefined,
+      sameBranches(f.branchIds, q?.queryKey[2].branchIds) ? prev : undefined,
   });
 }
 
@@ -128,7 +128,7 @@ export function useMoves(f: MoveFilter) {
       (
         await api.get<Page<Move>>("/stock/moves", {
           params: {
-            branch_id: f.branchId,
+            branch_id: f.branchIds,
             variant_id: f.variantId,
             move_type: f.moveType,
             date_from: f.dateFrom,
@@ -139,9 +139,9 @@ export function useMoves(f: MoveFilter) {
           signal,
         })
       ).data,
-    enabled: Boolean(f.branchId),
+    enabled: f.branchIds.length > 0,
     placeholderData: (prev, q) =>
-      sameBranch(f.branchId, q?.queryKey[2].branchId) ? prev : undefined,
+      sameBranches(f.branchIds, q?.queryKey[2].branchIds) ? prev : undefined,
   });
 }
 
@@ -219,18 +219,18 @@ export function useScrap() {
 }
 
 // ---------- inventory counts ----------
-export function useCounts(branchId: string | undefined, offset: number) {
+export function useCounts(branchIds: string[], offset: number) {
   return useQuery({
-    queryKey: stockKeys.counts(branchId ?? "", offset),
+    queryKey: stockKeys.counts(branchIds, offset),
     queryFn: async () =>
       (
         await api.get<Page<Count>>("/stock/counts", {
-          params: { branch_id: branchId, limit: PAGE, offset },
+          params: { branch_id: branchIds, limit: PAGE, offset },
         })
       ).data,
-    enabled: Boolean(branchId),
+    enabled: branchIds.length > 0,
     placeholderData: (prev, q) =>
-      sameBranch(branchId ?? "", q?.queryKey[2]) ? prev : undefined,
+      sameBranches(branchIds, q?.queryKey[2]) ? prev : undefined,
   });
 }
 
@@ -319,7 +319,7 @@ export function useCancelCount(id: string) {
 
 // ---------- transfers ----------
 export function useTransfers(
-  branchId: string | undefined,
+  branchIds: string[],
   status: TransferStatus | "",
   offset: number,
   filters?: { q?: string; dateFrom?: string; dateTo?: string },
@@ -328,13 +328,13 @@ export function useTransfers(
   const dateFrom = filters?.dateFrom ?? "";
   const dateTo = filters?.dateTo ?? "";
   return useQuery({
-    queryKey: stockKeys.transfers(branchId ?? "", status, offset, q, dateFrom, dateTo),
+    queryKey: stockKeys.transfers(branchIds, status, offset, q, dateFrom, dateTo),
     queryFn: async ({ signal }) =>
       (
         await api.get<Page<Transfer>>("/transfers", {
           signal,
           params: {
-            branch_id: branchId,
+            branch_id: branchIds,
             status: status || undefined,
             q: q || undefined,
             date_from: dateFrom || undefined,
@@ -344,9 +344,9 @@ export function useTransfers(
           },
         })
       ).data,
-    enabled: Boolean(branchId),
+    enabled: branchIds.length > 0,
     placeholderData: (prev, query) =>
-      sameBranch(branchId ?? "", query?.queryKey[2]) ? prev : undefined,
+      sameBranches(branchIds, query?.queryKey[2]) ? prev : undefined,
   });
 }
 

@@ -55,7 +55,7 @@ export const LENSES_PAGE = 50
 export interface LensFilter {
   bucket: LensBucket
   q: string
-  branchId: string
+  branchIds: string[]
   status: LensStatus
   offset: number
 }
@@ -83,7 +83,7 @@ export function useLenses(f: LensFilter) {
         {
           bucket: f.bucket,
           q: searchText(f.q) || undefined,
-          branch_id: f.branchId || undefined,
+          branch_id: f.branchIds,
           status: f.status,
           limit: LENSES_PAGE,
           offset: f.offset,

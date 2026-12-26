@@ -180,19 +180,19 @@ export function useFinTransferAction(action: 'confirm' | 'cancel') {
   })
 }
 
-export const useCashFlow = (p: { dateFrom: string; dateTo: string; branchId: string }, enabled: boolean) =>
+export const useCashFlow = (p: { dateFrom: string; dateTo: string; branchIds: string[] }, enabled: boolean) =>
   useQuery({
     queryKey: ['treasury', 'cash-flow', p],
     queryFn: async ({ signal }) =>
-      cashFlowSchema.parse((await api.get('/treasury/reports/cash-flow', { signal, params: clean({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchId }) })).data),
+      cashFlowSchema.parse((await api.get('/treasury/reports/cash-flow', { signal, params: clean({ date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchIds }) })).data),
     enabled,
   })
 
 export type IncomeExpenseBy = 'category' | 'branch' | 'month'
-export const useIncomeExpense = (p: { dateFrom: string; dateTo: string; by: IncomeExpenseBy }, enabled: boolean) =>
+export const useIncomeExpense = (p: { dateFrom: string; dateTo: string; branchIds: string[]; by: IncomeExpenseBy }, enabled: boolean) =>
   useQuery({
     queryKey: ['treasury', 'income-expense', p],
     queryFn: async ({ signal }) =>
-      incomeExpenseSchema.parse((await api.get('/treasury/reports/income-expense', { signal, params: { date_from: p.dateFrom, date_to: p.dateTo, by: p.by } })).data),
+      incomeExpenseSchema.parse((await api.get('/treasury/reports/income-expense', { signal, params: { date_from: p.dateFrom, date_to: p.dateTo, branch_id: p.branchIds, by: p.by } })).data),
     enabled,
   })

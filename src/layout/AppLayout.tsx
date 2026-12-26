@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 import { useLogout, useMe } from '@/api/auth'
@@ -13,6 +13,7 @@ import { PosRail } from '@/layout/PosRail'
 import { SidebarNav } from '@/layout/SidebarNav'
 import { UserMenu } from '@/layout/UserMenu'
 import { HiddenPage, ViewModeToggle } from '@/layout/ViewModeToggle'
+import { useCurrentBranch } from '@/lib/currentBranch'
 import { canFullscreen, enterFullscreen, exitFullscreen, useIsFullscreen, useRestoreFullscreen } from '@/lib/fullscreen'
 import { useCurrentPageHidden } from '@/lib/viewMode'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -40,6 +41,10 @@ export function AppLayout() {
   const fullscreen = useIsFullscreen()
   const firstLink = useRef<HTMLAnchorElement>(null)
   const pageHidden = useCurrentPageHidden()
+  // only the first load waits: a PIN switch drops the list too, and its page must stay to finish the switch
+  const branchesLoading = useCurrentBranch().isLoading
+  const [ready, setReady] = useState(!branchesLoading)
+  if (!ready && !branchesLoading) setReady(true)
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => navVisible(me, n)) })).filter(
     (g) => g.items.length > 0,
   )
@@ -226,7 +231,8 @@ export function AppLayout() {
         )}
         <main id="main" className="flex-1 focus:outline-none" tabIndex={-1}>
           <Suspense fallback={<PageSpinner />}>
-            {pageHidden ? <HiddenPage /> : <Outlet />}
+            {/* pages ask for the ticked branches: without the list they would first load every branch's data */}
+            {!ready ? <PageSpinner /> : pageHidden ? <HiddenPage /> : <Outlet />}
           </Suspense>
         </main>
       </div>

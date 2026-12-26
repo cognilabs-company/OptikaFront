@@ -11,7 +11,7 @@ export const SALES_PAGE = 25
 export type OrderKind = '' | 'paid' | 'debt' | 'return' | 'preorder' | 'cancelled'
 
 export interface SalesOrderFilter {
-  branchId: string
+  branchIds: string[]
   dateFrom: string
   dateTo: string
   sellerId: string
@@ -36,7 +36,7 @@ const keys = {
   shifts: (f: object) => ['sales', 'shifts', f] as const,
   payments: (f: object) => ['sales', 'payments', f] as const,
   totals: (f: object) => ['sales', 'payment-totals', f] as const,
-  overview: (branchId: string) => ['sales', 'overview', branchId] as const,
+  overview: (branchIds: string[]) => ['sales', 'overview', branchIds] as const,
 }
 
 const opt = (v: string) => v || undefined
@@ -50,7 +50,7 @@ export function useSalesOrders(f: SalesOrderFilter) {
         await api.get<Page<Order>>('/pos/orders', {
           signal,
           params: {
-            branch_id: opt(f.branchId),
+            branch_id: f.branchIds,
             date_from: opt(f.dateFrom),
             date_to: opt(f.dateTo),
             seller_id: opt(f.sellerId),
@@ -77,7 +77,7 @@ export function useReturnsOf(orderId: string, enabled: boolean) {
 }
 
 export interface ShiftFilter {
-  branchId: string
+  branchIds: string[]
   dateFrom: string
   dateTo: string
   status: '' | 'open' | 'closed'
@@ -93,7 +93,7 @@ export function useShifts(f: ShiftFilter) {
         await api.get<Page<ShiftRow>>('/pos/shifts', {
           signal,
           params: {
-            branch_id: opt(f.branchId),
+            branch_id: f.branchIds,
             date_from: opt(f.dateFrom),
             date_to: opt(f.dateTo),
             status: opt(f.status),
@@ -106,7 +106,7 @@ export function useShifts(f: ShiftFilter) {
 }
 
 export interface PaymentFilter {
-  branchId: string
+  branchIds: string[]
   dateFrom: string
   dateTo: string
   methodId: string
@@ -114,7 +114,7 @@ export interface PaymentFilter {
 }
 
 const paymentParams = (f: PaymentFilter) => ({
-  branch_id: opt(f.branchId),
+  branch_id: f.branchIds,
   date_from: opt(f.dateFrom),
   date_to: opt(f.dateTo),
   method_id: opt(f.methodId),
@@ -145,11 +145,11 @@ export function usePaymentTotals(f: PaymentFilter) {
   })
 }
 
-export function usePosOverview(branchId: string) {
+export function usePosOverview(branchIds: string[]) {
   return useQuery({
-    queryKey: keys.overview(branchId),
+    queryKey: keys.overview(branchIds),
     queryFn: async ({ signal }) =>
-      (await api.get<PosOverview>('/pos/overview', { signal, params: { branch_id: opt(branchId) } })).data,
+      (await api.get<PosOverview>('/pos/overview', { signal, params: { branch_id: branchIds } })).data,
   })
 }
 

@@ -117,7 +117,7 @@ export function useRunCommission() {
 export interface AccrualFilters {
   role: string
   beneficiaryId: string
-  branchId: string
+  branchIds: string[]
   dateFrom: string
   dateTo: string
   offset: number
@@ -126,7 +126,7 @@ const accrualParams = (f: Omit<AccrualFilters, 'offset'>) =>
   clean({
     role: f.role,
     beneficiary_id: f.beneficiaryId,
-    branch_id: f.branchId,
+    branch_id: f.branchIds,
     date_from: f.dateFrom,
     date_to: f.dateTo,
   })
@@ -159,14 +159,14 @@ export const useAccrualSummary = (f: Omit<AccrualFilters, 'offset'> & { period: 
     placeholderData: keepPreviousData,
   })
 
-export const useCommissionBalances = (p: { beneficiaryType: string; branchId: string }) =>
+export const useCommissionBalances = (p: { beneficiaryType: string; branchIds: string[] }) =>
   useQuery({
     queryKey: ['commission', 'balances', p],
     queryFn: async ({ signal }) =>
       (
         await api.get<CommissionBalance[]>('/commission/balances', {
           signal,
-          params: clean({ beneficiary_type: p.beneficiaryType, branch_id: p.branchId }),
+          params: clean({ beneficiary_type: p.beneficiaryType, branch_id: p.branchIds }),
         })
       ).data,
   })

@@ -33,7 +33,7 @@ export function ValuationReport() {
     BY.map(([k]) => k),
     'branch',
   )
-  const params = valuationParams(period.branchId, by)
+  const params = valuationParams(period.branchIds, by)
   const report = useValuation(params, allowed)
   const rows = report.data ?? []
   const [limit, showMore] = useShowMore(JSON.stringify(params))

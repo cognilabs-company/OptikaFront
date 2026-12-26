@@ -21,7 +21,7 @@ import {
   useTransferCount,
 } from '@/api/dashboard'
 import { errorMessage } from '@/api/errors'
-import { useRegisters } from '@/api/pos'
+import { useRegisterRows } from '@/api/settings'
 import {
   IconBank,
   IconCart,
@@ -40,22 +40,24 @@ import {
 } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, StatCard } from '@/components/ui'
+import { useBranchNames } from '@/features/accounting/helpers'
 import { sumMoney } from '@/features/reports/totals'
 import { NAV, navVisible } from '@/layout/nav'
 import { useCurrentBranch } from '@/lib/currentBranch'
 import { monthStart, todayIso } from '@/lib/dates'
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQty } from '@/lib/format'
+import { toTiyin } from '@/lib/money'
 import { canReadKpi, hasAnyPerm, hasPerm } from '@/lib/permissions'
 import { ScrollArea } from '@/components/ScrollArea'
 import { formatPhone } from '@/lib/phone'
 
 /**
- * Bosh sahifa: what needs attention today in the chosen branch, by role. Every figure is a live API value;
+ * Bosh sahifa: what needs attention today in the branches ticked in the menu, by role. Every figure is a live API value;
  * a widget appears only for users whose role may read its data.
  */
 export function HomePage() {
   const me = useMe().data
-  const { branch } = useCurrentBranch()
+  const { branch, shown, shownIds } = useCurrentBranch()
   const today = todayIso()
   const canReports = hasPerm(me, 'report.read')
   const canPos = hasPerm(me, 'pos.sell')
@@ -75,28 +77,28 @@ export function HomePage() {
     const add = (ok: boolean, key: string, node: ReactNode, wide = false) => ok && blocks.push({ key, node, wide })
     if (kpiAll) {
       add(true, 'revenue', <BranchRevenueCard today={today} />, true)
-      add(true, 'sellers', <SellersCard branchId={branch.id} today={today} all />, true)
+      add(true, 'sellers', <SellersCard branchIds={shownIds} today={today} all />, true)
     }
-    add(canPos && !kpiAll, 'till', <TillCard branchId={branch.id} />)
-    add(canPos, 'ready', <ReadyOrdersCard branchId={branch.id} />)
-    add(canWorkshop, 'workshop', <WorkshopCard branchId={branch.id} today={today} />)
-    add(canTreasury, 'treasury', <TreasuryCard branchId={branch.id} />)
-    add(canLenses, 'crm', <CallCenterCard branchId={branch.id} />)
-    add(canKpi && !kpiAll, 'sellers', <SellersCard branchId={branch.id} today={today} all={false} />, true)
-    add(canPos && kpiAll, 'till', <TillCard branchId={branch.id} />)
+    add(canPos && !kpiAll, 'till', <TillCard branchIds={shownIds} />)
+    add(canPos, 'ready', <ReadyOrdersCard branchIds={shownIds} />)
+    add(canWorkshop, 'workshop', <WorkshopCard branchIds={shownIds} today={today} />)
+    add(canTreasury, 'treasury', <TreasuryCard branchIds={shownIds} />)
+    add(canLenses, 'crm', <CallCenterCard branchIds={shownIds} />)
+    add(canKpi && !kpiAll, 'sellers', <SellersCard branchIds={shownIds} today={today} all={false} />, true)
+    add(canPos && kpiAll, 'till', <TillCard branchIds={shownIds} />)
   }
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
       <PageHeader
         title={`Xush kelibsiz, ${me?.user.full_name ?? ''}`}
-        subtitle={branch ? `${branch.name} filiali · ${formatDate(today)}` : 'Filial tanlanmagan'}
+        subtitle={branch ? `${shown.length > 3 ? `${shown.length} ta` : shown.map((b) => b.name).join(', ')} ${shown.length > 1 ? 'filiallari' : 'filiali'} · ${formatDate(today)}` : 'Filial tanlanmagan'}
       />
 
-      {canReports && branch && <SalesStats branchId={branch.id} today={today} showMargin={hasPerm(me, 'cost.view')} />}
+      {canReports && branch && <SalesStats branchIds={shownIds} today={today} showMargin={hasPerm(me, 'cost.view')} />}
 
       {!canReports && branch && (canTransfers || canPurchase) && (
-        <WarehouseStats branchId={branch.id} canTransfers={canTransfers} canPurchase={canPurchase} />
+        <WarehouseStats branchIds={shownIds} canTransfers={canTransfers} canPurchase={canPurchase} />
       )}
 
       {blocks.length > 0 && (
@@ -136,10 +138,10 @@ export function HomePage() {
   )
 }
 
-function SalesStats({ branchId, today, showMargin }: { branchId: string; today: string; showMargin: boolean }) {
-  const day = useBranchSales(branchId, today, today, true)
-  const month = useBranchSales(branchId, monthStart(today), today, true)
-  const money = useBranchPayments(branchId, today, today, true)
+function SalesStats({ branchIds, today, showMargin }: { branchIds: string[]; today: string; showMargin: boolean }) {
+  const day = useBranchSales(branchIds, today, today, true)
+  const month = useBranchSales(branchIds, monthStart(today), today, true)
+  const money = useBranchPayments(branchIds, today, today, true)
   if (day.isError || month.isError)
     return (
       <ErrorState
@@ -162,7 +164,14 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
   const m = month.data ?? []
   const orders = (rows: typeof d) => rows.reduce((s, r) => s + r.orders, 0)
   const dash = '…'
-  const margin = d[0]?.margin_pct
+  const net = sumMoney(d, (r) => r.net_sales)
+  // several branches: their own percents can't be added up
+  const margin =
+    d.length <= 1
+      ? d[0]?.margin_pct
+      : toTiyin(net) > 0n
+        ? String(Number((toTiyin(sumMoney(d, (r) => r.margin)) * 1000n) / toTiyin(net)) / 10)
+        : undefined
   return (
     <section aria-label="Savdo ko'rsatkichlari" aria-busy={loading || undefined}>
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -170,7 +179,7 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
           icon={<IconWallet size={18} />}
           label="Bugungi savdo"
           to={`/reports?from=${today}&to=${today}`}
-          value={loading ? dash : formatMoney(sumMoney(d, (r) => r.net_sales))}
+          value={loading ? dash : formatMoney(net)}
           hint={loading ? undefined : `${orders(d)} ta chek (nasiya bilan)`}
         />
         <StatCard
@@ -239,18 +248,18 @@ function SalesStats({ branchId, today, showMargin }: { branchId: string; today: 
 }
 
 function WarehouseStats({
-  branchId,
+  branchIds,
   canTransfers,
   canPurchase,
 }: {
-  branchId: string
+  branchIds: string[]
   canTransfers: boolean
   canPurchase: boolean
 }) {
-  const sent = useTransferCount(branchId, 'sent', canTransfers)
-  const draft = useTransferCount(branchId, 'draft', canTransfers)
-  const confirmed = usePurchaseOrderCount(branchId, 'confirmed', canPurchase)
-  const partial = usePurchaseOrderCount(branchId, 'partial', canPurchase)
+  const sent = useTransferCount(branchIds, 'sent', canTransfers)
+  const draft = useTransferCount(branchIds, 'draft', canTransfers)
+  const confirmed = usePurchaseOrderCount(branchIds, 'confirmed', canPurchase)
+  const partial = usePurchaseOrderCount(branchIds, 'partial', canPurchase)
   const poLoading = confirmed.isPending || partial.isPending
   const poError = confirmed.isError || partial.isError
   const confirmedCount = confirmed.data ?? 0
@@ -294,7 +303,7 @@ function WarehouseStats({
             icon={<IconCart size={18} />}
             tone={poTotal > 0 ? 'ok' : undefined}
             label="Kelishi kutilayotgan xaridlar"
-            to={`/purchase?status=${poTargetStatus}&branch=${branchId}`}
+            to={`/purchase?status=${poTargetStatus}`}
             value={poError ? '—' : poLoading ? '…' : <CountUp value={poTotal} />}
             hint={poHint}
           />
@@ -304,10 +313,11 @@ function WarehouseStats({
   )
 }
 
-function TillCard({ branchId }: { branchId: string }) {
-  const registers = useRegisters(branchId)
+function TillCard({ branchIds }: { branchIds: string[] }) {
+  const registers = useRegisterRows(branchIds)
+  const branchName = useBranchNames()
   const sessions = useOpenSessions(true)
-  const open = (sessions.data?.items ?? []).filter((s) => s.branch_id === branchId)
+  const open = (sessions.data?.items ?? []).filter((s) => branchIds.includes(s.branch_id))
   const name = (id: string) => registers.data?.find((r) => r.id === id)?.name ?? 'Kassa'
   return (
     <Card aria-labelledby="till-title">
@@ -341,6 +351,7 @@ function TillCard({ branchId }: { branchId: string }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{name(s.register_id)}</p>
                   <p className="text-xs text-muted tabular-nums">
+                    {branchIds.length > 1 && `${branchName(s.branch_id)} · `}
                     {s.number} · ochilgan {formatDateTime(s.opened_at)}
                   </p>
                 </div>
@@ -354,9 +365,10 @@ function TillCard({ branchId }: { branchId: string }) {
   )
 }
 
-function ReadyOrdersCard({ branchId }: { branchId: string }) {
-  const ready = usePreorders(branchId, 'preorder_ready', true)
-  const waiting = usePreorders(branchId, 'preorder_open', true)
+function ReadyOrdersCard({ branchIds }: { branchIds: string[] }) {
+  const branchName = useBranchNames()
+  const ready = usePreorders(branchIds, 'preorder_ready', true)
+  const waiting = usePreorders(branchIds, 'preorder_open', true)
   return (
     <Card aria-labelledby="ready-title">
       <CardHeader
@@ -384,6 +396,7 @@ function ReadyOrdersCard({ branchId }: { branchId: string }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink tabular-nums">{o.number}</p>
                   <p className="truncate text-xs text-muted">
+                    {branchIds.length > 1 && `${branchName(o.branch_id)} · `}
                     {o.customer_name ?? 'Mijozsiz'}
                     {o.customer_phone && ` · ${formatPhone(o.customer_phone)}`}
                   </p>
@@ -440,9 +453,9 @@ function SectionLink({ to, children }: { to: string; children: ReactNode }) {
   )
 }
 
-function WorkshopCard({ branchId, today }: { branchId: string; today: string }) {
-  const counts = useJobCounts(branchId, true)
-  const active = useActiveJobs(branchId, true)
+function WorkshopCard({ branchIds, today }: { branchIds: string[]; today: string }) {
+  const counts = useJobCounts(branchIds, true)
+  const active = useActiveJobs(branchIds, true)
   const failed = counts.find((c) => c.isError)
   // overdue: due before today and not yet ready (the list is already without delivered/cancelled, earliest due first)
   const overdue = (active.data?.items ?? []).filter(
@@ -504,8 +517,8 @@ function WorkshopCard({ branchId, today }: { branchId: string; today: string }) 
   )
 }
 
-function CallCenterCard({ branchId }: { branchId: string }) {
-  const counts = useLensCounts(branchId, true)
+function CallCenterCard({ branchIds }: { branchIds: string[] }) {
+  const counts = useLensCounts(branchIds, true)
   const failedMessages = useFailedNotifications(true)
   const failed = counts.find((c) => c.isError)
   return (
@@ -630,12 +643,12 @@ function BranchRevenueCard({ today }: { today: string }) {
   )
 }
 
-function SellersCard({ branchId, today, all }: { branchId: string; today: string; all: boolean }) {
+function SellersCard({ branchIds, today, all }: { branchIds: string[]; today: string; all: boolean }) {
   const day = useSellerRanking(today, today, true)
   const month = useSellerRanking(monthStart(today), today, true)
   const err = day.error ?? month.error
-  // with kpi.read_all the board is the chosen branch; kpi.read_own already returns only the user's own row
-  const inBranch = (r: { branch_id: string | null }) => !all || r.branch_id === branchId
+  // with kpi.read_all the board is the shown branches; kpi.read_own already returns only the user's own row
+  const inBranch = (r: { branch_id: string | null }) => !all || (r.branch_id !== null && branchIds.includes(r.branch_id))
   const todayById = new Map((day.data ?? []).map((r) => [r.employee_id, r]))
   const rows = (month.data ?? [])
     .filter(inBranch)
@@ -714,8 +727,8 @@ function SellersCard({ branchId, today, all }: { branchId: string; today: string
   )
 }
 
-function TreasuryCard({ branchId }: { branchId: string }) {
-  const q = useBranchAccounts(branchId, true)
+function TreasuryCard({ branchIds }: { branchIds: string[] }) {
+  const q = useBranchAccounts(branchIds, true)
   const rows = q.data ?? []
   // balance = in so'm; balance_currency = the amount in the account's own currency (not a currency code)
   const show = (a: { balance?: string | null; balance_currency?: string | null; currency: string }) =>
@@ -748,7 +761,7 @@ function TreasuryCard({ branchId }: { branchId: string }) {
           />
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
-            {rows.slice(0, 6).map((a) => (
+            {rows.slice(0, 6 * branchIds.length).map((a) => (
               <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">{a.name}</span>
                 <span className="text-sm font-medium text-ink tabular-nums">{show(a)}</span>

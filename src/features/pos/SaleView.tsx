@@ -53,7 +53,7 @@ export function SaleView({
   const me = useMe()
   const employees = useBranchEmployees(register.branch_id)
   const doctors = useDoctors(register.branch_id)
-  const masters = useMasters(register.branch_id)
+  const masters = useMasters([register.branch_id])
   const labIds = useLabServiceIds(register.branch_id)
   const labCount = lineIds ? lineIds.split(',').filter((k) => labIds.has(k)).length : 0
   const needsMaster = labCount > 0 && !masterId

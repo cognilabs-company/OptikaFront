@@ -8,6 +8,7 @@ import { IconEdit, IconPlus, IconRegister } from '@/components/icons'
 import { Select } from '@/components/Select'
 import { TABLE, TD, TH, WRAP } from '@/components/table'
 import { Alert, Badge, Button, Checkbox, TextAreaField, TextField } from '@/components/ui'
+import { usePageBranches, useShownLabel } from '@/lib/currentBranch'
 import { showInvalid, without } from '@/lib/formFeedback'
 import { formatMoney } from '@/lib/format'
 import { useSetParams } from '@/lib/urlParams'
@@ -23,7 +24,9 @@ export function RegistersPage() {
   const [params] = useSearchParams()
   const setParams = useSetParams()
   const branchId = params.get('branch') ?? ''
-  const list = useRegisterRows(branchId)
+  const pageBranches = usePageBranches()
+  const list = useRegisterRows(branchId ? [branchId] : pageBranches) // a closed branch can be chosen here too
+  const shownLabel = useShownLabel()
   const [target, setTarget] = useState<RegisterRow | 'new' | null>(null)
   const rows = list.data ?? []
   const branchName = (id: string) => branches.data?.find((b) => b.id === id)?.name ?? '—'
@@ -39,7 +42,7 @@ export function RegistersPage() {
               className="w-full sm:w-56"
               value={branchId}
               onChange={(v) => setParams({ branch: v })}
-              options={[{ value: '', label: 'Hamma filial' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
+              options={[{ value: '', label: shownLabel }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
             />
             <Button icon={<IconPlus size={16} />} onClick={() => setTarget('new')}>
               Yangi kassa

@@ -11,8 +11,10 @@ import { TAB_BAR, TabButton } from '@/components/Tabs'
 import { IconPhone, IconSearch } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, Card, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
+import { BranchFilter } from '@/features/reports/Filters'
 import { CALL_STATUS_LABEL, CALL_STATUS_TONE } from '@/features/customers/labels'
 import { CUSTOMER_BOT } from '@/lib/features'
+import { usePageBranches } from '@/lib/currentBranch'
 import { formatDate, formatQty } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { useChoiceParam, usePaging, useSearchParam } from '@/lib/urlParams'
@@ -30,9 +32,10 @@ export function LensesPage() {
   const [bucket, setBucket] = useChoiceParam<LensBucket>('bucket', LENS_BUCKETS, 'today')
   const [status, setStatus] = useChoiceParam<LensStatus>('status', STATUSES, 'active')
   const [branchParam, setBranch] = useChoiceParam<string>('branch', ['', ...branches.map((b) => b.id)], '')
+  const branchIds = usePageBranches(branchParam)
   const [text, q, setQ] = useSearchParam('q')
   const [offset, setOffset] = usePaging()
-  const list = useLenses({ bucket, q, branchId: branchParam, status, offset })
+  const list = useLenses({ bucket, q, branchIds, status, offset })
   const [calling, setCalling] = useState<LensRow | null>(null)
   const canCall = hasPerm(me, 'crm.reminder.manage')
   const page = list.data
@@ -64,15 +67,7 @@ export function LensesPage() {
             />
           </div>
         </div>
-        {branches.length > 1 && (
-          <Select
-            label="Filial"
-            className="w-full sm:w-52"
-            value={branchParam}
-            onChange={setBranch}
-            options={[{ value: '', label: 'Barcha filiallar' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
-          />
-        )}
+        <BranchFilter value={branchParam} onChange={setBranch} />
         <Select
           label="Holat"
           className="w-full sm:w-48"

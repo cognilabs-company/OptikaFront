@@ -22,7 +22,7 @@ export function ReportsPage() {
   const [period, setPeriod] = usePeriod()
   const [by, setBy] = useChoiceParam<IncomeExpenseBy>('by', BY.map(([k]) => k), 'category')
   const flow = useCashFlow(period, period.valid)
-  const ie = useIncomeExpense({ dateFrom: period.dateFrom, dateTo: period.dateTo, by }, period.valid)
+  const ie = useIncomeExpense({ dateFrom: period.dateFrom, dateTo: period.dateTo, branchIds: period.branchIds, by }, period.valid)
   return (
     <div className="flex flex-col gap-5">
       <FilterCard>

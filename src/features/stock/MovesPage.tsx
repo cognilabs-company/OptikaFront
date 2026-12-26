@@ -62,7 +62,7 @@ function moveDocument(
 export function MovesPage() {
   const me = useMe().data
   const showValue = hasPerm(me, 'cost.view')
-  const branchId = useCurrentBranch().branch?.id ?? ''
+  const { shownIds } = useCurrentBranch()
   // filters live in the URL: links from the stock list open a product's history
   const [params] = useSearchParams()
   const variantId = params.get('variant') ?? undefined
@@ -81,7 +81,7 @@ export function MovesPage() {
 
   const [offset, setOffset] = usePaging()
   const moves = useMoves({
-    branchId,
+    branchIds: shownIds,
     variantId,
     moveType: moveType || undefined,
     dateFrom: dateFrom || undefined,

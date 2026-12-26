@@ -197,7 +197,6 @@ function availability(branchId: string | undefined, variantIds: readonly string[
       (
         await api.get<Record<string, string>>('/stock/availability', {
           params: { branch_id: branchId, variant_ids: ids },
-          paramsSerializer: { indexes: null }, // variant_ids=a&variant_ids=b (FastAPI list query)
         })
       ).data,
   })

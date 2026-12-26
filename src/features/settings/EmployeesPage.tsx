@@ -10,6 +10,7 @@ import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { PhoneField } from '@/components/PhoneField'
 import { Badge, Button, Checkbox, TextField } from '@/components/ui'
 import { formatPhone, phoneError } from '@/lib/phone'
+import { usePageBranches, useShownLabel } from '@/lib/currentBranch'
 import { showInvalid, without } from '@/lib/formFeedback'
 import { formatMoney, formatPercent } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
@@ -32,13 +33,16 @@ export function EmployeesPage() {
   const [params] = useSearchParams()
   const setParams = useSetParams()
   const branchId = params.get('branch') ?? ''
+  const pageBranches = usePageBranches()
+  const branchIds = branchId ? [branchId] : pageBranches // a closed branch can be chosen here too
+  const shownLabel = useShownLabel()
   const [position, setPosition] = useChoiceParam<string>('position', POSITIONS, '')
   const [active, setActive] = useChoiceParam<'' | 'true' | 'false'>('active', ACTIVE, '')
   const [text, q, setQ] = useSearchParam('q')
   const [offset, setOffset] = usePaging()
   const [botFor, setBotFor] = useState<Employee | null>(null)
   // while the bot dialog is open: notice that the employee has used the code
-  const list = useEmployees({ branchId, position, active, q, offset }, true, botFor ? 5_000 : false)
+  const list = useEmployees({ branchIds, position, active, q, offset }, true, botFor ? 5_000 : false)
   const [target, setTarget] = useState<Employee | 'new' | null>(null)
   const canManage = hasPerm(useMe().data, 'org.employee.manage')
   const page = list.data
@@ -65,7 +69,7 @@ export function EmployeesPage() {
           label="Filial"
           value={branchId}
           onChange={(v) => setParams({ branch: v })}
-          options={[{ value: '', label: 'Hammasi' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
+          options={[{ value: '', label: shownLabel }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
         />
         <Select label="Lavozim" value={position} onChange={setPosition} options={[{ value: '', label: 'Hammasi' }, ...Object.entries(POSITION_LABEL).map(([v, l]) => ({ value: v, label: l }))]} />
         <Select

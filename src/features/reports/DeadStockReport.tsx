@@ -23,7 +23,7 @@ export function DeadStockReport() {
   const [period, setPeriod] = usePeriod()
   const [daysParam, setDays] = useChoiceParam('days', DAYS.map(String), '90')
   const days = Number(daysParam)
-  const query = deadStockParams(period.branchId, days)
+  const query = deadStockParams(period.branchIds, days)
   const report = useDeadStock(query)
   const rows = report.data ?? []
   const [limit, showMore] = useShowMore(JSON.stringify(query))

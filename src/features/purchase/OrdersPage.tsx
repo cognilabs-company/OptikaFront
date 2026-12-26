@@ -1,7 +1,6 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useMe } from '@/api/auth'
-import { useBranches } from '@/api/branches'
 import { errorMessage } from '@/api/errors'
 import { usePurchaseOrders, useSupplierOptions } from '@/api/purchase'
 import { DateField } from '@/components/DateField'
@@ -11,7 +10,8 @@ import { IconPlus, IconReceipt, IconSearch } from '@/components/icons'
 import { NUM, TABLE, TD, TH, WRAP } from '@/components/table'
 import { Badge, Button, EmptyState, ErrorState, FIELD, LABEL, SkeletonRows } from '@/components/ui'
 import { moneyIn, useBranchNames, useUrlParam } from '@/features/accounting/helpers'
-import { FilterCard } from '@/features/reports/Filters'
+import { BranchFilter, FilterCard } from '@/features/reports/Filters'
+import { usePageBranches } from '@/lib/currentBranch'
 import { formatDate } from '@/lib/format'
 import { hasPerm } from '@/lib/permissions'
 import { usePaging, useSearchParam, useSetParams } from '@/lib/urlParams'
@@ -31,14 +31,14 @@ export function OrdersPage() {
   const [status, setStatus] = useUrlParam('status')
   const [supplierId, setSupplier] = useUrlParam('supplier')
   const [branchId, setBranch] = useUrlParam('branch')
+  const branchIds = usePageBranches(branchId)
   const dateFrom = validDate(params.get('from'))
   const dateTo = validDate(params.get('to'))
   const badRange = Boolean(dateFrom && dateTo && dateFrom > dateTo)
   const [offset, setOffset] = usePaging()
   const suppliers = useSupplierOptions()
-  const branches = useBranches().data ?? []
   const branchName = useBranchNames()
-  const orders = usePurchaseOrders({ status, supplierId, branchId, q, dateFrom, dateTo, offset }, !badRange)
+  const orders = usePurchaseOrders({ status, supplierId, branchIds, q, dateFrom, dateTo, offset }, !badRange)
   const supplierName = (id: string) => suppliers.data?.find((s) => s.id === id)?.name ?? '…'
   const page = orders.data
   const hasFilters = Boolean(text || q || dateFrom || dateTo || status || supplierId || branchId)
@@ -96,16 +96,7 @@ export function OrdersPage() {
             options={[{ value: '', label: 'Hammasi' }, ...(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))]}
           />
         </div>
-        {branches.length > 1 && (
-          <div className="w-full sm:w-48">
-            <Select
-              label="Filial"
-              value={branchId}
-              onChange={setBranch}
-              options={[{ value: '', label: 'Barcha filiallar' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
-            />
-          </div>
-        )}
+        <BranchFilter value={branchId} onChange={setBranch} />
         {hasFilters && (
           <Button
             variant="ghost"
